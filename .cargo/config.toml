@@ -1,0 +1,5 @@
+# Type generation target (L2.3, L3.7). Read by ts-rs via `Config::from_env()`.
+# Relative paths are resolved against this file's parent directory (the repo root).
+[env]
+TS_RS_EXPORT_DIR = { value = "packages/shared/types", relative = true }
+TS_RS_LARGE_INT = "number"

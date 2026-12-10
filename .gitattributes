@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+# Windows-only binaries must keep their bytes untouched.
+*.ico binary
+*.png binary
+*.icns binary
+*.woff2 binary
