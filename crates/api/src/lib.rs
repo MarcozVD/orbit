@@ -33,12 +33,14 @@ struct AppState {
     store: Store,
     calendar: Arc<Calendar>,
     person: Actor,
+    notices: notify::Engine,
 }
 
 pub struct Server {
     listener: TcpListener,
     router: Router,
     config: ApiConfig,
+    notices: notify::Engine,
 }
 
 impl Server {
@@ -48,10 +50,30 @@ impl Server {
         port: u16,
         token: String,
     ) -> Result<Self, StartError> {
+        Self::bind_mode(store, rules_dir, port, token, false).await
+    }
+
+    pub async fn bind_demo(
+        store: Store,
+        rules_dir: &Path,
+        port: u16,
+        token: String,
+    ) -> Result<Self, StartError> {
+        Self::bind_mode(store, rules_dir, port, token, true).await
+    }
+
+    async fn bind_mode(
+        store: Store,
+        rules_dir: &Path,
+        port: u16,
+        token: String,
+        demo: bool,
+    ) -> Result<Self, StartError> {
         if token.len() != 64 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err(StartError::InvalidToken);
         }
-        let calendar = Calendar::load(rules_dir)?;
+        let calendar = Arc::new(Calendar::load(rules_dir)?);
+        let notices = notify::Engine::configured(store.clone(), calendar.clone())?;
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
         let port = listener.local_addr()?.port();
         let config = ApiConfig {
@@ -60,7 +82,8 @@ impl Server {
         };
         let state = AppState {
             store,
-            calendar: Arc::new(calendar),
+            calendar,
+            notices: notices.clone(),
             person: Actor {
                 kind: ActorKind::Person,
                 id: "person:local".into(),
@@ -93,7 +116,16 @@ impl Server {
             )
             .route("/api/calculations/{id}", get(routes::calculation))
             .route("/api/events", get(routes::events))
-            .route("/ws", get(routes::websocket))
+            .route("/api/day-plan", get(routes::day_plan))
+            .route("/api/notices", get(routes::list_notices))
+            .route("/api/notices/{id}/respond", post(routes::respond_notice))
+            .route("/ws", get(routes::websocket));
+        let router = if demo || cfg!(debug_assertions) {
+            router.route("/api/notices/tick", post(routes::tick_notices))
+        } else {
+            router
+        };
+        let router = router
             .with_state(state)
             .layer(DefaultBodyLimit::max(1024 * 1024))
             .layer(middleware::from_fn_with_state(
@@ -104,6 +136,7 @@ impl Server {
             listener,
             router,
             config,
+            notices,
         })
     }
 
@@ -112,7 +145,10 @@ impl Server {
     }
 
     pub async fn serve(self) -> std::io::Result<()> {
-        axum::serve(self.listener, self.router).await
+        tokio::select! {
+            result = axum::serve(self.listener, self.router) => result,
+            () = self.notices.run() => Ok(()),
+        }
     }
 }
 
@@ -132,6 +168,8 @@ pub enum StartError {
     InvalidToken,
     #[error(transparent)]
     Calendar(#[from] rules::RulesError),
+    #[error(transparent)]
+    Notices(#[from] notify::ConfigError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

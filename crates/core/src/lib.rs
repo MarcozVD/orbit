@@ -11,6 +11,7 @@ pub mod deadline;
 pub mod event;
 pub mod ids;
 pub mod item;
+pub mod notice;
 pub mod profile;
 pub mod project;
 pub mod question;
@@ -21,6 +22,7 @@ pub use deadline::*;
 pub use event::*;
 pub use ids::*;
 pub use item::*;
+pub use notice::*;
 pub use profile::*;
 pub use project::*;
 pub use question::*;
@@ -49,6 +51,10 @@ pub fn export_bindings() -> Result<(), ExportError> {
     ItemPriority::export_all(&cfg)?;
     ItemSource::export_all(&cfg)?;
     ItemStatus::export_all(&cfg)?;
+    Notice::export_all(&cfg)?;
+    NoticeAnswer::export_all(&cfg)?;
+    NoticeKind::export_all(&cfg)?;
+    ProposedBlock::export_all(&cfg)?;
     PreAction::export_all(&cfg)?;
     Profile::export_all(&cfg)?;
     ProfileKind::export_all(&cfg)?;
@@ -85,7 +91,11 @@ mod tests {
 
         assert_eq!(
             tail,
-            vec!["types".to_string(), "shared".to_string(), "packages".to_string()],
+            vec![
+                "types".to_string(),
+                "shared".to_string(),
+                "packages".to_string()
+            ],
             "TS_RS_EXPORT_DIR must point at packages/shared/types (got {})",
             out.display()
         );

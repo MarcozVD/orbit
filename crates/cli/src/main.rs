@@ -90,7 +90,7 @@ async fn command_demo(args: &[String]) -> Result<()> {
     }
 
     let server =
-        api::Server::bind(store, &rules, api::configured_port()?, api::new_token()).await?;
+        api::Server::bind_demo(store, &rules, api::configured_port()?, api::new_token()).await?;
     let config = server.config();
     let _env = BrowserEnv::create(&root, config)?;
     println!("Orbit API listening at {}", config.base_url);

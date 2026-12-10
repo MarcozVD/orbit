@@ -1,0 +1,21 @@
+[package]
+name = "notify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Orbit's proactive notices and work planning."
+
+[dependencies]
+chrono = { workspace = true }
+orbit-core = { workspace = true }
+rules = { path = "../rules" }
+serde_json = { workspace = true }
+store = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[lints]
+workspace = true
