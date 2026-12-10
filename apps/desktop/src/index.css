@@ -55,3 +55,12 @@ body,
 .orbit-calendar a {
   color: inherit;
 }
+
+/* Notices: no animation when the person asked for less motion (Sileo has no switch for it). */
+@media (prefers-reduced-motion: reduce) {
+  [data-sileo-viewport] *,
+  [data-sileo-toast] * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

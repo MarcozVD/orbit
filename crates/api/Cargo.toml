@@ -7,6 +7,8 @@ repository.workspace = true
 description = "Loopback HTTP API and WebSocket events (L4.4)."
 
 [dependencies]
+bridge = { workspace = true }
+llm = { path = "../llm" }
 notify = { path = "../notify" }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -20,7 +22,6 @@ events = { workspace = true }
 rules = { path = "../rules" }
 store = { workspace = true }
 uuid = { workspace = true }
-llm = { path = "../llm" }
 
 [dev-dependencies]
 reqwest = { version = "=0.13.5", default-features = false, features = ["json"] }

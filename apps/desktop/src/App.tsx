@@ -1,6 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell, Sidebar, ToastProvider, useToast, type NavSpec } from "@orbit/ui";
 import type { Item } from "@orbit/shared";
+import { insideTauri } from "./api/config.ts";
+import { noticeFor, type NoticeText } from "./notify/mapping.ts";
+import { NoticeHost, notify, useNoticePosition } from "./notify/notify.tsx";
+import { useOrbitEvents } from "./notify/useOrbitEvents.ts";
 import { ItemSheet } from "./components/ItemSheet.tsx";
 import { gate } from "./components/States.tsx";
 import { TitleBar } from "./components/TitleBar.tsx";
@@ -26,6 +30,18 @@ const SOON_TITLES: Record<string, string> = {
   telegram: "Telegram",
   agents: "Agentes",
   notifications: "Notificaciones",
+};
+
+const COPY: NoticeText = {
+  created: (who) => `${t("notice.created")} ${who}`,
+  scheduled: (who) => `${t("notice.scheduled")} ${who}`,
+  deadlineFailed: t("notice.deadlineFailed"),
+  question: (who) => `${t("notice.question")} ${who}`,
+  runStarted: (who) => `${t("notice.runStarted")} ${who}`,
+  runFinished: (who) => `${t("notice.runFinished")} ${who}`,
+  noticeSent: t("notice.sent"),
+  view: t("notice.view"),
+  answer: t("notice.answer"),
 };
 
 interface DefaultsForNew {
@@ -64,6 +80,15 @@ function Workspace({ dark, onToggleDark }: { dark: boolean; onToggleDark: () => 
     // Only when the *profile* changes, not on every refresh of its data.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId]);
+
+  const position = useNoticePosition();
+  const navRef = useRef(nav);
+  navRef.current = nav;
+  useEffect(() => notify.clear, [position]);
+  useOrbitEvents((event) => {
+    const notice = noticeFor(event, { nav: navRef.current }, COPY);
+    if (notice) notify.show(notice, { position, onAction: (target) => setNav(target) });
+  });
 
   const openItem = (item: Item | null, defaults?: DefaultsForNew) => setSheet({ open: true, item, defaults });
   const inboxCount = items.filter((i) => i.status === "backlog" && i.kind !== "time_block").length;
@@ -119,6 +144,7 @@ function Workspace({ dark, onToggleDark }: { dark: boolean; onToggleDark: () => 
       >
         <div className="mx-auto min-h-full max-w-[1500px]">{body}</div>
       </AppShell>
+      <NoticeHost dark={dark} position={position} titleBar={insideTauri()} />
       <ItemSheet
         open={sheet.open}
         onOpenChange={(open) => setSheet((s) => ({ ...s, open }))}

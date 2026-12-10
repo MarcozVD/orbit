@@ -204,6 +204,7 @@ async fn streams_creation_and_persists_the_case_b_calculation() {
     assert!(logged.iter().any(|logged| logged["name"] == "item.updated"
         && logged["payload"]["item"]["calculation_id"] == calculation_id));
 }
+
 #[tokio::test]
 async fn mounts_the_assistant_routes_with_the_same_token() {
     let app = Fixture::start(false).await;

@@ -21,7 +21,7 @@ impl Fixture {
         let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rules");
         let token = api::new_token();
         let server = if demo {
-            Server::bind_demo(store, &rules, 0, token).await
+            Server::bind_demo(store, &rules, 0, token, None).await
         } else {
             Server::bind(store, &rules, 0, token).await
         }
