@@ -1,23 +1,8 @@
-// HUECO: replace with generated types from crates/core (T1). Local prop types so the UI runs without the backend (L2.3).
+import type { Calculation } from "@orbit/shared";
+
+/** Presentational shapes for the Today screen; the data itself comes from `@orbit/shared` (L2.3). */
 
 export type Urgency = "today" | "soon" | "later";
-
-export interface ExcludedDay {
-  /** ISO date, e.g. 2026-12-08 */
-  date: string;
-  /** Plain-language reason shown to the user, e.g. "Festivo: Inmaculada Concepción" */
-  reason: string;
-}
-
-/** Explained calculation of a deadline (L8.2): norm, counted days, excluded days and why. */
-export interface DeadlineCalculation {
-  norm: string;
-  startRule: string;
-  startDate: string;
-  countedDays: string[];
-  excludedDays: ExcludedDay[];
-  resultDate: string;
-}
 
 export interface Deadline {
   id: string;
@@ -27,7 +12,8 @@ export interface Deadline {
   dueLabel: string;
   urgency: Urgency;
   norm: string;
-  calculation: DeadlineCalculation;
+  /** Already loaded explanation; when absent the card asks `loadCalculation` on "Ver cálculo". */
+  calculation?: Calculation | null;
   /** Recién creado por el asistente: se resalta con border-beam. */
   isNew?: boolean;
 }
@@ -50,14 +36,6 @@ export interface AgendaEvent {
   title: string;
   place?: string;
   kind: "hearing" | "meeting" | "other";
-}
-
-export interface ProfileInfo {
-  id: string;
-  name: string;
-  trade: string;
-  /** Vocabulario del perfil para las vistas de trabajo. */
-  vocabulary: { matters: string; clients: string; events: string };
 }
 
 export type ScreenState = "ready" | "loading" | "error" | "empty";

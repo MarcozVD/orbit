@@ -1,0 +1,112 @@
+import { useEffect, useMemo, useState } from "react";
+import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import type { Item, ItemStatus } from "@orbit/shared";
+import { Button, cn, useToast } from "@orbit/ui";
+import { Plus } from "lucide-react";
+import { EmptyBlock, ViewHeader } from "../components/States.tsx";
+import { ItemCard } from "../components/ItemCard.tsx";
+import { SpaceChips } from "../components/SpaceChips.tsx";
+import { useOrbit } from "../data/OrbitProvider.tsx";
+import { groupByColumn } from "../lib/board.ts";
+import { t } from "../i18n.ts";
+
+interface Props {
+  spaceId: string | null;
+  onOpenItem: (item: Item | null, defaults?: { spaceId?: string | null }) => void;
+}
+
+function DraggableCard({ item, today, projectName, onOpen }: { item: Item; today: string; projectName?: string; onOpen: () => void }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: item.id });
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      onClick={onOpen}
+      className={cn("cursor-grab touch-none active:cursor-grabbing", isDragging && "opacity-40")}
+    >
+      <ItemCard item={item} today={today} projectName={projectName} />
+    </div>
+  );
+}
+
+function Lane({ status, title, count, children }: { status: ItemStatus; title: string; count: number; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: status });
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={title}
+      className={cn("flex min-h-[320px] w-[300px] shrink-0 flex-col rounded-card bg-muted/60 p-3 transition-colors", isOver && "bg-accent-soft")}
+    >
+      <h2 className="label-mono mb-3 flex items-center justify-between px-1">
+        <span>{title}</span>
+        <span>{count}</span>
+      </h2>
+      <div className="flex flex-1 flex-col gap-3">{children}</div>
+    </section>
+  );
+}
+
+export function KanbanView({ spaceId, onOpenItem }: Props) {
+  const { spaces, items, projects, today, moveItem } = useOrbit();
+  const toast = useToast();
+  const [selected, setSelected] = useState<string | null>(spaceId);
+  const [dragging, setDragging] = useState<Item | null>(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+  useEffect(() => setSelected(spaceId), [spaceId]);
+
+  const space = spaces.find((s) => s.id === selected) ?? spaces[0] ?? null;
+  const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
+  const lanes = useMemo(
+    () => (space ? groupByColumn(space.columns, items.filter((i) => i.space_id === space.id)) : []),
+    [space, items],
+  );
+
+  if (!space) return <EmptyBlock title={t("board.nospace")} body={t("state.empty.items.body")} />;
+
+  const onDragStart = (e: DragStartEvent) => setDragging(items.find((i) => i.id === e.active.id) ?? null);
+  const onDragEnd = (e: DragEndEvent) => {
+    setDragging(null);
+    const item = items.find((i) => i.id === e.active.id);
+    const target = e.over?.id as ItemStatus | undefined;
+    if (!item || !target || item.status === target) return;
+    moveItem(item.id, target).then(
+      () => toast(t("toast.moved")),
+      () => toast(t("toast.failed"), "error"),
+    );
+  };
+
+  return (
+    <div className="flex min-h-0 flex-col">
+      <ViewHeader
+        title={space.name}
+        actions={
+          <Button onClick={() => onOpenItem(null, { spaceId: space.id })}>
+            <Plus /> {t("action.create")}
+          </Button>
+        }
+      />
+      <SpaceChips spaces={spaces} value={space.id} onChange={setSelected} />
+      <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
+        <div className="flex gap-4 overflow-x-auto pb-2">
+          {lanes.map(({ column, items: laneItems }) => (
+            <Lane key={column.id} status={column.status} title={column.title} count={laneItems.length}>
+              {laneItems.length === 0 ? <p className="rounded-control border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{t("board.empty")}</p> : null}
+              {laneItems.map((item) => (
+                <DraggableCard
+                  key={item.id}
+                  item={item}
+                  today={today}
+                  projectName={item.project_id ? projectName.get(item.project_id) : undefined}
+                  onOpen={() => onOpenItem(item)}
+                />
+              ))}
+            </Lane>
+          ))}
+        </div>
+        <DragOverlay>{dragging ? <ItemCard item={dragging} today={today} className="shadow-lg" /> : null}</DragOverlay>
+      </DndContext>
+    </div>
+  );
+}

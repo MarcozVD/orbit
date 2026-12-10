@@ -7,10 +7,12 @@ import { Button } from "../components/button";
 export interface AssistantBarProps {
   dark: boolean;
   onSubmit?: (text: string) => void;
+  /** When set the bar is disabled and shows this text (no model connected). */
+  unavailable?: string;
 }
 
 /** Cuadro del asistente: texto + micrófono. El Orb refleja el estado (reposo, escucha, resolviendo). */
-export function AssistantBar({ dark, onSubmit }: AssistantBarProps) {
+export function AssistantBar({ dark, onSubmit, unavailable }: AssistantBarProps) {
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
   const orb: OrbState = listening ? "listening" : text ? "composing" : "breathing";
@@ -29,8 +31,9 @@ export function AssistantBar({ dark, onSubmit }: AssistantBarProps) {
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={listening ? "Te escucho…" : "Pídele algo a Orbit: «Me notificaron por estado un auto en el proceso Pérez»"}
+        placeholder={unavailable ?? (listening ? "Te escucho…" : "Pídele algo a Orbit: «Me notificaron por estado un auto en el proceso Pérez»")}
         aria-label="Mensaje para el asistente"
+        disabled={Boolean(unavailable)}
         className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
       />
       <Button
@@ -39,11 +42,12 @@ export function AssistantBar({ dark, onSubmit }: AssistantBarProps) {
         size="icon"
         aria-label={listening ? "Dejar de escuchar" : "Hablar con el asistente"}
         aria-pressed={listening}
+        disabled={Boolean(unavailable)}
         onClick={() => setListening((v) => !v)}
       >
         <Mic />
       </Button>
-      <Button type="submit" size="icon" aria-label="Enviar" disabled={!text.trim()}>
+      <Button type="submit" size="icon" aria-label="Enviar" disabled={Boolean(unavailable) || !text.trim()}>
         <SendHorizontal />
       </Button>
     </form>
