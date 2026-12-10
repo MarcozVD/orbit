@@ -1,0 +1,25 @@
+[package]
+name = "orbit-desktop"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+repository.workspace = true
+description = "Orbit desktop shell (Tauri 2)."
+
+[lib]
+# The `_lib` suffix avoids a name clash with the binary on Windows.
+name = "orbit_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+orbit-core = { workspace = true }
+
+[lints]
+workspace = true
+
