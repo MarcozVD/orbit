@@ -1,0 +1,54 @@
+import type { Item } from "@orbit/shared";
+import { Button, useToast } from "@orbit/ui";
+import { ListPlus, Plus } from "lucide-react";
+import { EmptyBlock, ViewHeader } from "../components/States.tsx";
+import { ItemCard } from "../components/ItemCard.tsx";
+import { useOrbit } from "../data/OrbitProvider.tsx";
+import { t } from "../i18n.ts";
+
+/** Inbox = everything that arrived and is still in `backlog`, waiting to be planned. */
+export function InboxView({ onOpenItem }: { onOpenItem: (item: Item | null) => void }) {
+  const { items, projects, spaces, today, moveItem } = useOrbit();
+  const toast = useToast();
+  const pending = items.filter((i) => i.status === "backlog" && i.kind !== "time_block");
+  const projectName = new Map(projects.map((p) => [p.id, p.name]));
+  const spaceName = new Map(spaces.map((s) => [s.id, s.name]));
+
+  return (
+    <div>
+      <ViewHeader
+        title={t("inbox.title")}
+        subtitle={t("inbox.subtitle")}
+        actions={
+          <Button onClick={() => onOpenItem(null)}>
+            <Plus /> {t("action.create")}
+          </Button>
+        }
+      />
+      {pending.length === 0 ? (
+        <EmptyBlock title={t("inbox.empty.title")} body={t("inbox.empty.body")} />
+      ) : (
+        <ul className="flex max-w-3xl flex-col gap-3">
+          {pending.map((i) => (
+            <li key={i.id} className="flex items-center gap-3">
+              <button type="button" onClick={() => onOpenItem(i)} className="min-w-0 flex-1 cursor-pointer text-left">
+                <ItemCard item={i} today={today} projectName={i.project_id ? projectName.get(i.project_id) : spaceName.get(i.space_id)} />
+              </button>
+              <Button
+                variant="soft"
+                onClick={() =>
+                  moveItem(i.id, "todo").then(
+                    () => toast(t("toast.moved")),
+                    () => toast(t("toast.failed"), "error"),
+                  )
+                }
+              >
+                <ListPlus /> {t("action.plan")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

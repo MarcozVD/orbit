@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AppShell, Sidebar, TodayScreen, type PlanBlock, type ScreenState } from "../src";
-import { exampleProfile, exampleToday } from "./fixtures";
+import { exampleProfile, exampleProfiles, exampleToday } from "./fixtures";
 
 const states: { key: ScreenState; label: string }[] = [
   { key: "ready", label: "Normal" },
@@ -35,6 +35,20 @@ export function App() {
       sidebar={
         <Sidebar
           profile={exampleProfile}
+          profiles={exampleProfiles}
+          onSelectProfile={() => undefined}
+          workspaces={[
+            { key: "space:procesos", label: "Procesos" },
+            { key: "space:clientes", label: "Poderdantes" },
+            { key: "space:audiencias", label: "Audiencias" },
+          ]}
+          views={[
+            { key: "kanban", label: "Kanban" },
+            { key: "list", label: "Lista" },
+            { key: "calendar", label: "Calendario" },
+            { key: "projects", label: "Proyectos" },
+          ]}
+          inboxCount={3}
           active={active}
           onNavigate={setActive}
           collapsed={collapsed}
@@ -42,7 +56,6 @@ export function App() {
           dark={dark}
           onToggleDark={() => setDark((v) => !v)}
           notifications={2}
-          onSwitchProfile={() => undefined}
         />
       }
       topBar={

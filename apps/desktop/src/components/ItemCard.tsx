@@ -1,0 +1,27 @@
+import type { Item } from "@orbit/shared";
+import { Badge, cn } from "@orbit/ui";
+import { CalendarClock } from "lucide-react";
+import { dueLabel, urgencyOf } from "../lib/dates.ts";
+import { tDynamic } from "../i18n.ts";
+
+const PRIORITY_TONE = { low: "neutral", medium: "neutral", high: "warn", urgent: "danger" } as const;
+
+export function ItemCard({ item, today, projectName, className }: { item: Item; today: string; projectName?: string; className?: string }) {
+  const urgency = item.due_date ? urgencyOf(item.due_date, today) : null;
+  return (
+    <div className={cn("rounded-card bg-surface p-4 text-left", className)}>
+      <p className="text-[15px] font-medium leading-snug">{item.title}</p>
+      {projectName ? <p className="mt-0.5 truncate text-sm text-muted-foreground">{projectName}</p> : null}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {item.priority === "high" || item.priority === "urgent" ? (
+          <Badge tone={PRIORITY_TONE[item.priority]}>{tDynamic("priority", item.priority)}</Badge>
+        ) : null}
+        {item.due_date && urgency ? (
+          <Badge tone={urgency === "today" ? "danger" : urgency === "soon" ? "warn" : "neutral"}>
+            <CalendarClock className="size-3" /> {dueLabel(item.due_date, today)}
+          </Badge>
+        ) : null}
+      </div>
+    </div>
+  );
+}

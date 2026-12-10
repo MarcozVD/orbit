@@ -3,8 +3,9 @@ import {
   Bot,
   CalendarDays,
   CalendarRange,
+  Check,
   FolderKanban,
-  Gavel,
+  Layers,
   Inbox,
   KanbanSquare,
   LayoutList,
@@ -14,7 +15,6 @@ import {
   Send,
   Sparkles,
   Sun,
-  Users,
   Sunrise,
   ChevronsUpDown,
   type LucideIcon,
@@ -22,7 +22,7 @@ import {
 import { Avatar } from "../components/avatar";
 import { Tooltip } from "../components/tooltip";
 import { cn } from "../lib/utils";
-import type { ProfileInfo } from "../types";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "../components/dropdown-menu";
 
 export type NavKey = string;
 interface NavEntry {
@@ -32,21 +32,28 @@ interface NavEntry {
   badge?: number;
 }
 
-function workItems(profile: ProfileInfo): NavEntry[] {
-  return [
-    { key: "matters", label: profile.vocabulary.matters, icon: Gavel },
-    { key: "clients", label: profile.vocabulary.clients, icon: Users },
-    { key: "events", label: profile.vocabulary.events, icon: CalendarDays },
-    { key: "kanban", label: "Kanban", icon: KanbanSquare },
-    { key: "list", label: "Lista", icon: LayoutList },
-    { key: "calendar", label: "Calendario", icon: CalendarRange },
-    { key: "projects", label: "Proyectos", icon: FolderKanban },
-  ];
+const VIEW_ICONS: Record<string, LucideIcon> = {
+  kanban: KanbanSquare,
+  list: LayoutList,
+  calendar: CalendarRange,
+  projects: FolderKanban,
+};
+
+/** Entry the app asks the sidebar to draw (labels come from the active profile, never from here). */
+export interface NavSpec {
+  key: NavKey;
+  label: string;
+}
+
+export interface SidebarProfile {
+  id: string;
+  name: string;
+  available: boolean;
 }
 
 const TOP: NavEntry[] = [
   { key: "today", label: "Hoy", icon: Sunrise },
-  { key: "inbox", label: "Bandeja", icon: Inbox, badge: 3 },
+  { key: "inbox", label: "Bandeja", icon: Inbox },
   { key: "assistant", label: "Asistente", icon: Sparkles },
 ];
 const CONNECTIONS: NavEntry[] = [
@@ -56,7 +63,16 @@ const CONNECTIONS: NavEntry[] = [
 const AGENTS: NavEntry[] = [{ key: "agents", label: "Agentes", icon: Bot }];
 
 export interface SidebarProps {
-  profile: ProfileInfo;
+  /** Active profile. */
+  profile: SidebarProfile;
+  /** Every profile the person can switch to; `available: false` shows as "Próximamente". */
+  profiles: SidebarProfile[];
+  onSelectProfile: (id: string) => void;
+  /** The profile's spaces (Procesos, Poderdantes, Audiencias…). */
+  workspaces: NavSpec[];
+  /** Generic views over the same items: kanban, list, calendar, projects. */
+  views: NavSpec[];
+  inboxCount: number;
   active: NavKey;
   onNavigate: (key: NavKey) => void;
   collapsed: boolean;
@@ -64,7 +80,6 @@ export interface SidebarProps {
   dark: boolean;
   onToggleDark: () => void;
   notifications: number;
-  onSwitchProfile: () => void;
 }
 
 export function Sidebar(p: SidebarProps) {
@@ -149,8 +164,11 @@ export function Sidebar(p: SidebarProps) {
       </div>
 
       <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto" aria-label="Principal">
-        <div className="flex flex-col gap-0.5 pt-2">{TOP.map(item)}</div>
-        {group("TRABAJO", workItems(p.profile))}
+        <div className="flex flex-col gap-0.5 pt-2">
+          {TOP.map((e) => item(e.key === "inbox" ? { ...e, badge: p.inboxCount } : e))}
+        </div>
+        {p.workspaces.length > 0 && group("TRABAJO", p.workspaces.map((w) => ({ ...w, icon: Layers })))}
+        {p.views.length > 0 && group("VISTAS", p.views.map((v) => ({ ...v, icon: VIEW_ICONS[v.key] ?? Layers })))}
         {group("CONEXIONES", CONNECTIONS)}
         {group("AGENTES", AGENTS)}
       </nav>
@@ -181,8 +199,7 @@ function ProfileButton(p: SidebarProps) {
   const btn = (
     <button
       type="button"
-      onClick={p.onSwitchProfile}
-      aria-label={`Perfil activo: ${p.profile.trade}. Cambiar perfil`}
+      aria-label={`Perfil activo: ${p.profile.name}. Cambiar perfil`}
       className={cn(
         "flex w-full cursor-pointer items-center gap-3 rounded-card bg-surface-2 p-2 text-left transition-colors hover:bg-muted",
         p.collapsed && "justify-center p-1.5",
@@ -193,12 +210,31 @@ function ProfileButton(p: SidebarProps) {
         <>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{p.profile.name}</div>
-            <div className="truncate text-xs text-muted-foreground">{p.profile.trade}</div>
+            <div className="truncate text-xs text-muted-foreground">Perfil activo</div>
           </div>
           <ChevronsUpDown className="size-4 text-muted-foreground" />
         </>
       )}
     </button>
   );
-  return p.collapsed ? <Tooltip label={`${p.profile.trade} · cambiar perfil`}>{btn}</Tooltip> : btn;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{btn}</DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start">
+        <DropdownMenuLabel>CAMBIAR PERFIL</DropdownMenuLabel>
+        {p.profiles.map((pr) => (
+          <DropdownMenuItem
+            key={pr.id}
+            disabled={!pr.available}
+            onSelect={() => p.onSelectProfile(pr.id)}
+            className={cn(!pr.available && "opacity-60")}
+          >
+            <span className="flex-1">{pr.name}</span>
+            {!pr.available && <span className="text-xs text-muted-foreground">Próximamente</span>}
+            {pr.id === p.profile.id && <Check />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
