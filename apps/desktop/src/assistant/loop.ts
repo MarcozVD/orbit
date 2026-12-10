@@ -1,0 +1,204 @@
+/**
+ * The agent loop: ask the model, run its tool calls against the local API, feed the results
+ * back, and repeat until it answers or reaches the step budget (8 by default).
+ *
+ * Security (L4.2): every tool name and every argument set is validated before execution; an
+ * invalid or unknown call is reported as a timeline error and is **not** executed. Nothing here
+ * runs shell commands (L4.5) or touches the cloud directly — the provider goes through the core.
+ */
+
+import type { AssistantApi } from "./api.ts";
+import { buildSystemPrompt } from "./prompts.ts";
+import { formatLocalDate, findTool } from "./tools.ts";
+import type { AssistantTool } from "./tools.ts";
+import type {
+  AssistantArtifacts,
+  AssistantRunResult,
+  AssistantStep,
+  ChatMessage,
+  ChatProvider,
+} from "./types.ts";
+import { ASSISTANT_TOOLS } from "./tools.ts";
+
+export interface RunAssistantOptions {
+  /** What the person asked, in natural language. */
+  prompt: string;
+  provider: ChatProvider;
+  api: AssistantApi;
+  /** Tool registry; defaults to the full assistant set. */
+  tools?: AssistantTool[];
+  /** Hard cap of model round-trips (the brief fixes it at 8). */
+  maxSteps?: number;
+  /** Injectable clock for deterministic tests. */
+  now?: () => Date;
+  /** Called as each timeline row is completed, so the UI can paint it live. */
+  onStep?: (step: AssistantStep) => void;
+  signal?: AbortSignal;
+}
+
+/** Turns any value into a short, safe summary for the timeline. */
+export function summarize(value: unknown, maxLength = 320): string {
+  if (value === null || value === undefined) return "";
+  const text = typeof value === "string" ? value : safeStringify(value);
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
+}
+
+function safeStringify(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? "";
+  } catch {
+    return String(value);
+  }
+}
+
+/** Runs one conversation to completion. Never throws on a tool/model failure: it returns a
+ * result with the error in the timeline so the UI always has something to show (L8.1). */
+export async function runAssistant(options: RunAssistantOptions): Promise<AssistantRunResult> {
+  const tools = options.tools ?? ASSISTANT_TOOLS;
+  const maxSteps = options.maxSteps ?? 8;
+  const now = options.now ?? (() => new Date());
+  const artifacts: AssistantArtifacts = {};
+  const steps: AssistantStep[] = [];
+  let sequence = 0;
+
+  const emit = (step: Omit<AssistantStep, "id">): AssistantStep => {
+    const complete: AssistantStep = { id: `step-${++sequence}`, ...step };
+    steps.push(complete);
+    options.onStep?.(complete);
+    return complete;
+  };
+
+  const context = { api: options.api, artifacts, now };
+  const messages: ChatMessage[] = [
+    { role: "system", content: buildSystemPrompt({ today: formatLocalDate(now()) }) },
+    { role: "user", content: options.prompt },
+  ];
+  const definitions = tools.map((tool) => ({
+    type: "function" as const,
+    function: {
+      name: tool.name,
+      description: tool.description,
+      parameters: tool.parameters,
+    },
+  }));
+
+  for (let turn = 0; turn < maxSteps; turn += 1) {
+    if (options.signal?.aborted) {
+      const answer = "Cancelado.";
+      emit({ tool: null, label: "Cancelado", input: null, result: answer, status: "error" });
+      return { answer, steps, artifacts };
+    }
+
+    let message;
+    try {
+      message = await options.provider.chat({ messages, tools: definitions });
+    } catch (error) {
+      const reason = errorMessage(error);
+      emit({ tool: null, label: "Sin respuesta del modelo", input: null, result: reason, status: "error" });
+      return { answer: reason, steps, artifacts };
+    }
+
+    messages.push({
+      role: "assistant",
+      content: message.content ?? null,
+      tool_calls: message.tool_calls,
+    });
+
+    const calls = message.tool_calls ?? [];
+    if (calls.length === 0) {
+      const answer = (message.content ?? "").trim();
+      emit({ tool: null, label: "Listo", input: null, result: answer, status: "ok" });
+      return { answer, steps, artifacts };
+    }
+
+    for (const call of calls) {
+      await runCall({ call, tools, context, messages, emit });
+    }
+  }
+
+  const answer = "No pude terminar el pedido dentro del número de pasos permitido.";
+  emit({ tool: null, label: "Sin terminar", input: null, result: answer, status: "error" });
+  return { answer, steps, artifacts };
+}
+
+interface RunCallInput {
+  call: { id: string; function: { name: string; arguments: string } };
+  tools: AssistantTool[];
+  context: { api: AssistantApi; artifacts: AssistantArtifacts; now: () => Date };
+  messages: ChatMessage[];
+  emit: (step: Omit<AssistantStep, "id">) => AssistantStep;
+}
+
+/** Validates and executes one tool call, always answering the model with a tool message. */
+async function runCall(input: RunCallInput): Promise<void> {
+  const { call, tools, context, messages, emit } = input;
+  const name = call.function.name;
+  const tool = tools.find((candidate) => candidate.name === name) ?? findTool(name);
+
+  if (!tool) {
+    const reason = `Herramienta desconocida: ${name}`;
+    emit({ tool: name, label: "Acción rechazada", input: null, result: reason, status: "error" });
+    messages.push(toolMessage(call.id, name, { error: reason }));
+    return;
+  }
+
+  let rawArgs: unknown;
+  try {
+    rawArgs = call.function.arguments.trim() === "" ? {} : JSON.parse(call.function.arguments);
+  } catch {
+    const reason = `Argumentos inválidos para ${name}: no es JSON válido.`;
+    emit({ tool: name, label: tool.label, input: null, result: reason, status: "error" });
+    messages.push(toolMessage(call.id, name, { error: reason }));
+    return;
+  }
+
+  const validation = tool.schema.safeParse(rawArgs);
+  if (!validation.success) {
+    const reason = validation.error.issues.map((issue) => issue.message).join("; ");
+    emit({
+      tool: name,
+      label: tool.label,
+      input: summarize(rawArgs),
+      result: `Rechazado: ${reason}`,
+      status: "error",
+    });
+    messages.push(toolMessage(call.id, name, { error: `Argumentos inválidos: ${reason}` }));
+    return;
+  }
+
+  try {
+    const result = await tool.run(validation.data, context);
+    emit({
+      tool: name,
+      label: tool.label,
+      input: summarize(rawArgs),
+      result: summarize(result),
+      status: "ok",
+    });
+    messages.push(toolMessage(call.id, name, result));
+  } catch (error) {
+    const reason = errorMessage(error);
+    emit({
+      tool: name,
+      label: tool.label,
+      input: summarize(rawArgs),
+      result: reason,
+      status: "error",
+    });
+    messages.push(toolMessage(call.id, name, { error: reason }));
+  }
+}
+
+function toolMessage(callId: string, name: string, content: unknown): ChatMessage {
+  return {
+    role: "tool",
+    tool_call_id: callId,
+    name,
+    content: typeof content === "string" ? content : safeStringify(content),
+  };
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return "Algo falló al ejecutar la acción.";
+}
