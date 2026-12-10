@@ -39,6 +39,7 @@ struct AppState {
     calendar: Arc<Calendar>,
     person: Actor,
     bridge: Option<bridge::Bridge>,
+    notices: notify::Engine,
 }
 
 pub struct Server {
@@ -47,6 +48,7 @@ pub struct Server {
     config: ApiConfig,
     bridge_runtime: Option<bridge::BridgeRuntime>,
     store: Store,
+    notices: notify::Engine,
 }
 
 impl Server {
@@ -56,7 +58,7 @@ impl Server {
         port: u16,
         token: String,
     ) -> Result<Self, StartError> {
-        Self::bind_with_bridge(store, rules_dir, port, token, None).await
+        Self::bind_mode(store, rules_dir, port, token, None, false).await
     }
 
     pub async fn bind_with_bridge(
@@ -66,10 +68,32 @@ impl Server {
         token: String,
         team_dir: Option<PathBuf>,
     ) -> Result<Self, StartError> {
+        Self::bind_mode(store, rules_dir, port, token, team_dir, false).await
+    }
+
+    pub async fn bind_demo(
+        store: Store,
+        rules_dir: &Path,
+        port: u16,
+        token: String,
+        team_dir: Option<PathBuf>,
+    ) -> Result<Self, StartError> {
+        Self::bind_mode(store, rules_dir, port, token, team_dir, true).await
+    }
+
+    async fn bind_mode(
+        store: Store,
+        rules_dir: &Path,
+        port: u16,
+        token: String,
+        team_dir: Option<PathBuf>,
+        demo: bool,
+    ) -> Result<Self, StartError> {
         if token.len() != 64 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err(StartError::InvalidToken);
         }
-        let calendar = Calendar::load(rules_dir)?;
+        let calendar = Arc::new(Calendar::load(rules_dir)?);
+        let notices = notify::Engine::configured(store.clone(), calendar.clone())?;
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
         let port = listener.local_addr()?.port();
         let config = ApiConfig {
@@ -83,7 +107,8 @@ impl Server {
         let state = AppState {
             store: store.clone(),
             bridge: bridge_runtime.as_ref().map(bridge::BridgeRuntime::bridge),
-            calendar: Arc::new(calendar),
+            calendar,
+            notices: notices.clone(),
             person: Actor {
                 kind: ActorKind::Person,
                 id: "person:local".into(),
@@ -122,7 +147,16 @@ impl Server {
                 get(routes::list_questions).post(routes::create_question),
             )
             .route("/api/questions/{id}/answer", post(routes::answer_question))
-            .route("/ws", get(routes::websocket))
+            .route("/api/day-plan", get(routes::day_plan))
+            .route("/api/notices", get(routes::list_notices))
+            .route("/api/notices/{id}/respond", post(routes::respond_notice))
+            .route("/ws", get(routes::websocket));
+        let router = if demo || cfg!(debug_assertions) {
+            router.route("/api/notices/tick", post(routes::tick_notices))
+        } else {
+            router
+        };
+        let router = router
             .with_state(state)
             .layer(DefaultBodyLimit::max(1024 * 1024))
             .layer(middleware::from_fn_with_state(
@@ -135,6 +169,7 @@ impl Server {
             config,
             bridge_runtime,
             store,
+            notices,
         })
     }
 
@@ -145,6 +180,7 @@ impl Server {
     pub async fn serve(self) -> std::io::Result<()> {
         let result = tokio::select! {
             result = axum::serve(self.listener, self.router) => result,
+            () = self.notices.run() => Ok(()),
             () = expire_questions(self.store) => Ok(()),
         };
         if let Some(bridge) = self.bridge_runtime {
@@ -183,6 +219,8 @@ pub enum StartError {
     Calendar(#[from] rules::RulesError),
     #[error(transparent)]
     Bridge(#[from] bridge::BridgeError),
+    #[error(transparent)]
+    Notices(#[from] notify::ConfigError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

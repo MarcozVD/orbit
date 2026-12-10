@@ -61,6 +61,7 @@ dependencies = [
  "bridge",
  "chrono",
  "events",
+ "notify 0.1.0",
  "orbit-core",
  "reqwest",
  "rules",
@@ -264,7 +265,7 @@ name = "bridge"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "notify",
+ "notify 8.2.0",
  "orbit-core",
  "serde",
  "serde_json",
@@ -2374,6 +2375,21 @@ name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
+
+[[package]]
+name = "notify"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "orbit-core",
+ "rules",
+ "serde_json",
+ "store",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
 
 [[package]]
 name = "notify"

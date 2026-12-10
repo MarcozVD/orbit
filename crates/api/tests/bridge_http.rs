@@ -50,6 +50,15 @@ async fn serves_questions_and_appends_an_authenticated_answer() {
         client.get(&questions).send().await.unwrap().status(),
         StatusCode::UNAUTHORIZED
     );
+    let notices = format!("{}/api/notices", config.base_url);
+    assert_eq!(
+        request(reqwest::Method::GET, &notices)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
 
     let agent = json!({"id":"agent:qa","kind":"agent","name":"QA","simulated":false});
     let body = json!({"from":agent,"text":"¿Continúo?"});

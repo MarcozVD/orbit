@@ -1,6 +1,7 @@
 //! Typed SQLite repositories with a transactional event log.
 mod bridge;
 mod items;
+mod notices;
 mod profiles;
 mod projects;
 mod questions;
@@ -11,6 +12,7 @@ pub use questions::QuestionDraft;
 pub use runs::{BridgeLog, BridgeRun, RunFilter};
 
 pub use items::ItemFilter;
+pub use notices::{busy_interval, NoticeRecord, NoticeResponse, NoticeResponseDraft};
 pub use projects::ProjectFilter;
 
 use std::{path::Path, time::Duration};
@@ -33,6 +35,8 @@ pub enum StoreError {
     NotFound,
     #[error("La pregunta ya fue respondida o caducó")]
     Conflict,
+    #[error("{0}")]
+    NoticeConflict(String),
     #[error("{0}")]
     Invalid(String),
     #[error(transparent)]
