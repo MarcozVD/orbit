@@ -76,6 +76,9 @@ function makeApi() {
       calls.items += 1;
       return [];
     },
+    async listSpaces() {
+      return [{ id: "space:recordatorios", name: "Recordatorios" }];
+    },
   };
   return api;
 }
@@ -235,6 +238,52 @@ test("caps the number of tool calls in one turn", async () => {
   assert.equal(api.calls.items, 2);
   const limited = result.steps.filter((step) => step.label === "Límite de herramientas");
   assert.equal(limited.length, 10);
+});
+
+test("schedule_reminder creates a reminder item at the requested time", async () => {
+  const api = makeApi();
+  const provider = makeProvider([
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [toolCall("c1", "schedule_reminder", { title: "Llamar al juzgado", in_minutes: 2 })],
+    },
+    { role: "assistant", content: "Listo: te aviso en 2 minutos." },
+  ]);
+
+  const result = await runAssistant({
+    prompt: "avísame en 2 minutos para llamar al juzgado",
+    provider,
+    api,
+    now: () => TODAY,
+  });
+
+  const reminder = api.calls.createItem.find((payload) => payload.kind === "reminder");
+  assert.ok(reminder, "the reminder is stored as an item");
+  assert.equal(reminder.space_id, "space:recordatorios");
+  assert.equal(reminder.source, "assistant");
+  assert.equal(new Date(reminder.starts_at).getTime(), TODAY.getTime() + 2 * 60_000);
+  assert.equal(result.artifacts.reminderId, "item:1");
+  assert.equal(result.steps.find((step) => step.tool === "schedule_reminder").status, "ok");
+});
+
+test("schedule_reminder refuses a time in the past", async () => {
+  const api = makeApi();
+  const provider = makeProvider([
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        toolCall("c1", "schedule_reminder", { title: "Ayer", at: "2026-12-09T09:00:00-05:00" }),
+      ],
+    },
+    { role: "assistant", content: "Esa hora ya pasó." },
+  ]);
+
+  const result = await runAssistant({ prompt: "avísame ayer", provider, api, now: () => TODAY });
+
+  assert.equal(api.calls.createItem.length, 0);
+  assert.equal(result.steps.find((step) => step.tool === "schedule_reminder").status, "error");
 });
 
 test("without the per-item route, a deadline computed first travels with create_item", async () => {

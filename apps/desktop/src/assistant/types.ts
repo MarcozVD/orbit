@@ -31,6 +31,7 @@ export interface AssistantArtifacts {
   spaceId?: string;
   itemId?: string;
   blockId?: string;
+  reminderId?: string;
   calculation?: DeadlineResult;
   calculationId?: string;
 }
