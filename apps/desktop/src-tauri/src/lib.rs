@@ -45,7 +45,9 @@ fn start_api(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let store = store::Store::open(database).await?;
         let events = store.subscribe();
         let token = api::read_or_create_token(&token_path)?;
-        let server = api::Server::bind(store, &rules_dir, port, token).await?;
+        let team_dir = std::env::var_os("ORBIT_BRIDGE_DIR").map(std::path::PathBuf::from);
+        let server =
+            api::Server::bind_with_bridge(store, &rules_dir, port, token, team_dir).await?;
         Ok::<_, Box<dyn std::error::Error>>((server, events))
     })?;
 
