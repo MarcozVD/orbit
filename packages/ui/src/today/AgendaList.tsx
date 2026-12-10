@@ -12,7 +12,7 @@ export function AgendaList({ events }: { events: AgendaEvent[] }) {
       {[...events].sort((a, b) => a.start.localeCompare(b.start)).map((e) => {
         const Icon = icons[e.kind];
         return (
-          <li key={e.id} className="flex items-center gap-4 rounded-card bg-surface p-4">
+          <li key={e.id} className="flex items-center gap-4 rounded-card border border-border bg-surface p-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
               <Icon className="size-[18px]" />
             </span>

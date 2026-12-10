@@ -6,11 +6,11 @@ import { tDynamic } from "../i18n.ts";
 
 const PRIORITY_TONE = { low: "neutral", medium: "neutral", high: "warn", urgent: "danger" } as const;
 
-export function ItemCard({ item, today, projectName, className }: { item: Item; today: string; projectName?: string; className?: string }) {
+export function ItemCard({ item, today, projectName, className, selected }: { item: Item; today: string; projectName?: string; className?: string; selected?: boolean }) {
   const urgency = item.due_date ? urgencyOf(item.due_date, today) : null;
   return (
-    <div className={cn("rounded-card bg-surface p-4 text-left", className)}>
-      <p className="text-[15px] font-medium leading-snug">{item.title}</p>
+    <div className={cn("rounded-card border bg-surface p-3 text-left", selected ? "border-accent" : "border-border", className)}>
+      <p className="text-[13px] font-medium leading-snug">{item.title}</p>
       {projectName ? <p className="mt-0.5 truncate text-sm text-muted-foreground">{projectName}</p> : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {item.priority === "high" || item.priority === "urgent" ? (

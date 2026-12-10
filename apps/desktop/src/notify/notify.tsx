@@ -89,7 +89,7 @@ export function NoticeHost({ dark, position, titleBar }: { dark: boolean; positi
       <Toaster
         position={position}
         theme={dark ? "dark" : "light"}
-        offset={{ top: titleBar ? 52 : 16, bottom: 104, right: 20, left: 20 }}
+        offset={{ top: titleBar ? 44 : 12, bottom: 60, right: 16, left: 64 }}
       />
       <LiveRegion />
     </>

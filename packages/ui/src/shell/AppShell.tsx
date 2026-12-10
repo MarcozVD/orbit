@@ -1,32 +1,22 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { TooltipProvider } from "../components/tooltip";
 import { ToastProvider } from "../components/toast";
 
 /**
- * Marco de la app: fondo gris-azulado, sidebar redondeado y el contenido principal dentro de una
- * tarjeta grande (superficie blanca / grafito, radio 20 px). Dentro de la tarjeta las tarjetas
- * internas usan `surface-2` para separarse por color. `topBar` queda fuera de la tarjeta.
+ * Solid frame (D34): title bar on top, thin rail on the left, the board filling the rest and the
+ * assistant bar pinned at the bottom, outside the modules. Flat surfaces, 1 px borders, no shadows.
  */
-export function AppShell({ sidebar, topBar, children }: { sidebar: ReactNode; topBar?: ReactNode; children: ReactNode }) {
+export function AppShell({ titleBar, rail, bottom, children }: { titleBar?: ReactNode; rail: ReactNode; bottom?: ReactNode; children: ReactNode }) {
   return (
     <TooltipProvider>
       <ToastProvider>
-        <div className="flex h-full gap-3 bg-background p-3">
-          {sidebar}
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            {topBar}
-            <main
-              className="min-h-0 flex-1 overflow-hidden rounded-frame bg-surface"
-              style={{ "--page": "var(--surface)" } as CSSProperties}
-            >
-              <div
-                className="h-full overflow-y-auto p-6"
-                style={{ "--surface": "var(--surface-2)", "--surface-2": "var(--muted)" } as CSSProperties}
-              >
-                {children}
-              </div>
-            </main>
+        <div className="flex h-full flex-col bg-background">
+          {titleBar}
+          <div className="flex min-h-0 flex-1">
+            {rail}
+            <main className="min-w-0 flex-1">{children}</main>
           </div>
+          {bottom ? <div className="shrink-0 border-t border-border bg-surface">{bottom}</div> : null}
         </div>
       </ToastProvider>
     </TooltipProvider>

@@ -30,7 +30,7 @@ test("position follows the width breakpoints", () => {
 });
 
 test("another actor on another view notifies with a View button", () => {
-  const n = noticeFor(ev("item.created", { item }), { nav: "today" }, copy);
+  const n = noticeFor(ev("item.created", { item }), { navs: ["today"] }, copy);
   assert.equal(n.kind, "success");
   assert.equal(n.title, "Nuevo de Hermes");
   assert.equal(n.description, "Preparar recurso");
@@ -39,40 +39,40 @@ test("another actor on another view notifies with a View button", () => {
 });
 
 test("the person's own action never notifies", () => {
-  assert.equal(noticeFor(ev("item.created", { item }, person), { nav: "today" }, copy), null);
+  assert.equal(noticeFor(ev("item.created", { item }, person), { navs: ["today"] }, copy), null);
 });
 
 test("already looking at the item: no notice", () => {
-  assert.equal(noticeFor(ev("item.created", { item }), { nav: "space:space:procesos" }, copy), null);
-  assert.equal(noticeFor(ev("item.created", { item }), { nav: "list" }, copy), null);
-  assert.equal(isViewingItem({ space_id: "s", status: "backlog" }, "inbox"), true);
-  assert.equal(isViewingItem({ space_id: "s", status: "todo" }, "inbox"), false);
+  assert.equal(noticeFor(ev("item.created", { item }), { navs: ["space:space:procesos"] }, copy), null);
+  assert.equal(noticeFor(ev("item.created", { item }), { navs: ["list"] }, copy), null);
+  assert.equal(isViewingItem({ space_id: "s", status: "backlog" }, ["inbox"]), true);
+  assert.equal(isViewingItem({ space_id: "s", status: "todo" }, ["inbox"]), false);
 });
 
 test("questions are persistent actions, hidden in the inbox", () => {
   const e = ev("question.received", { question: { text: "¿Tono formal?" } });
-  const n = noticeFor(e, { nav: "today" }, copy);
+  const n = noticeFor(e, { navs: ["today"] }, copy);
   assert.equal(n.kind, "action");
   assert.equal(n.persistent, true);
   assert.equal(n.actionLabel, "Responder");
-  assert.equal(noticeFor(e, { nav: "inbox" }, copy), null);
+  assert.equal(noticeFor(e, { navs: ["inbox"] }, copy), null);
 });
 
 test("deadline failure is an error with its reason", () => {
-  const n = noticeFor(ev("deadline.failed", { reason: "sin calendario" }, { ...agent, kind: "rule" }), { nav: "list" }, copy);
+  const n = noticeFor(ev("deadline.failed", { reason: "sin calendario" }, { ...agent, kind: "rule" }), { navs: ["list"] }, copy);
   assert.equal(n.kind, "error");
   assert.equal(n.description, "sin calendario");
 });
 
 test("runs are info, notice.sent is mapped, unknown events and malformed payloads are ignored", () => {
-  assert.equal(noticeFor(ev("run.started", { run: { agent_name: "Codex" } }), { nav: "today" }, copy).title, "Empezó Codex");
-  assert.equal(noticeFor(ev("run.finished", {}), { nav: "agents" }, copy), null);
-  const sent = noticeFor(ev("notice.sent", { notice: { id: "n1", kind: "deadline_soon", message: "Mañana vence", proposed_block: { id: "b" }, answer: null } }, { ...agent, kind: "system" }), { nav: "list" }, copy);
+  assert.equal(noticeFor(ev("run.started", { run: { agent_name: "Codex" } }), { navs: ["today"] }, copy).title, "Empezó Codex");
+  assert.equal(noticeFor(ev("run.finished", {}), { navs: ["agents"] }, copy), null);
+  const sent = noticeFor(ev("notice.sent", { notice: { id: "n1", kind: "deadline_soon", message: "Mañana vence", proposed_block: { id: "b" }, answer: null } }, { ...agent, kind: "system" }), { navs: ["list"] }, copy);
   assert.equal(sent.description, "Mañana vence");
   assert.equal(sent.kind, "error");
   assert.equal(sent.persistent, true);
   assert.equal(sent.actionLabel, "Responder");
-  assert.equal(noticeFor(ev("notice.sent", { notice: { id: "n2", kind: "daily_digest", message: "x", answer: "yes" } }), { nav: "list" }, copy), null);
-  assert.equal(noticeFor(ev("item.moved", { item }), { nav: "today" }, copy), null);
-  assert.equal(noticeFor(ev("item.created", { item: null }), { nav: "today" }, copy), null);
+  assert.equal(noticeFor(ev("notice.sent", { notice: { id: "n2", kind: "daily_digest", message: "x", answer: "yes" } }), { navs: ["list"] }, copy), null);
+  assert.equal(noticeFor(ev("item.moved", { item }), { navs: ["today"] }, copy), null);
+  assert.equal(noticeFor(ev("item.created", { item: null }), { navs: ["today"] }, copy), null);
 });

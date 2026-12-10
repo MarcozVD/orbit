@@ -4,6 +4,7 @@ import { Badge, Button } from "@orbit/ui";
 import { Plus } from "lucide-react";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { SpaceChips } from "../components/SpaceChips.tsx";
+import { useBoard } from "../board/BoardContext.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { dueLabel } from "../lib/dates.ts";
 import { t, tDynamic } from "../i18n.ts";
@@ -16,6 +17,7 @@ interface Props {
 
 export function ListView({ projectId, onClearProject, onOpenItem }: Props) {
   const { spaces, items, projects, today } = useOrbit();
+  const { selectedId } = useBoard();
   const [spaceId, setSpaceId] = useState<string | null>(null);
   const project = projects.find((p) => p.id === projectId) ?? null;
   useEffect(() => {
@@ -36,7 +38,7 @@ export function ListView({ projectId, onClearProject, onOpenItem }: Props) {
       <ViewHeader
         title={project ? project.name : t("list.title")}
         actions={
-          <Button onClick={() => onOpenItem(null, { spaceId: spaceId ?? project?.space_id, projectId })}>
+          <Button size="sm" onClick={() => onOpenItem(null, { spaceId: spaceId ?? project?.space_id, projectId })}>
             <Plus /> {t("action.create")}
           </Button>
         }
@@ -62,7 +64,7 @@ export function ListView({ projectId, onClearProject, onOpenItem }: Props) {
             </thead>
             <tbody>
               {rows.map((i) => (
-                <tr key={i.id} className="cursor-pointer border-b border-border last:border-0 hover:bg-muted/60" onClick={() => onOpenItem(i)}>
+                <tr key={i.id} className={`cursor-pointer border-b border-border last:border-0 hover:bg-muted/60 ${selectedId === i.id ? "bg-accent-soft" : ""}`} onClick={() => onOpenItem(i)}>
                   <td className="px-4 py-3">
                     <button
                       type="button"

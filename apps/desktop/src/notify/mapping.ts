@@ -17,8 +17,8 @@ export interface Notice {
 }
 
 export interface ViewContext {
-  /** Nav key the person is on right now (`today`, `inbox`, `space:<id>`, `list`…). */
-  nav: string;
+  /** What is on screen now: `today`, `inbox`, `space:<id>`, `list`… (from the open modules). */
+  navs: string[];
 }
 
 /** Everything that is not the person themselves is "someone else" and may notify. */
@@ -28,9 +28,9 @@ const record = (v: unknown): Record<string, unknown> | null => (v && typeof v ==
 const text = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
 
 /** The person already sees the item when they are on its space board, or on the list / calendar that show every item. */
-export function isViewingItem(item: Pick<Item, "space_id" | "status">, nav: string): boolean {
-  if (nav === `space:${item.space_id}` || nav === "list" || nav === "calendar") return true;
-  return nav === "inbox" && item.status === "backlog";
+export function isViewingItem(item: Pick<Item, "space_id" | "status">, navs: string[]): boolean {
+  if (navs.includes(`space:${item.space_id}`) || navs.includes("list")) return true;
+  return navs.includes("inbox") && item.status === "backlog";
 }
 
 /** Titles of the notices; kept here as data so `i18n` stays the only place with UI prose. */
@@ -61,9 +61,9 @@ export function noticeFor(event: OrbitEvent, view: ViewContext, copy: NoticeText
     case "block.scheduled": {
       const item = record(payload.item) as Item | null;
       if (!item || !text(item.title)) return null;
-      if (event.name === "item.created" && isViewingItem(item, view.nav)) return null;
+      if (event.name === "item.created" && isViewingItem(item, view.navs)) return null;
       const scheduled = event.name === "block.scheduled";
-      if (scheduled && view.nav === "today") return null;
+      if (scheduled && view.navs.includes("today")) return null;
       return {
         key,
         kind: "success",
@@ -77,7 +77,7 @@ export function noticeFor(event: OrbitEvent, view: ViewContext, copy: NoticeText
       return { key, kind: "error", title: copy.deadlineFailed, description: text(payload.reason) };
     case "question.received":
     case "question.created": {
-      if (view.nav === "inbox") return null;
+      if (view.navs.includes("inbox")) return null;
       const q = record(payload.question);
       return {
         key,
@@ -90,12 +90,12 @@ export function noticeFor(event: OrbitEvent, view: ViewContext, copy: NoticeText
       };
     }
     case "run.started": {
-      if (view.nav === "agents") return null;
+      if (view.navs.includes("agents")) return null;
       const run = record(payload.run);
       return { key, kind: "info", title: copy.runStarted(text(run?.agent_name) ?? who), target: "agents", actionLabel: copy.view };
     }
     case "run.finished":
-      if (view.nav === "agents") return null;
+      if (view.navs.includes("agents")) return null;
       return { key, kind: "info", title: copy.runFinished(who), target: "agents", actionLabel: copy.view };
     case "notice.sent": {
       // Shape of T13's `Notice` (canal 16:36, D33): { id, kind, sent_at, message, payload,

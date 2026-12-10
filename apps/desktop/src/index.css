@@ -64,3 +64,26 @@ body,
     transition: none !important;
   }
 }
+
+/* Module bodies: the panel is the surface; cards inside sit one step down with a 1 px border. */
+.orbit-panel {
+  background: var(--dv-group-view-background-color);
+  --surface: var(--surface-2);
+  --surface-2: var(--muted);
+}
+.orbit-panel .bg-surface {
+  border: 1px solid var(--border);
+}
+.orbit-calendar .orbit-ev-selected {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+}
+.orbit-calendar .fc-button {
+  border-radius: 2px;
+}
+/* The Orbit theme draws its own focus ring on tabs and menu buttons. */
+.dockview-theme-orbit .dv-tab:focus-visible,
+.dockview-theme-orbit button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}

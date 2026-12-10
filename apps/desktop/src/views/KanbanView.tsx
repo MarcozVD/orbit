@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { ItemCard } from "../components/ItemCard.tsx";
 import { SpaceChips } from "../components/SpaceChips.tsx";
+import { useBoard } from "../board/BoardContext.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { groupByColumn } from "../lib/board.ts";
 import { t } from "../i18n.ts";
@@ -15,7 +16,7 @@ interface Props {
   onOpenItem: (item: Item | null, defaults?: { spaceId?: string | null }) => void;
 }
 
-function DraggableCard({ item, today, projectName, onOpen }: { item: Item; today: string; projectName?: string; onOpen: () => void }) {
+function DraggableCard({ item, today, projectName, onOpen, selected }: { item: Item; today: string; projectName?: string; onOpen: () => void; selected: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: item.id });
   return (
     <div
@@ -25,7 +26,7 @@ function DraggableCard({ item, today, projectName, onOpen }: { item: Item; today
       onClick={onOpen}
       className={cn("cursor-grab touch-none active:cursor-grabbing", isDragging && "opacity-40")}
     >
-      <ItemCard item={item} today={today} projectName={projectName} />
+      <ItemCard item={item} today={today} projectName={projectName} selected={selected} />
     </div>
   );
 }
@@ -36,7 +37,7 @@ function Lane({ status, title, count, children }: { status: ItemStatus; title: s
     <section
       ref={setNodeRef}
       aria-label={title}
-      className={cn("flex min-h-[320px] w-[300px] shrink-0 flex-col rounded-card bg-muted/60 p-3 transition-colors", isOver && "bg-accent-soft")}
+      className={cn("flex min-h-[320px] w-[260px] shrink-0 flex-col rounded-card bg-muted/60 p-2 transition-colors", isOver && "bg-accent-soft")}
     >
       <h2 className="label-mono mb-3 flex items-center justify-between px-1">
         <span>{title}</span>
@@ -50,6 +51,7 @@ function Lane({ status, title, count, children }: { status: ItemStatus; title: s
 export function KanbanView({ spaceId, onOpenItem }: Props) {
   const { spaces, items, projects, today, moveItem } = useOrbit();
   const toast = useToast();
+  const { selectedId } = useBoard();
   const [selected, setSelected] = useState<string | null>(spaceId);
   const [dragging, setDragging] = useState<Item | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -82,7 +84,7 @@ export function KanbanView({ spaceId, onOpenItem }: Props) {
       <ViewHeader
         title={space.name}
         actions={
-          <Button onClick={() => onOpenItem(null, { spaceId: space.id })}>
+          <Button size="sm" onClick={() => onOpenItem(null, { spaceId: space.id })}>
             <Plus /> {t("action.create")}
           </Button>
         }
@@ -100,6 +102,7 @@ export function KanbanView({ spaceId, onOpenItem }: Props) {
                   today={today}
                   projectName={item.project_id ? projectName.get(item.project_id) : undefined}
                   onOpen={() => onOpenItem(item)}
+                  selected={selectedId === item.id}
                 />
               ))}
             </Lane>
