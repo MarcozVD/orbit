@@ -1,0 +1,18 @@
+[package]
+name = "store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "SQLite persistence (sqlx) plus the append-only event log."
+
+[dependencies]
+serde = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+orbit-core = { workspace = true }
+
+[lints]
+workspace = true
+

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capabilities of the main Orbit window. Everything else is opt-in per feature (L4).",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
