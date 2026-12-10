@@ -1,0 +1,22 @@
+{
+  "name": "orbit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Orbit — the organizer that shapes itself around your profession.",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter desktop dev",
+    "app": "pnpm --filter desktop tauri dev",
+    "build": "pnpm --filter desktop tauri build",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "node scripts/lint.mjs",
+    "test": "pnpm -r run test",
+    "gen:types": "cargo run -p cli -- gen-types",
+    "seed": "cargo run -p cli -- seed",
+    "demo": "cargo run -p cli -- demo",
+    "check": "bash scripts/check.sh"
+  }
+}

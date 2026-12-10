@@ -1,0 +1,19 @@
+[package]
+name = "orbit-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Orbit domain model. Single source of truth for the types generated to TypeScript."
+
+[dependencies]
+serde = { workspace = true }
+chrono = { workspace = true }
+ts-rs = { workspace = true, features = ["chrono-impl"] }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true
+
