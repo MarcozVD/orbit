@@ -1,12 +1,29 @@
 // EJEMPLO: datos ficticios solo para el playground (H3). Nada de esto viene de un backend ni de casos reales.
-import type { ProfileInfo, TodayData } from "../src/types";
+import type { Calculation } from "@orbit/shared";
+import type { TodayData } from "../src/types";
 
-export const exampleProfile: ProfileInfo = {
-  id: "lawyer",
-  name: "Laura Restrepo (ejemplo)",
-  trade: "Abogada litigante",
-  vocabulary: { matters: "Procesos", clients: "Poderdantes", events: "Audiencias" },
-};
+export const exampleProfile = { id: "profile:lawyer", name: "Abogado (ejemplo)", available: true };
+export const exampleProfiles = [
+  exampleProfile,
+  { id: "profile:student", name: "Estudiante (ejemplo)", available: true },
+  { id: "profile:accountant", name: "Contador", available: false },
+];
+
+function calc(id: string, start: string, due: string, counted: string[], excluded: Calculation["result"]["excluded_days"], norm: string, text: string): Calculation {
+  return {
+    id: `calc:${id}`,
+    item_id: id,
+    computed_at: "2026-12-10T08:00:00-05:00",
+    request: { start_date: start, amount: counted.length, unit: "business_days", calendar: "co-judicial", rule_id: null },
+    result: {
+      due_date: due,
+      rule: { id: `ejemplo.${id}`, name: "Término de ejemplo", norm },
+      counted_days: counted,
+      excluded_days: excluded,
+      explanation_es: text,
+    },
+  };
+}
 
 export const exampleToday: TodayData = {
   greetingName: "Laura",
@@ -48,14 +65,7 @@ export const exampleToday: TodayData = {
       urgency: "soon",
       norm: "CGP art. 318 · 3 días hábiles",
       isNew: true,
-      calculation: {
-        norm: "Código General del Proceso, art. 318: el recurso de reposición se interpone dentro de los tres (3) días siguientes a la notificación del auto.",
-        startRule: "Auto notificado por estado el lunes 7 de diciembre; el término corre desde el día hábil siguiente.",
-        startDate: "2026-12-07",
-        countedDays: ["2026-12-09", "2026-12-10", "2026-12-11"],
-        excludedDays: [{ date: "2026-12-08", reason: "Festivo: Inmaculada Concepción. No se cuenta como día hábil." }],
-        resultDate: "2026-12-11",
-      },
+      calculation: calc("x20261207", "2026-12-07", "2026-12-11", ["2026-12-09", "2026-12-10", "2026-12-11"], [{ date: "2026-12-08", reason: "holiday", label: "Inmaculada Concepción" }], "ejemplo", "Auto notificado por estado el lunes 7 de diciembre; el término corre desde el día hábil siguiente."),
     },
     {
       id: "d2",
@@ -65,18 +75,7 @@ export const exampleToday: TodayData = {
       dueLabel: "Vence hoy",
       urgency: "today",
       norm: "CGP art. 90 · 5 días hábiles",
-      calculation: {
-        norm: "Código General del Proceso, art. 90: la demanda se subsana dentro de los cinco (5) días siguientes a la notificación del auto que la inadmite.",
-        startRule: "Auto de inadmisión notificado por estado el miércoles 2 de diciembre; el término corre desde el día hábil siguiente.",
-        startDate: "2026-12-02",
-        countedDays: ["2026-12-03", "2026-12-04", "2026-12-07", "2026-12-09", "2026-12-10"],
-        excludedDays: [
-          { date: "2026-12-05", reason: "Sábado: no es día hábil judicial." },
-          { date: "2026-12-06", reason: "Domingo: no es día hábil judicial." },
-          { date: "2026-12-08", reason: "Festivo: Inmaculada Concepción. No se cuenta como día hábil." },
-        ],
-        resultDate: "2026-12-10",
-      },
+      calculation: calc("x20261202", "2026-12-02", "2026-12-10", ["2026-12-03", "2026-12-04", "2026-12-07", "2026-12-09", "2026-12-10"], [           { date: "2026-12-05", reason: "weekend", label: "no es día hábil judicial" },           { date: "2026-12-06", reason: "weekend", label: "no es día hábil judicial" },           { date: "2026-12-08", reason: "holiday", label: "Inmaculada Concepción" },         ], "ejemplo", "Auto de inadmisión notificado por estado el miércoles 2 de diciembre; el término corre desde el día hábil siguiente."),
     },
   ],
   agenda: [

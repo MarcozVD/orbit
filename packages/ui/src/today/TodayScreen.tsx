@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
+import type { Calculation } from "@orbit/shared";
 import { AlertTriangle, CalendarCheck2, RefreshCw } from "lucide-react";
 import { Button } from "../components/button";
 import type { PlanBlock, ScreenState, TodayData } from "../types";
@@ -19,6 +20,9 @@ export interface TodayScreenProps {
   onRetry: () => void;
   onPlanChange: (blocks: PlanBlock[]) => void;
   onAssistantSubmit?: (text: string) => void;
+  /** Text shown in the assistant bar when no model is connected ("sin modelo", CONTRATOS §13b). */
+  assistantUnavailable?: string;
+  loadCalculation?: (itemId: string) => Promise<Calculation | null>;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -34,7 +38,7 @@ function Skeleton({ className }: { className: string }) {
   return <div className={`animate-pulse rounded-card bg-surface ${className}`} />;
 }
 
-export function TodayScreen({ state, data, dark, onRetry, onPlanChange, onAssistantSubmit }: TodayScreenProps) {
+export function TodayScreen({ state, data, dark, onRetry, onPlanChange, onAssistantSubmit, assistantUnavailable, loadCalculation }: TodayScreenProps) {
   const root = useRef<HTMLDivElement>(null);
 
   // Coreografía de entrada (respeta prefers-reduced-motion).
@@ -118,7 +122,7 @@ export function TodayScreen({ state, data, dark, onRetry, onPlanChange, onAssist
           <Section title="VENCE PRONTO">
             <div className="flex flex-col gap-3">
               {data.deadlines.map((d) => (
-                <DeadlineCard key={d.id} deadline={d} dark={dark} />
+                <DeadlineCard key={d.id} deadline={d} dark={dark} loadCalculation={loadCalculation} />
               ))}
             </div>
           </Section>
@@ -129,7 +133,7 @@ export function TodayScreen({ state, data, dark, onRetry, onPlanChange, onAssist
       )}
 
       <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-[var(--page)] from-70% to-transparent pb-1 pt-4">
-        <AssistantBar dark={dark} onSubmit={onAssistantSubmit} />
+        <AssistantBar dark={dark} onSubmit={onAssistantSubmit} unavailable={assistantUnavailable} />
       </div>
     </div>
   );

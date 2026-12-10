@@ -1,57 +1,145 @@
-/**
- * Minimal shell. Views (Hoy, kanban, lista, calendario, proyectos, agentes) are delivered by
- * builder-app in T4+; this file only proves the pipeline: React renders, Tailwind applies and
- * the types come from `crates/core` through `@orbit/shared` (L2.3).
- */
-import type { Item, ItemKind, ProfileKind } from "@orbit/shared";
-import { t } from "./i18n";
+import { useEffect, useMemo, useState } from "react";
+import { AppShell, Sidebar, ToastProvider, useToast, type NavSpec } from "@orbit/ui";
+import type { Item } from "@orbit/shared";
+import { ItemSheet } from "./components/ItemSheet.tsx";
+import { gate } from "./components/States.tsx";
+import { TitleBar } from "./components/TitleBar.tsx";
+import { OrbitProvider, useOrbit } from "./data/OrbitProvider.tsx";
+import { pluralize } from "./lib/vocabulary.ts";
+import { t } from "./i18n.ts";
+import { CalendarView } from "./views/CalendarView.tsx";
+import { ComingSoonView } from "./views/ComingSoonView.tsx";
+import { InboxView } from "./views/InboxView.tsx";
+import { KanbanView } from "./views/KanbanView.tsx";
+import { ListView } from "./views/ListView.tsx";
+import { ProjectsView } from "./views/ProjectsView.tsx";
+import { TodayView } from "./views/TodayView.tsx";
 
-/** A few generated types, referenced so the Rust → TypeScript link is checked by `tsc`. */
-const kinds: ItemKind[] = ["task", "event", "deadline"];
-const profile: ProfileKind = "lawyer";
-const example: Pick<Item, "kind" | "title" | "status"> = {
-  kind: "deadline",
-  title: "Recurso de reposición — proceso Pérez Demo",
-  status: "todo",
+const DARK_KEY = "orbit.dark";
+
+/** `default_view` of a profile → the nav key that opens it. `table` has no view of its own yet. */
+const VIEW_FOR_DEFAULT: Record<string, string> = { today: "today", kanban: "kanban", list: "list", calendar: "calendar", table: "list" };
+
+const SOON_TITLES: Record<string, string> = {
+  assistant: "Asistente",
+  gcal: "Calendario Google",
+  telegram: "Telegram",
+  agents: "Agentes",
+  notifications: "Notificaciones",
 };
 
-export default function App() {
+interface DefaultsForNew {
+  spaceId?: string | null;
+  projectId?: string | null;
+}
+
+function Workspace({ dark, onToggleDark }: { dark: boolean; onToggleDark: () => void }) {
+  const orbit = useOrbit();
+  const toast = useToast();
+  const { phase, offline, profile, profiles, spaces, items, reload, selectProfile } = orbit;
+  const [nav, setNav] = useState("today");
+  const [collapsed, setCollapsed] = useState(false);
+  const [projectFilter, setProjectFilter] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<{ open: boolean; item: Item | null; defaults?: DefaultsForNew }>({ open: false, item: null });
+
+  const word = profile?.vocabulary.project ?? "proyecto";
+  const workspaces = useMemo<NavSpec[]>(
+    () => [...spaces].sort((a, b) => a.order - b.order).map((s) => ({ key: `space:${s.id}`, label: s.name })),
+    [spaces],
+  );
+  const views = useMemo<NavSpec[]>(
+    () => [
+      { key: "kanban", label: t("view.kanban") },
+      { key: "list", label: t("view.list") },
+      { key: "calendar", label: t("view.calendar") },
+      { key: "projects", label: `${t("projects.progressOf")} ${pluralize(word)}` },
+    ],
+    [word],
+  );
+
+  // Open the profile's first view once it is known, and again when the person switches profile.
+  const profileId = profile?.id;
+  useEffect(() => {
+    if (profile) setNav(VIEW_FOR_DEFAULT[profile.default_view] ?? "today");
+    // Only when the *profile* changes, not on every refresh of its data.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId]);
+
+  const openItem = (item: Item | null, defaults?: DefaultsForNew) => setSheet({ open: true, item, defaults });
+  const inboxCount = items.filter((i) => i.status === "backlog" && i.kind !== "time_block").length;
+
+  const navigate = (key: string) => {
+    if (key !== "list") setProjectFilter(null);
+    setNav(key);
+  };
+
+  const blocked = nav === "today" ? null : gate(phase, offline, () => void reload());
+
+  let body;
+  if (nav === "today") body = <TodayView dark={dark} />;
+  else if (blocked) body = blocked;
+  else if (nav === "inbox") body = <InboxView onOpenItem={openItem} />;
+  else if (nav === "kanban") body = <KanbanView spaceId={spaces[0]?.id ?? null} onOpenItem={openItem} />;
+  else if (nav.startsWith("space:")) body = <KanbanView spaceId={nav.slice(6)} onOpenItem={openItem} />;
+  else if (nav === "list")
+    body = <ListView projectId={projectFilter} onClearProject={() => setProjectFilter(null)} onOpenItem={openItem} />;
+  else if (nav === "calendar") body = <CalendarView onOpenItem={openItem} />;
+  else if (nav === "projects")
+    body = (
+      <ProjectsView
+        onOpenProject={(id) => {
+          setProjectFilter(id);
+          setNav("list");
+        }}
+      />
+    );
+  else body = <ComingSoonView title={SOON_TITLES[nav] ?? nav} />;
+
   return (
-    <main className="flex h-full flex-col items-center justify-center gap-6 bg-slate-950 px-8 text-center text-slate-100">
-      <header className="space-y-2">
-        <h1 className="text-4xl font-semibold tracking-tight">{t("app.name")}</h1>
-        <p className="max-w-xl text-balance text-slate-400">{t("app.tagline")}</p>
-      </header>
+    <>
+      <AppShell
+        topBar={<TitleBar />}
+        sidebar={
+          <Sidebar
+            profile={{ id: profile?.id ?? "", name: profile?.name ?? "Orbit", available: true }}
+            profiles={profiles.map((p) => ({ id: p.id, name: p.name, available: p.available }))}
+            onSelectProfile={(id) => selectProfile(id).then(() => toast(t("toast.profile")), () => toast(t("toast.failed"), "error"))}
+            workspaces={workspaces}
+            views={views}
+            inboxCount={inboxCount}
+            active={nav}
+            onNavigate={navigate}
+            collapsed={collapsed}
+            onToggleCollapsed={() => setCollapsed((v) => !v)}
+            dark={dark}
+            onToggleDark={onToggleDark}
+            notifications={0}
+          />
+        }
+      >
+        <div className="mx-auto min-h-full max-w-[1500px]">{body}</div>
+      </AppShell>
+      <ItemSheet
+        open={sheet.open}
+        onOpenChange={(open) => setSheet((s) => ({ ...s, open }))}
+        item={sheet.item}
+        defaults={sheet.defaults}
+      />
+    </>
+  );
+}
 
-      <section className="w-full max-w-xl space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-left">
-        <h2 className="text-lg font-medium">{t("shell.title")}</h2>
-        <p className="text-sm text-slate-400">{t("shell.body")}</p>
-
-        <dl className="grid grid-cols-1 gap-2 pt-2 text-sm">
-          <div className="flex justify-between gap-4">
-            <dt className="text-slate-400">{t("shell.types")}</dt>
-            <dd className="font-mono text-slate-200">
-              {kinds.length + 1} ({profile})
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="text-slate-400">{t("shell.run.ui")}</dt>
-            <dd className="font-mono text-xs text-slate-300">{t("shell.run.ui.cmd")}</dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="text-slate-400">{t("shell.run.app")}</dt>
-            <dd className="font-mono text-xs text-slate-300">{t("shell.run.app.cmd")}</dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="text-slate-400">{t("shell.sample")}</dt>
-            <dd className="font-mono text-xs text-slate-300">{t("shell.sample.cmd")}</dd>
-          </div>
-        </dl>
-
-        <p className="rounded-lg bg-slate-950/70 p-3 font-mono text-xs text-slate-400">
-          {example.kind} · {example.status} · {example.title}
-        </p>
-      </section>
-    </main>
+export default function App() {
+  const [dark, setDark] = useState(() => window.localStorage.getItem(DARK_KEY) === "1");
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    window.localStorage.setItem(DARK_KEY, dark ? "1" : "0");
+  }, [dark]);
+  return (
+    <ToastProvider>
+      <OrbitProvider>
+        <Workspace dark={dark} onToggleDark={() => setDark((v) => !v)} />
+      </OrbitProvider>
+    </ToastProvider>
   );
 }

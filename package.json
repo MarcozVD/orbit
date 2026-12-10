@@ -12,11 +12,18 @@
     "app": "pnpm --filter desktop tauri dev",
     "build": "pnpm --filter desktop tauri build",
     "typecheck": "pnpm -r run typecheck",
-    "lint": "node scripts/lint.mjs",
+    "lint": "eslint . && node scripts/lint-repo.mjs",
     "test": "pnpm -r run test",
     "gen:types": "cargo run -p cli -- gen-types",
     "seed": "cargo run -p cli -- seed",
     "demo": "cargo run -p cli -- demo",
     "check": "bash scripts/check.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "eslint": "^9",
+    "eslint-plugin-react-hooks": "^5",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8"
   }
 }
