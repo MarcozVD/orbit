@@ -98,16 +98,30 @@ export function noticeFor(event: OrbitEvent, view: ViewContext, copy: NoticeText
       if (view.nav === "agents") return null;
       return { key, kind: "info", title: copy.runFinished(who), target: "agents", actionLabel: copy.view };
     case "notice.sent": {
-      // T13 has not landed yet; the mapping is ready for when its payload does.
+      // Shape of T13's `Notice` (canal 16:36, D33): { id, kind, sent_at, message, payload,
+      // proposed_block, answer }. HUECO: not in the generated types yet, so it is read defensively.
       const notice = record(payload.notice);
-      return { key, kind: "info", title: text(notice?.title) ?? copy.noticeSent, description: text(notice?.body) };
+      if (!notice || notice.answer) return null;
+      const kind = text(notice.kind);
+      const proposed = record(notice.proposed_block);
+      const urgent = kind === "deadline_soon" || kind === "calendar_clash";
+      const needsAnswer = proposed !== null || kind === "pending_question" || kind === "pending_approval";
+      return {
+        key: text(notice.id) ?? key,
+        kind: urgent ? "error" : needsAnswer ? "action" : "info",
+        title: copy.noticeSent,
+        description: text(notice.message),
+        target: kind === "pending_question" ? "inbox" : "today",
+        actionLabel: needsAnswer ? copy.answer : copy.view,
+        persistent: needsAnswer,
+      };
     }
     default:
       return null;
   }
 }
 
-/** Event names the app listens to; Tauri needs them one by one (the browser polls everything). */
+/** Event names that can become a notice; everything else on the bus is ignored. */
 export const WATCHED_EVENTS = [
   "item.created",
   "block.scheduled",

@@ -67,7 +67,12 @@ test("deadline failure is an error with its reason", () => {
 test("runs are info, notice.sent is mapped, unknown events and malformed payloads are ignored", () => {
   assert.equal(noticeFor(ev("run.started", { run: { agent_name: "Codex" } }), { nav: "today" }, copy).title, "Empezó Codex");
   assert.equal(noticeFor(ev("run.finished", {}), { nav: "agents" }, copy), null);
-  assert.equal(noticeFor(ev("notice.sent", { notice: { title: "Mañana vence" } }), { nav: "today" }, copy).title, "Mañana vence");
+  const sent = noticeFor(ev("notice.sent", { notice: { id: "n1", kind: "deadline_soon", message: "Mañana vence", proposed_block: { id: "b" }, answer: null } }, { ...agent, kind: "system" }), { nav: "list" }, copy);
+  assert.equal(sent.description, "Mañana vence");
+  assert.equal(sent.kind, "error");
+  assert.equal(sent.persistent, true);
+  assert.equal(sent.actionLabel, "Responder");
+  assert.equal(noticeFor(ev("notice.sent", { notice: { id: "n2", kind: "daily_digest", message: "x", answer: "yes" } }), { nav: "list" }, copy), null);
   assert.equal(noticeFor(ev("item.moved", { item }), { nav: "today" }, copy), null);
   assert.equal(noticeFor(ev("item.created", { item: null }), { nav: "today" }, copy), null);
 });

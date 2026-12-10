@@ -8,7 +8,7 @@ const POLL_MS = 3000;
 
 /**
  * Live events of the bus (§2). Inside Tauri they arrive as app events (the shell re-emits every
- * bus event under its name); in the browser a WebSocket cannot send the `X-Orbit-Token` header,
+ * bus event as `orbit:event`; dotted names are not valid Tauri event names); in the browser a WebSocket cannot send the `X-Orbit-Token` header,
  * so it polls `GET /api/events?since=` and drops what it already saw.
  */
 export function useOrbitEvents(onEvent: (event: OrbitEvent) => void) {
@@ -27,11 +27,11 @@ export function useOrbitEvents(onEvent: (event: OrbitEvent) => void) {
 
     if (insideTauri()) {
       void import("@tauri-apps/api/event").then(async ({ listen }) => {
-        for (const name of WATCHED_EVENTS) {
-          const off = await listen<OrbitEvent>(name, (e) => deliver(e.payload));
-          if (stopped) off();
-          else cleanups.push(off);
-        }
+        const off = await listen<OrbitEvent>("orbit:event", (e) => {
+          if ((WATCHED_EVENTS as readonly string[]).includes(e.payload.name)) deliver(e.payload);
+        });
+        if (stopped) off();
+        else cleanups.push(off);
       });
     } else {
       let since = new Date().toISOString();

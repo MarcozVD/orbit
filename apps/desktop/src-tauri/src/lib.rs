@@ -4,6 +4,10 @@ use std::path::Path;
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 
+/// Tauri event names allow only `[A-Za-z0-9-/:_]`, so the dotted bus names (`item.created`) cannot
+/// be used as names. Every bus event travels under this one name with the event as payload.
+const BUS_EVENT: &str = "orbit:event";
+
 #[derive(Debug, Serialize)]
 pub struct ShellInfo {
     pub app: String,
@@ -63,7 +67,7 @@ fn start_api(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         loop {
             match events.recv().await {
                 Ok(event) => {
-                    if let Err(error) = handle.emit(event.name.as_str(), &event) {
+                    if let Err(error) = handle.emit(BUS_EVENT, &event) {
                         eprintln!("orbit-desktop: event delivery failed: {error}");
                     }
                 }
