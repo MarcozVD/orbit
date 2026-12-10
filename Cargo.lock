@@ -2204,6 +2204,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "serde",
+ "serde_json",
  "ts-rs",
 ]
 
@@ -2557,6 +2558,17 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
+]
+
+[[package]]
+name = "rules"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "orbit-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

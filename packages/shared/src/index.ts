@@ -16,6 +16,7 @@ export * from "../types/DeadlineResult";
 export * from "../types/DeadlineUnit";
 export * from "../types/ExcludedDay";
 export * from "../types/ExclusionReason";
+export * from "../types/EventName";
 export * from "../types/Item";
 export * from "../types/ItemKind";
 export * from "../types/ItemPriority";

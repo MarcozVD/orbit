@@ -11,6 +11,9 @@ serde = { workspace = true }
 chrono = { workspace = true }
 ts-rs = { workspace = true, features = ["chrono-impl"] }
 
+[dev-dependencies]
+serde_json = { workspace = true }
+
 [lints]
 workspace = true
 

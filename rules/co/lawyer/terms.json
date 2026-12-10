@@ -8,19 +8,19 @@
         "id": "cgp-118-business-days",
         "name": "Cómputo de días hábiles",
         "norm": "CGP, art. 118",
-        "unit": "BusinessDays"
+        "unit": "business_days"
       },
       {
         "id": "calendar-days",
         "name": "Cómputo de días calendario",
         "norm": "Conteo continuo por fecha",
-        "unit": "CalendarDays"
+        "unit": "calendar_days"
       },
       {
         "id": "cgp-118-months",
         "name": "Cómputo por meses",
         "norm": "CGP, art. 118",
-        "unit": "Months"
+        "unit": "months"
       }
     ],
     "terms": [
@@ -28,28 +28,28 @@
         "id": "reposicion",
         "name": "Recurso de reposición",
         "norm": "CGP, art. 318",
-        "unit": "BusinessDays",
+        "unit": "business_days",
         "amount": 3
       },
       {
         "id": "apelacion-auto",
         "name": "Apelación de auto",
         "norm": "CGP, art. 322",
-        "unit": "BusinessDays",
+        "unit": "business_days",
         "amount": 3
       },
       {
         "id": "ejecutoria",
         "name": "Ejecutoria",
         "norm": "CGP, art. 302",
-        "unit": "BusinessDays",
+        "unit": "business_days",
         "amount": 3
       },
       {
         "id": "contestacion-verbal",
         "name": "Contestación de demanda en proceso verbal",
         "norm": "CGP, art. 369",
-        "unit": "BusinessDays",
+        "unit": "business_days",
         "amount": 20
       }
     ]
