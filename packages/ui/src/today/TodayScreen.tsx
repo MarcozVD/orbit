@@ -128,7 +128,7 @@ export function TodayScreen({ state, data, dark, onRetry, onPlanChange, onAssist
         </div>
       )}
 
-      <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-background from-70% to-transparent pb-1 pt-4">
+      <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-[var(--page)] from-70% to-transparent pb-1 pt-4">
         <AssistantBar dark={dark} onSubmit={onAssistantSubmit} />
       </div>
     </div>

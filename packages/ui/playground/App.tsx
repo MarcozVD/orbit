@@ -45,9 +45,8 @@ export function App() {
           onSwitchProfile={() => undefined}
         />
       }
-    >
-      <div className="flex min-h-full flex-col p-1">
-        <div className="mb-3 flex items-center gap-2 px-1 text-xs text-muted-foreground" data-playground-bar>
+      topBar={
+        <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground" data-playground-bar>
           <span className="label-mono">Playground · datos de ejemplo · estado:</span>
           {states.map((s) => (
             <button
@@ -60,6 +59,9 @@ export function App() {
             </button>
           ))}
         </div>
+      }
+    >
+      <div className="flex min-h-full flex-col">
         <TodayScreen
           state={state}
           data={{ ...exampleToday, plan }}
