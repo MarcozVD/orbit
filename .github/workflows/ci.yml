@@ -1,6 +1,8 @@
 name: check
 
-# Same gate as `bash scripts/check.sh` (brief T1, PROTOCOLO §4). A red job here blocks the PR.
+# Same gate as `bash scripts/check.sh` (brief T1, PROTOCOLO §4). Per D29 it is advisory: a merge
+# needs QA APROBADO and a green local `check.sh`, not this job — but a red run is a signal to open
+# a `fix/` PR right away.
 on:
   pull_request:
   push:
@@ -15,6 +17,9 @@ env:
   CARGO_TERM_COLOR: always
   # Keep the Rust build reproducible between runners.
   CARGO_INCREMENTAL: "0"
+  # No debug info in the CI build: it is only built to run tests and clippy, never debugged, and
+  # dropping it cuts compile and link time.
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   check:
