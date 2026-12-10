@@ -1,0 +1,314 @@
+{
+  "source": [
+    "https://apps.procuraduria.gov.co/gi/gi/docs/ley_1564_2012.htm",
+    "Ley 51 de 1983, art. 1 — https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=4954",
+    "Ley 2578 de 2026 — https://apccolombia.gov.co/normativa/ley-2578-de-2026",
+    "rules/co/judicial-recess.json"
+  ],
+  "cases": [
+    {
+      "name": "Reposición sin festivos",
+      "validated_by": "pending-lawyer",
+      "input": {
+        "start_date": "2026-12-01",
+        "amount": 3,
+        "unit": "BusinessDays",
+        "calendar": "co-judicial",
+        "rule_id": "reposicion"
+      },
+      "expected": {
+        "due_date": "2026-12-04",
+        "norm": "CGP, art. 318",
+        "excluded_days": []
+      }
+    },
+    {
+      "name": "Apelación de auto con festivo",
+      "validated_by": "pending-lawyer",
+      "input": {
+        "start_date": "2026-12-04",
+        "amount": 3,
+        "unit": "BusinessDays",
+        "calendar": "co-judicial",
+        "rule_id": "apelacion-auto"
+      },
+      "expected": {
+        "due_date": "2026-12-10",
+        "norm": "CGP, art. 322",
+        "excluded_days": [
+          {
+            "date": "2026-12-05",
+            "reason": "Weekend",
+            "label": "Sábado"
+          },
+          {
+            "date": "2026-12-06",
+            "reason": "Weekend",
+            "label": "Domingo"
+          },
+          {
+            "date": "2026-12-08",
+            "reason": "Holiday",
+            "label": "Inmaculada Concepción"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ejecutoria con vacancia y Reyes",
+      "validated_by": "pending-lawyer",
+      "input": {
+        "start_date": "2026-12-17",
+        "amount": 3,
+        "unit": "BusinessDays",
+        "calendar": "co-judicial",
+        "rule_id": "ejecutoria"
+      },
+      "expected": {
+        "due_date": "2027-01-13",
+        "norm": "CGP, art. 302",
+        "excluded_days": [
+          {
+            "date": "2026-12-19",
+            "reason": "Weekend",
+            "label": "Sábado"
+          },
+          {
+            "date": "2026-12-20",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2026-12-21",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2026-12-22",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2026-12-23",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2026-12-24",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2026-12-25",
+            "reason": "Holiday",
+            "label": "Navidad"
+          },
+          {
+            "date": "2026-12-26",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2026-12-27",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2026-12-28",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2026-12-29",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2026-12-30",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2026-12-31",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2027-01-01",
+            "reason": "Holiday",
+            "label": "Año Nuevo"
+          },
+          {
+            "date": "2027-01-02",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2027-01-03",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2027-01-04",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2027-01-05",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2027-01-06",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2027-01-07",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2027-01-08",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2027-01-09",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2027-01-10",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de fin de año"
+          },
+          {
+            "date": "2027-01-11",
+            "reason": "Holiday",
+            "label": "Reyes Magos"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Contestación verbal en veinte días",
+      "validated_by": "pending-lawyer",
+      "input": {
+        "start_date": "2026-02-02",
+        "amount": 20,
+        "unit": "BusinessDays",
+        "calendar": "co-judicial",
+        "rule_id": "contestacion-verbal"
+      },
+      "expected": {
+        "due_date": "2026-03-02",
+        "norm": "CGP, art. 369",
+        "excluded_days": [
+          {
+            "date": "2026-02-07",
+            "reason": "Weekend",
+            "label": "Sábado"
+          },
+          {
+            "date": "2026-02-08",
+            "reason": "Weekend",
+            "label": "Domingo"
+          },
+          {
+            "date": "2026-02-14",
+            "reason": "Weekend",
+            "label": "Sábado"
+          },
+          {
+            "date": "2026-02-15",
+            "reason": "Weekend",
+            "label": "Domingo"
+          },
+          {
+            "date": "2026-02-21",
+            "reason": "Weekend",
+            "label": "Sábado"
+          },
+          {
+            "date": "2026-02-22",
+            "reason": "Weekend",
+            "label": "Domingo"
+          },
+          {
+            "date": "2026-02-28",
+            "reason": "Weekend",
+            "label": "Sábado"
+          },
+          {
+            "date": "2026-03-01",
+            "reason": "Weekend",
+            "label": "Domingo"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Semana Santa y festivo de San José",
+      "validated_by": "pending-lawyer",
+      "input": {
+        "start_date": "2027-03-19",
+        "amount": 1,
+        "unit": "BusinessDays",
+        "calendar": "co-judicial",
+        "rule_id": null
+      },
+      "expected": {
+        "due_date": "2027-03-29",
+        "norm": "CGP, art. 118",
+        "excluded_days": [
+          {
+            "date": "2027-03-20",
+            "reason": "Weekend",
+            "label": "Sábado"
+          },
+          {
+            "date": "2027-03-21",
+            "reason": "Weekend",
+            "label": "Domingo"
+          },
+          {
+            "date": "2027-03-22",
+            "reason": "Holiday",
+            "label": "San José"
+          },
+          {
+            "date": "2027-03-23",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de Semana Santa"
+          },
+          {
+            "date": "2027-03-24",
+            "reason": "JudicialRecess",
+            "label": "Vacancia judicial de Semana Santa"
+          },
+          {
+            "date": "2027-03-25",
+            "reason": "Holiday",
+            "label": "Jueves Santo"
+          },
+          {
+            "date": "2027-03-26",
+            "reason": "Holiday",
+            "label": "Viernes Santo"
+          },
+          {
+            "date": "2027-03-27",
+            "reason": "Weekend",
+            "label": "Sábado"
+          },
+          {
+            "date": "2027-03-28",
+            "reason": "Weekend",
+            "label": "Domingo"
+          }
+        ]
+      }
+    }
+  ]
+}
