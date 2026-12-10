@@ -1,6 +1,7 @@
 use std::{fs, path::PathBuf, time::Duration};
 
 use bridge::BridgeRuntime;
+use chrono::{DateTime, Local, SecondsFormat};
 use orbit_core::{Actor, ActorKind, EventName, ItemStatus, QuestionState, RunStatus};
 use store::{ItemFilter, RunFilter, Store, StoreError};
 use uuid::Uuid;
@@ -184,6 +185,19 @@ async fn answers_once_and_preserves_the_existing_file() {
     let content = fs::read_to_string(team.0.join("respuestas.md")).unwrap();
     assert!(content.starts_with("Texto existente.\r\n"));
     assert_eq!(content.matches(&question.id).count(), 1);
+    let header = content
+        .lines()
+        .find_map(|line| line.strip_prefix("### "))
+        .unwrap();
+    let (stamp, id) = header.split_once(" · ").unwrap();
+    assert_eq!(id, question.id);
+    assert_eq!(
+        stamp,
+        DateTime::parse_from_rfc3339(stamp)
+            .unwrap()
+            .with_timezone(&Local)
+            .to_rfc3339_opts(SecondsFormat::Secs, false)
+    );
     assert!(content.contains("- **Pregunta:** ¿Seguimos?\n"));
     assert_eq!(
         fs::read_to_string(team.0.join("canal.md")).unwrap(),
