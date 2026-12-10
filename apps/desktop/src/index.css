@@ -79,7 +79,7 @@ body,
   outline-offset: 1px;
 }
 .orbit-calendar .fc-button {
-  border-radius: 2px;
+  border-radius: 6px;
 }
 /* The Orbit theme draws its own focus ring on tabs and menu buttons. */
 .dockview-theme-orbit .dv-tab:focus-visible,
