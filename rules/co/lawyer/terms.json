@@ -1,0 +1,57 @@
+{
+  "source": [
+    "Ley 1564 de 2012 (Código General del Proceso), arts. 118, 302, 318, 322 y 369 — https://apps.procuraduria.gov.co/gi/gi/docs/ley_1564_2012.htm"
+  ],
+  "data": {
+    "defaults": [
+      {
+        "id": "cgp-118-business-days",
+        "name": "Cómputo de días hábiles",
+        "norm": "CGP, art. 118",
+        "unit": "business_days"
+      },
+      {
+        "id": "calendar-days",
+        "name": "Cómputo de días calendario",
+        "norm": "Conteo continuo por fecha",
+        "unit": "calendar_days"
+      },
+      {
+        "id": "cgp-118-months",
+        "name": "Cómputo por meses",
+        "norm": "CGP, art. 118",
+        "unit": "months"
+      }
+    ],
+    "terms": [
+      {
+        "id": "reposicion",
+        "name": "Recurso de reposición",
+        "norm": "CGP, art. 318",
+        "unit": "business_days",
+        "amount": 3
+      },
+      {
+        "id": "apelacion-auto",
+        "name": "Apelación de auto",
+        "norm": "CGP, art. 322",
+        "unit": "business_days",
+        "amount": 3
+      },
+      {
+        "id": "ejecutoria",
+        "name": "Ejecutoria",
+        "norm": "CGP, art. 302",
+        "unit": "business_days",
+        "amount": 3
+      },
+      {
+        "id": "contestacion-verbal",
+        "name": "Contestación de demanda en proceso verbal",
+        "norm": "CGP, art. 369",
+        "unit": "business_days",
+        "amount": 20
+      }
+    ]
+  }
+}
