@@ -5,7 +5,12 @@ mod token;
 
 pub use token::{new_token, read_or_create_token, write_private_file};
 
-use std::{net::Ipv4Addr, path::Path, sync::Arc};
+use std::{
+    net::Ipv4Addr,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::{
     extract::DefaultBodyLimit,
@@ -33,12 +38,15 @@ struct AppState {
     store: Store,
     calendar: Arc<Calendar>,
     person: Actor,
+    bridge: Option<bridge::Bridge>,
 }
 
 pub struct Server {
     listener: TcpListener,
     router: Router,
     config: ApiConfig,
+    bridge_runtime: Option<bridge::BridgeRuntime>,
+    store: Store,
 }
 
 impl Server {
@@ -47,6 +55,16 @@ impl Server {
         rules_dir: &Path,
         port: u16,
         token: String,
+    ) -> Result<Self, StartError> {
+        Self::bind_with_bridge(store, rules_dir, port, token, None).await
+    }
+
+    pub async fn bind_with_bridge(
+        store: Store,
+        rules_dir: &Path,
+        port: u16,
+        token: String,
+        team_dir: Option<PathBuf>,
     ) -> Result<Self, StartError> {
         if token.len() != 64 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err(StartError::InvalidToken);
@@ -58,8 +76,13 @@ impl Server {
             base_url: format!("http://127.0.0.1:{port}"),
             token,
         };
+        let bridge_runtime = match team_dir {
+            Some(path) => Some(bridge::BridgeRuntime::start(store.clone(), &path).await?),
+            None => None,
+        };
         let state = AppState {
-            store,
+            store: store.clone(),
+            bridge: bridge_runtime.as_ref().map(bridge::BridgeRuntime::bridge),
             calendar: Arc::new(calendar),
             person: Actor {
                 kind: ActorKind::Person,
@@ -93,6 +116,12 @@ impl Server {
             )
             .route("/api/calculations/{id}", get(routes::calculation))
             .route("/api/events", get(routes::events))
+            .route("/api/runs", get(routes::runs))
+            .route(
+                "/api/questions",
+                get(routes::list_questions).post(routes::create_question),
+            )
+            .route("/api/questions/{id}/answer", post(routes::answer_question))
             .route("/ws", get(routes::websocket))
             .with_state(state)
             .layer(DefaultBodyLimit::max(1024 * 1024))
@@ -104,6 +133,8 @@ impl Server {
             listener,
             router,
             config,
+            bridge_runtime,
+            store,
         })
     }
 
@@ -112,7 +143,25 @@ impl Server {
     }
 
     pub async fn serve(self) -> std::io::Result<()> {
-        axum::serve(self.listener, self.router).await
+        let result = tokio::select! {
+            result = axum::serve(self.listener, self.router) => result,
+            () = expire_questions(self.store) => Ok(()),
+        };
+        if let Some(bridge) = self.bridge_runtime {
+            bridge.shutdown().await;
+        }
+        result
+    }
+}
+
+async fn expire_questions(store: Store) {
+    let mut interval = tokio::time::interval(Duration::from_secs(5));
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        interval.tick().await;
+        if store.expire_questions().await.is_err() {
+            tracing::warn!("Orbit could not expire pending questions");
+        }
     }
 }
 
@@ -132,6 +181,8 @@ pub enum StartError {
     InvalidToken,
     #[error(transparent)]
     Calendar(#[from] rules::RulesError),
+    #[error(transparent)]
+    Bridge(#[from] bridge::BridgeError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
