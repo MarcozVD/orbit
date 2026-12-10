@@ -62,17 +62,19 @@ Estado probado el 2026-12-10 con un prompt mínimo. Antes de usar uno, volver a 
 | Evidencia de agentes para el jurado | `docs/AGENTES.md` |
 | Instrucciones por harness | `CLAUDE.md` (líder, Claude Code), `.claude/agents/builder-app.md`, `.opencode/agents/*.md` (OpenCode), `AGENTS.md` (Codex y OpenCode) |
 | Cómo se lanza cada agente | `CLAUDE.md` → Delegar |
-| Aviso al usuario (Telegram) | `<ninguno, o: bash .team/scripts/avisar.sh "<proyecto>" "texto">` |
+| Aviso al usuario (Telegram) | Comunicador (Hermes, perfil `equipo`): `bash .team/scripts/avisar.sh "orbit" "texto"`; cuándo: avances + qué probar, y preguntas al usuario. Visor: terminal hc `orbit-hermes` |
+| Aviso al orquestador | `hc send t8h "hermes: <mensaje>"` (t8h = terminal hc del líder, tab Orbit) |
 
 ## Permisos
 
 | Acción | Quién | Por defecto |
 |---|---|---|
 | Crear rama `t<n>-tema` y commits en ella | builder asignado | permitido |
-| Merge a `main` | integrador, con QA `APROBADO` y `check` verde | permitido |
+| Merge de PR a `main` | integrador, con QA `APROBADO` y checks de GitHub verdes | permitido |
 | Merge a `main` si el integrador no responde en `<20>` min | builder, con QA `APROBADO` y `check` verde; avisa al integrador | permitido |
 | Tag `demo-ok-<n>` y `demo-ok-video` | integrador, con ruta del video verde | permitido |
-| Push | `<integrador | usuario>` | `<preguntar | permitido>` |
+| Push de la propia rama y abrir PR | agente dueño de la rama | permitido |
+| Push directo a `main` | nadie | prohibido (P3) |
 | Dependencia de la lista preaprobada | builder | permitido |
 | Otra dependencia | builder, con sí del líder | preguntar |
 | Cambiar un contrato | integrador, con sí del líder | preguntar |
@@ -130,7 +132,7 @@ Para probar: copia temporal de datos y puerto propio `<rango>`.
 
 ## L3. Código
 
-- **L3.1 [O]** Nombres en `<inglés>`; textos de interfaz en `<español>` vía i18n.
+- **L3.1 [O]** Nombres en inglés; textos de interfaz en español vía i18n.
 - **L3.2 [H]** Funciones cortas y legibles.
 - **L3.3 [O]** Sin código muerto ni `console.log` / `println!` de depuración (salvo marcas `HUECO:`).
 - **L3.4 [O]** Nada de `unwrap()`, pánicos ni errores tragados en la ruta del video.
@@ -163,9 +165,9 @@ Para probar: copia temporal de datos y puerto propio `<rango>`.
 
 ## L6. Git
 
-- **L6.1** Commits pequeños, Conventional Commits, asunto ≤ 72 caracteres. Idioma: `<español | inglés>`.
+- **L6.1** Commits pequeños, Conventional Commits, asunto ≤ 72 caracteres. Idioma: inglés.
 - **L6.2 [O]** No subir builds, dependencias, `.env`, credenciales ni bases de datos.
-- **L6.3 [O]** `<Con | Sin>` atribución a IA en commits, según decidas.
+- **L6.3 [O]** Con atribución a IA en commits (`Co-Authored-By` del modelo que escribió el cambio): es evidencia de uso de agentes.
 - **L6.4 [O]** Nunca `--no-verify`, `push --force` ni reescribir historia de `main`.
 
 ## L7. Base de datos
@@ -190,5 +192,6 @@ Para probar: copia temporal de datos y puerto propio `<rango>`.
 
 > Crece durante la hackatón: `P1`, `P2`… con [O] o [H] y su motivo. Prevalece sobre L1-L9.
 
-- **P1 [O]** Cada builder trabaja en su propio git worktree (`../orbit-wt/t<n>-<tema>`), nunca en el árbol principal. Motivo: tres harnesses en paralelo; ramas distintas no conviven en un mismo árbol.
+- **P1 [O]** Cada agente que cambia código (builders, integrador, huecos) trabaja en su propio git worktree (`../orbit-wt/t<n>-<tema>`), nunca en el árbol principal. Motivo: tres harnesses en paralelo; ramas distintas no conviven en un mismo árbol. `.team/` se escribe siempre en el repo principal.
+- **P3 [O]** Todo cambio entra a `main` por pull request en GitHub (`MarcozVD/orbit`, público): rama `feat/t<n>-<tema>`, `fix/t<n>-<tema>` o `docs/…` / `chore/…` → `git push -u origin <rama>` → `gh pr create` (título Conventional Commits, cuerpo con enlace al handoff) → QA `APROBADO` + checks de GitHub Actions verdes → el integrador hace `gh pr merge --merge --delete-branch`. Nadie hace push directo a `main`. Motivo: decisión del usuario (D15); el historial de PR es evidencia para el jurado.
 - **P2 [O]** Las entregas de builder-conexiones pasan, además de qa-demo, una revisión de seguridad (L4) por un subagente Claude de solo lectura. Motivo: qa-demo y builder-conexiones son la misma familia (DeepSeek); ver D2.

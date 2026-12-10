@@ -2,9 +2,24 @@
 
 ## Alcance
 - Producto: `docs/IDEA.md` · Ruta de demo: `DEMO.md` · Contratos: `CONTRATOS.md`
-- Congelamiento: `<hh:mm>` · Cierre: `<hh:mm>` · Entrega: `<hh:mm>`
-- Segundo perfil: `<estudiante | contador>`
-- Suposiciones: <…>
+- Entregables (usuario, 2026-12-10 14:00): **1. producto** (prioridad), **2. video**, **3. landing**. Cada uno con su sesión de grill antes de construirse.
+- Hackatón: jue 10 dic 14:00 → sáb 12 dic 14:00 (48 h). Entrega: sáb 14:00 (D8; por confirmar frente a la revisión del jurado 12:00–13:45).
+- Duración del video: `<2 o 3 min: por confirmar con las reglas>`
+- Segundo perfil: estudiante (D6) · Asistente: Groq (D10) · Telegram: Hermes (D12, D14)
+- Repo: público en GitHub `MarcozVD/orbit`. Flujo: rama `feat/…` o `fix/…` → PR → QA + CI verde → merge a `main` (D15, P3)
+- Suposiciones: la dirección visual la da el usuario (assets) en el grill del producto; T4+ esperan a ese grill.
+
+## Plan general (bloques)
+| Bloque | Horario | Producto | Video | Landing | Salida verificable |
+|---|---|---|---|---|---|
+| B0 Arranque | jue 14:00–16:00 | Plan general; grill del producto + assets; T0 repo + README; T1 base; T3 motor de vencimientos | — | — | Repo público con README; `check` verde; CI corriendo |
+| B1 Núcleo | jue 16:00–00:00 | T2 store/API, T4 vistas con el diseño, T5 asistente Groq, T3 cerrado | — | — | **Control 1 (20:00, hora 6):** núcleo sirve ítems a la interfaz |
+| B2 Ruta principal | vie 00:00–12:00 | Paso 3 de punta a punta, T6 perfiles + onboarding, T8 puente, T9 Telegram | — | Grill de la landing (cuando el producto tenga identidad visual estable) | **Control 2 (02:00, hora 12):** paso 3 de DEMO.md en verde |
+| B3 Completar | vie 12:00–22:00 | T7 calendario + ICS, T13 avisos, T14 preguntas, T11 estudiante; pulido visual | Grill del video; guion final y lista de tomas | Construcción de la landing | Pasos 2–6 en verde; landing en preview |
+| B4 Congelamiento | vie 22:00 → sáb 08:00 | Solo arreglos de la ruta (H7); README con capturas, `docs/AGENTES.md` | Ensayo de tomas | Landing con capturas reales | Tag `demo-ok-video` |
+| B5 Cierre | sáb 08:00–14:00 | QA como jurado (clon limpio) | Grabación sobre `demo-ok-video`, edición | Publicación + enlace al video | Entrega antes de las 12:00 si el jurado empieza a esa hora; margen hasta 14:00 |
+
+Si un bloque termina antes: extras en este orden (suman al video): T15 voz de salida → T16 Code Mode → T12 MCP → paleta Ctrl+K.
 
 ## Tareas previas (antes de la hackatón)
 - [ ] Preguntar a la organización: ¿agentes pueden escribir la mayor parte del código? ¿Se permite trabajo previo?
@@ -22,9 +37,10 @@
 ## Tareas
 | ID | Tarea | Agente | Rama | Depende de | Timebox | Paso de demo | Estado |
 |---|---|---|---|---|---|---|---|
-| T1 | Esqueleto Tauri + Rust compilando, CONTRATOS.md, tipos generados, scripts/check.sh, seed, comando demo | integrador | t1-base | — | <…> | todos | ⏳ |
+| T0 | Repo público `orbit` + README básico (qué es, estado, stack, cómo correr) | huecos + líder | docs/t0-readme | — | 30 min | 7 | ⏳ |
+| T1 | Esqueleto Tauri + Rust compilando, CONTRATOS.md, tipos generados, scripts/check.sh, seed, comando demo, CI de GitHub Actions | integrador | feat/t1-base | — | 120 min | todos | ⏳ |
 | T2 | Store + eventos + API local | builder-nucleo | t2-store | T1 | <…> | 2-6 | ⏳ |
-| T3 | Motor de vencimientos + reglas abogado + pruebas | builder-nucleo | t3-rules | T1 | <…> | 3 | ⏳ |
+| T3 | Motor de vencimientos + reglas abogado + pruebas | builder-nucleo | feat/t3-rules | — (crate aislado) | 150 min | 3 | ⏳ |
 | T4 | Vistas base: Hoy, kanban, lista, calendario, proyectos | builder-app | t4-vistas | T1 | <…> | 2-5 | ⏳ |
 | T5 | Asistente texto → acción (LLM + herramientas) con **conexión de modelo propio** (clave en el llavero, probar conexión, Ollama) y modo sin modelo que no rompe la app | builder-conexiones | t5-asistente | T2 | <…> | 2-3 | ⏳ |
 | T6 | Perfiles y onboarding conversacional | builder-app + builder-conexiones | t6-perfiles | T4, T5 | <…> | 2, 5 | ⏳ |

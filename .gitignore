@@ -1,1 +1,4 @@
 .team/backups/
+.env
+.env.*
+!.env.example
