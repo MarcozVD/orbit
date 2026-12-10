@@ -33,7 +33,10 @@ body,
 .orbit-calendar .fc-toolbar-title {
   font-size: 1.125rem;
   font-weight: 600;
-  text-transform: capitalize;
+  text-transform: lowercase;
+}
+.orbit-calendar .fc-toolbar-title::first-letter {
+  text-transform: uppercase;
 }
 .orbit-calendar .fc-event {
   border-radius: 8px;

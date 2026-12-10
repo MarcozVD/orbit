@@ -79,7 +79,7 @@ export function ListView({ projectId, onClearProject, onOpenItem }: Props) {
                   <td className="px-4 py-3">
                     <Badge tone={i.status === "done" ? "ok" : "neutral"}>{tDynamic("status", i.status)}</Badge>
                   </td>
-                  <td className="px-4 py-3 font-mono text-[13px]">{i.due_date ? `${i.due_date} · ${dueLabel(i.due_date, today)}` : "—"}</td>
+                  <td className="px-4 py-3 font-mono text-[13px]">{i.due_date ? `${i.due_date} · ${dueLabel(i.due_date, today)}` : i.starts_at ? i.starts_at.slice(0, 16).replace("T", " ") : "—"}</td>
                   <td className="px-4 py-3">{tDynamic("priority", i.priority)}</td>
                 </tr>
               ))}

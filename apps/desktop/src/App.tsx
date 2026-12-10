@@ -5,7 +5,7 @@ import { ItemSheet } from "./components/ItemSheet.tsx";
 import { gate } from "./components/States.tsx";
 import { TitleBar } from "./components/TitleBar.tsx";
 import { OrbitProvider, useOrbit } from "./data/OrbitProvider.tsx";
-import { plural } from "./lib/vocabulary.ts";
+import { pluralize } from "./lib/vocabulary.ts";
 import { t } from "./i18n.ts";
 import { CalendarView } from "./views/CalendarView.tsx";
 import { ComingSoonView } from "./views/ComingSoonView.tsx";
@@ -52,7 +52,7 @@ function Workspace({ dark, onToggleDark }: { dark: boolean; onToggleDark: () => 
       { key: "kanban", label: t("view.kanban") },
       { key: "list", label: t("view.list") },
       { key: "calendar", label: t("view.calendar") },
-      { key: "projects", label: plural(word) },
+      { key: "projects", label: `${t("projects.progressOf")} ${pluralize(word)}` },
     ],
     [word],
   );

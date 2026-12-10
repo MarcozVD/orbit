@@ -4,7 +4,7 @@ import { Badge, Button, Dialog, DialogContent, Input, Select, useToast } from "@
 import { Plus } from "lucide-react";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
-import { plural, capitalize } from "../lib/vocabulary.ts";
+import { pluralize, capitalize } from "../lib/vocabulary.ts";
 import { dueLabel } from "../lib/dates.ts";
 import { t, tDynamic } from "../i18n.ts";
 
@@ -37,7 +37,7 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (projectId: str
   return (
     <div>
       <ViewHeader
-        title={plural(word)}
+        title={`${t("projects.progressOf")} ${pluralize(word)}`}
         actions={
           <Button onClick={() => setOpen(true)}>
             <Plus /> {t("projects.new")}

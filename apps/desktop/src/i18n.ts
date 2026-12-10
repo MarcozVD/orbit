@@ -73,6 +73,7 @@ export const es = {
   "calendar.title": "Calendario",
   "calendar.empty": "No hay fechas ni eventos para mostrar.",
   "projects.new": "Nuevo",
+  "projects.progressOf": "Avance de",
   "projects.name": "Nombre",
   "projects.progress": "Avance",
   "projects.next": "Próxima fecha",
