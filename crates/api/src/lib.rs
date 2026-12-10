@@ -5,7 +5,12 @@ mod token;
 
 pub use token::{new_token, read_or_create_token, write_private_file};
 
-use std::{net::Ipv4Addr, path::Path, sync::Arc};
+use std::{
+    net::Ipv4Addr,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::{
     extract::DefaultBodyLimit,
@@ -33,6 +38,7 @@ struct AppState {
     store: Store,
     calendar: Arc<Calendar>,
     person: Actor,
+    bridge: Option<bridge::Bridge>,
     notices: notify::Engine,
 }
 
@@ -40,6 +46,8 @@ pub struct Server {
     listener: TcpListener,
     router: Router,
     config: ApiConfig,
+    bridge_runtime: Option<bridge::BridgeRuntime>,
+    store: Store,
     notices: notify::Engine,
 }
 
@@ -50,7 +58,17 @@ impl Server {
         port: u16,
         token: String,
     ) -> Result<Self, StartError> {
-        Self::bind_mode(store, rules_dir, port, token, false).await
+        Self::bind_mode(store, rules_dir, port, token, None, false).await
+    }
+
+    pub async fn bind_with_bridge(
+        store: Store,
+        rules_dir: &Path,
+        port: u16,
+        token: String,
+        team_dir: Option<PathBuf>,
+    ) -> Result<Self, StartError> {
+        Self::bind_mode(store, rules_dir, port, token, team_dir, false).await
     }
 
     pub async fn bind_demo(
@@ -58,8 +76,9 @@ impl Server {
         rules_dir: &Path,
         port: u16,
         token: String,
+        team_dir: Option<PathBuf>,
     ) -> Result<Self, StartError> {
-        Self::bind_mode(store, rules_dir, port, token, true).await
+        Self::bind_mode(store, rules_dir, port, token, team_dir, true).await
     }
 
     async fn bind_mode(
@@ -67,6 +86,7 @@ impl Server {
         rules_dir: &Path,
         port: u16,
         token: String,
+        team_dir: Option<PathBuf>,
         demo: bool,
     ) -> Result<Self, StartError> {
         if token.len() != 64 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -80,8 +100,13 @@ impl Server {
             base_url: format!("http://127.0.0.1:{port}"),
             token,
         };
+        let bridge_runtime = match team_dir {
+            Some(path) => Some(bridge::BridgeRuntime::start(store.clone(), &path).await?),
+            None => None,
+        };
         let state = AppState {
-            store,
+            store: store.clone(),
+            bridge: bridge_runtime.as_ref().map(bridge::BridgeRuntime::bridge),
             calendar,
             notices: notices.clone(),
             person: Actor {
@@ -116,6 +141,12 @@ impl Server {
             )
             .route("/api/calculations/{id}", get(routes::calculation))
             .route("/api/events", get(routes::events))
+            .route("/api/runs", get(routes::runs))
+            .route(
+                "/api/questions",
+                get(routes::list_questions).post(routes::create_question),
+            )
+            .route("/api/questions/{id}/answer", post(routes::answer_question))
             .route("/api/day-plan", get(routes::day_plan))
             .route("/api/notices", get(routes::list_notices))
             .route("/api/notices/{id}/respond", post(routes::respond_notice))
@@ -136,6 +167,8 @@ impl Server {
             listener,
             router,
             config,
+            bridge_runtime,
+            store,
             notices,
         })
     }
@@ -145,9 +178,25 @@ impl Server {
     }
 
     pub async fn serve(self) -> std::io::Result<()> {
-        tokio::select! {
+        let result = tokio::select! {
             result = axum::serve(self.listener, self.router) => result,
             () = self.notices.run() => Ok(()),
+            () = expire_questions(self.store) => Ok(()),
+        };
+        if let Some(bridge) = self.bridge_runtime {
+            bridge.shutdown().await;
+        }
+        result
+    }
+}
+
+async fn expire_questions(store: Store) {
+    let mut interval = tokio::time::interval(Duration::from_secs(5));
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        interval.tick().await;
+        if store.expire_questions().await.is_err() {
+            tracing::warn!("Orbit could not expire pending questions");
         }
     }
 }
@@ -168,6 +217,8 @@ pub enum StartError {
     InvalidToken,
     #[error(transparent)]
     Calendar(#[from] rules::RulesError),
+    #[error(transparent)]
+    Bridge(#[from] bridge::BridgeError),
     #[error(transparent)]
     Notices(#[from] notify::ConfigError),
     #[error(transparent)]

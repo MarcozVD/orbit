@@ -7,6 +7,7 @@ repository.workspace = true
 description = "Loopback HTTP API and WebSocket events (L4.4)."
 
 [dependencies]
+bridge = { workspace = true }
 notify = { path = "../notify" }
 serde = { workspace = true }
 serde_json = { workspace = true }
