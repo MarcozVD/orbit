@@ -8,6 +8,7 @@
 
 pub mod actor;
 pub mod deadline;
+pub mod event;
 pub mod ids;
 pub mod item;
 pub mod profile;
@@ -16,6 +17,7 @@ pub mod run;
 
 pub use actor::*;
 pub use deadline::*;
+pub use event::*;
 pub use ids::*;
 pub use item::*;
 pub use profile::*;
@@ -39,6 +41,7 @@ pub fn export_bindings() -> Result<(), ExportError> {
     DeadlineUnit::export_all(&cfg)?;
     ExcludedDay::export_all(&cfg)?;
     ExclusionReason::export_all(&cfg)?;
+    EventName::export_all(&cfg)?;
     Item::export_all(&cfg)?;
     ItemKind::export_all(&cfg)?;
     ItemPriority::export_all(&cfg)?;
