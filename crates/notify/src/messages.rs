@@ -56,27 +56,19 @@ pub(super) fn deadline_with_names(
     )
 }
 
-/// HUECO: §11 todavía no tiene `NoticeKind::reminder`; el CONTRATO está pedido (canal 17:32).
-/// Mientras tanto el recordatorio viaja con el kind `deadline_soon` y el mensaje empieza por
-/// «[Orbit] Recordatorio:». Al aprobarse el tipo, esta constante y la carga mínima cambian,
-/// sin tocar el motor ni la interfaz.
-const REMINDER_KIND: NoticeKind = NoticeKind::DeadlineSoon;
-
 pub(super) fn reminder(
     item: &Item,
     at: DateTime<FixedOffset>,
     local: DateTime<FixedOffset>,
 ) -> Notice {
     new_notice(
-        REMINDER_KIND,
+        NoticeKind::Reminder,
         local,
         format!("[Orbit] Recordatorio: {}", item.title),
         [
             ("item_id", json!(item.id)),
             ("title", json!(item.title)),
             ("at", json!(at.to_rfc3339())),
-            ("due_date", json!(item.due_date)),
-            ("calculation_id", json!(item.calculation_id)),
         ],
         None,
     )

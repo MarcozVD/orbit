@@ -70,6 +70,7 @@ async fn delivers_a_reminder_once_at_its_time() {
     clock.set("2026-09-10T10:00:20-05:00");
     let sent = engine.tick().await.unwrap();
     assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].kind, NoticeKind::Reminder);
     assert!(sent[0].message.contains("Recordatorio: Llamar al juzgado"));
     assert_eq!(sent[0].payload["item_id"], "reminder:1");
     assert_eq!(sent[0].payload["at"], "2026-09-10T10:00:00-05:00");
