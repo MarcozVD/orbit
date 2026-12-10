@@ -3,35 +3,58 @@ Instala el gancho de Orbit en el perfil de Hermes que atiende el chat de la pers
 
 Uso (Windows, PowerShell):
 
-  pwsh -File crates/notify/hermes-hook/install.ps1 `
-      -Token <token local de 64 hex> -Chat 5246211784 -Profile equipo
+  pwsh -File crates/notify/hermes-hook/install.ps1 -Chat <tu chat id> -Profile equipo
 
 - `-Profile` vacío = perfil por defecto de Hermes (`%LOCALAPPDATA%\hermes\hooks`).
 - `-Profile equipo` = perfil `equipo` (`%LOCALAPPDATA%\hermes\profiles\equipo\hooks`).
-- `-Chat` se puede repetir; solo esos chats pueden responder avisos.
-- El token se guarda en `%LOCALAPPDATA%\orbit\hermes-hook.json` con permisos del usuario;
-  nunca se imprime, no va al repositorio y no se escribe en `.team/` (L4.12).
+- `-Chat` se puede repetir; si se omite, se lee de `ORBIT_TELEGRAM_CHATS` (separados por comas).
+  No hay valor por defecto: el chat se elige siempre explícitamente.
+- El token **nunca** se pasa por línea de comandos (L4.12): se lee de `-TokenFile`
+  (por defecto `%LOCALAPPDATA%\app.orbit.desktop\api.token`, el de la app Tauri) o de la
+  variable de entorno `ORBIT_API_TOKEN`. No se imprime, no va al repositorio y no se escribe
+  en `.team/`.
 - Reinicia el gateway de Hermes después (`hermes gateway restart` o Ctrl+C y
   `hermes gateway run`): los ganchos se cargan al arrancar.
 #>
 param(
     [string]$Api = "http://127.0.0.1:8765",
-    [Parameter(Mandatory = $true)][string]$Token,
-    [Parameter(Mandatory = $true)][string[]]$Chat,
+    [string]$TokenFile = "",
+    [string[]]$Chat = @(),
     [string]$Profile = "",
     [string]$HermesTarget = "telegram"
 )
 
 $ErrorActionPreference = "Stop"
 
+if ($Chat.Count -eq 0 -and $env:ORBIT_TELEGRAM_CHATS) {
+    $Chat = $env:ORBIT_TELEGRAM_CHATS -split ',' |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -ne "" }
+}
+if ($Chat.Count -eq 0) {
+    throw "Indica el chat con -Chat <id> o exporta ORBIT_TELEGRAM_CHATS (separados por comas)."
+}
+foreach ($id in $Chat) {
+    if ($id -notmatch '^-?\d{5,20}$') {
+        throw "Chat de Telegram inválido: $id"
+    }
+}
+
+if ($TokenFile -eq "") {
+    $TokenFile = Join-Path $env:LOCALAPPDATA "app.orbit.desktop\api.token"
+}
+$Token = $env:ORBIT_API_TOKEN
+if (Test-Path $TokenFile) {
+    $Token = (Get-Content -Raw -Path $TokenFile).Trim()
+}
+if (-not $Token) {
+    throw "No hay token local: pasa -TokenFile <ruta> o define ORBIT_API_TOKEN."
+}
 if ($Token -notmatch '^[0-9a-fA-F]{64}$') {
     throw "El token local debe tener 64 caracteres hexadecimales."
 }
 if ($Api -notmatch '^http://(127\.0\.0\.1|localhost|\[::1\]):\d+/?$') {
     throw "La API debe ser local (http://127.0.0.1:<puerto>)."
-}
-if ($Chat.Count -lt 1) {
-    throw "Indica al menos un chat de Telegram (-Chat <id>)."
 }
 if ($Profile -ne "" -and $Profile -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$') {
     throw "Nombre de perfil de Hermes inválido."

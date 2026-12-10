@@ -27,9 +27,13 @@ manda `crates/notify`). El gancho busca el aviso **sin responder** cuyo bloque c
 ## Instalación (Windows)
 
 ```powershell
-pwsh -File crates/notify/hermes-hook/install.ps1 `
-  -Token <token local> -Chat 5246211784 -Profile equipo
+pwsh -File crates/notify/hermes-hook/install.ps1 -Chat <tu chat id> -Profile equipo
 ```
+
+El chat y el token se eligen siempre de forma explícita: `-Chat <id>` (o
+`ORBIT_TELEGRAM_CHATS`, separados por comas) y el token de `-TokenFile <ruta>` (por defecto el de
+la app Tauri) o de la variable de entorno `ORBIT_API_TOKEN`. **Ningún dato real está en el
+repositorio.**
 
 Perfiles de Hermes:
 
@@ -80,7 +84,7 @@ Cubren el parser, el filtro de chat y el flujo completo contra un servidor HTTP 
 {
   "api_url": "http://127.0.0.1:8765",
   "token": "<64 hex>",
-  "chat_ids": ["5246211784"],
+  "chat_ids": ["<tu chat id>"],
   "hermes_target": "telegram"
 }
 ```

@@ -29,7 +29,7 @@ handler = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(handler)
 
 TOKEN = "a" * 64
-CHAT = "5246211784"
+CHAT = "100000001"
 BLOCK = "block:0f0e6a52-6d2b-4b0a-9d78-0d5f61a8b7c1:1796994000"
 
 

@@ -64,13 +64,15 @@ Para recibir respuestas (`SÍ`/`NO`/`OTRA <bloque>`) hay que instalar el gancho 
 Hermes que atiende el chat:
 
 ```powershell
-pwsh -File crates/notify/hermes-hook/install.ps1 -Token <token local> -Chat <chat id> -Profile equipo
+pwsh -File crates/notify/hermes-hook/install.ps1 -Chat <tu chat id> -Profile equipo
 pwsh -File crates/notify/hermes-hook/uninstall.ps1 -Profile equipo
 ```
 
-El token se lee al ejecutarse de `%LOCALAPPDATA%\orbit\hermes-hook.json` (permisos del usuario,
-fuera del repo) o de `ORBIT_API_URL`/`ORBIT_API_TOKEN`/`ORBIT_TELEGRAM_CHATS`; nunca está en el
-código. Detalles, pruebas y rutas: [`crates/notify/hermes-hook/README.md`](crates/notify/hermes-hook/README.md).
+El token no se pasa por línea de comandos: `install.ps1` lo lee de `-TokenFile` (por defecto el
+de la app Tauri) o de `ORBIT_API_TOKEN`, y el chat de `-Chat` o `ORBIT_TELEGRAM_CHATS`. El código
+del gancho no contiene ningún dato real; la configuración queda en
+`%LOCALAPPDATA%\orbit\hermes-hook.json` (permisos del usuario, fuera del repo). Detalles, pruebas
+y rutas: [`crates/notify/hermes-hook/README.md`](crates/notify/hermes-hook/README.md).
 
 ## License
 
