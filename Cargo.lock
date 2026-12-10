@@ -71,6 +71,7 @@ dependencies = [
  "axum",
  "chrono",
  "events",
+ "llm",
  "orbit-core",
  "reqwest",
  "rules",

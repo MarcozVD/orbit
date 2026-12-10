@@ -216,6 +216,27 @@ test("the loop stops at the step budget instead of spinning", async () => {
   assert.match(result.answer, /pasos/);
 });
 
+test("caps the number of tool calls in one turn", async () => {
+  const many = Array.from({ length: 12 }, (_, index) => toolCall(`c${index}`, "list_today", {}));
+  const provider = makeProvider([
+    { role: "assistant", content: null, tool_calls: many },
+    { role: "assistant", content: "Listo." },
+  ]);
+  const api = makeApi();
+
+  const result = await runAssistant({
+    prompt: "qué tengo hoy",
+    provider,
+    api,
+    maxToolCallsPerTurn: 2,
+    now: () => TODAY,
+  });
+
+  assert.equal(api.calls.items, 2);
+  const limited = result.steps.filter((step) => step.label === "Límite de herramientas");
+  assert.equal(limited.length, 10);
+});
+
 test("without the per-item route, a deadline computed first travels with create_item", async () => {
   const api = makeApi();
   delete api.calculateItemDeadline;

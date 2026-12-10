@@ -9,7 +9,7 @@
 
 import type { AssistantApi } from "./api.ts";
 import { buildSystemPrompt } from "./prompts.ts";
-import { formatLocalDate, findTool } from "./tools.ts";
+import { formatLocalDate } from "./tools.ts";
 import type { AssistantTool } from "./tools.ts";
 import type {
   AssistantArtifacts,
@@ -29,6 +29,10 @@ export interface RunAssistantOptions {
   tools?: AssistantTool[];
   /** Hard cap of model round-trips (the brief fixes it at 8). */
   maxSteps?: number;
+  /** Cap of tool calls executed in a single model turn (L4.2). */
+  maxToolCallsPerTurn?: number;
+  /** Cap of tool calls executed in the whole run (L4.2). */
+  maxToolCalls?: number;
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
   /** Called as each timeline row is completed, so the UI can paint it live. */
@@ -56,10 +60,13 @@ function safeStringify(value: unknown): string {
 export async function runAssistant(options: RunAssistantOptions): Promise<AssistantRunResult> {
   const tools = options.tools ?? ASSISTANT_TOOLS;
   const maxSteps = options.maxSteps ?? 8;
+  const maxToolCallsPerTurn = options.maxToolCallsPerTurn ?? 8;
+  const maxToolCalls = options.maxToolCalls ?? 24;
   const now = options.now ?? (() => new Date());
   const artifacts: AssistantArtifacts = {};
   const steps: AssistantStep[] = [];
   let sequence = 0;
+  let executedToolCalls = 0;
 
   const emit = (step: Omit<AssistantStep, "id">): AssistantStep => {
     const complete: AssistantStep = { id: `step-${++sequence}`, ...step };
@@ -111,7 +118,20 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
       return { answer, steps, artifacts };
     }
 
-    for (const call of calls) {
+    for (const [index, call] of calls.entries()) {
+      if (index >= maxToolCallsPerTurn || executedToolCalls >= maxToolCalls) {
+        const reason = "Se alcanzó el límite de herramientas de este turno.";
+        emit({
+          tool: call.function.name,
+          label: "Límite de herramientas",
+          input: null,
+          result: reason,
+          status: "error",
+        });
+        messages.push(toolMessage(call.id, call.function.name, { error: reason }));
+        continue;
+      }
+      executedToolCalls += 1;
       await runCall({ call, tools, context, messages, emit });
     }
   }
@@ -133,7 +153,7 @@ interface RunCallInput {
 async function runCall(input: RunCallInput): Promise<void> {
   const { call, tools, context, messages, emit } = input;
   const name = call.function.name;
-  const tool = tools.find((candidate) => candidate.name === name) ?? findTool(name);
+  const tool = tools.find((candidate) => candidate.name === name);
 
   if (!tool) {
     const reason = `Herramienta desconocida: ${name}`;

@@ -90,14 +90,28 @@ fn is_allowed_origin(origin: &str) -> bool {
     matches!(
         origin,
         "tauri://localhost" | "http://tauri.localhost" | "https://tauri.localhost"
-    ) || origin.starts_with("http://localhost:")
-        || origin.starts_with("http://127.0.0.1:")
-        || origin == "http://localhost"
+    ) || origin == "http://localhost"
         || origin == "http://127.0.0.1"
+        || loopback_origin_with_port(origin, "http://localhost:")
+        || loopback_origin_with_port(origin, "http://127.0.0.1:")
+}
+
+/// Accepts `http://localhost:<port>` only when `<port>` is all digits and fits a `u16`.
+fn loopback_origin_with_port(origin: &str, prefix: &str) -> bool {
+    match origin.strip_prefix(prefix) {
+        Some(port) if !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()) => {
+            port.parse::<u16>().is_ok()
+        }
+        _ => false,
+    }
 }
 
 /// Constant-time token comparison so a timing side channel cannot reveal the token.
 fn token_matches(headers: &HeaderMap, expected: &str) -> bool {
+    // Defense in depth: an empty expected token must never match an absent header (L4.4).
+    if expected.is_empty() {
+        return false;
+    }
     let got = headers
         .get("x-orbit-token")
         .and_then(|value| value.to_str().ok())
@@ -145,17 +159,14 @@ pub(crate) async fn chat(
         }
     };
 
+    // The model is fixed by the server (see `GroqProvider`); a `model` field in the body is
+    // ignored so the webview cannot pick a different model and spend the team's quota (L4.12).
     let temperature = body.get("temperature").and_then(Value::as_f64);
-    let model = body
-        .get("model")
-        .and_then(Value::as_str)
-        .map(str::to_string);
 
     let request = ChatRequest {
         messages: messages.clone(),
         tools,
         temperature,
-        model,
     };
 
     let response = state.provider.chat(request).await?;
@@ -196,9 +207,7 @@ pub(crate) async fn transcribe(
         .unwrap_or(DEFAULT_AUDIO_MIME)
         .to_string();
 
-    let filename = query
-        .filename
-        .filter(|name| !name.is_empty())
+    let filename = sanitize_filename(query.filename.as_deref())
         .unwrap_or_else(|| filename_for(&mime));
 
     let audio = AudioInput {
@@ -210,6 +219,21 @@ pub(crate) async fn transcribe(
 
     let text = state.provider.transcribe(audio).await?;
     Ok(Json(json!({ "text": text })))
+}
+
+/// Accepts only a short, safe file name; anything else falls back to the MIME-derived one (L4.2).
+fn sanitize_filename(value: Option<&str>) -> Option<String> {
+    let name = value?.trim();
+    if name.is_empty() || name.len() > 64 || name == "." || name == ".." {
+        return None;
+    }
+    if !name
+        .chars()
+        .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-'))
+    {
+        return None;
+    }
+    Some(name.to_string())
 }
 
 /// Derives a file name the provider accepts from the upload MIME type.
@@ -283,10 +307,39 @@ mod tests {
     }
 
     #[test]
+    fn origins_require_a_numeric_port() {
+        assert!(is_allowed_origin("http://localhost:1420"));
+        assert!(is_allowed_origin("http://127.0.0.1:8765"));
+        assert!(!is_allowed_origin("http://localhost:abc"));
+        assert!(!is_allowed_origin("http://localhost:"));
+        assert!(!is_allowed_origin("http://localhost:99999"));
+        assert!(!is_allowed_origin("http://localhost:1420.evil"));
+    }
+
+    #[test]
     fn token_comparison_is_exact() {
         assert!(constant_time_eq(b"abc", b"abc"));
         assert!(!constant_time_eq(b"abc", b"abd"));
         assert!(!constant_time_eq(b"abc", b"abcd"));
+    }
+
+    #[test]
+    fn an_empty_expected_token_never_matches() {
+        use axum::http::HeaderValue;
+
+        let mut headers = HeaderMap::new();
+        assert!(!token_matches(&headers, ""));
+        headers.insert("x-orbit-token", HeaderValue::from_static(""));
+        assert!(!token_matches(&headers, ""));
+    }
+
+    #[test]
+    fn filenames_are_sanitized() {
+        assert_eq!(sanitize_filename(Some("clip.wav")), Some("clip.wav".to_string()));
+        assert_eq!(sanitize_filename(Some("../../etc/passwd")), None);
+        assert_eq!(sanitize_filename(Some("a b.wav")), None);
+        assert_eq!(sanitize_filename(Some("..")), None);
+        assert_eq!(sanitize_filename(None), None);
     }
 
     #[test]

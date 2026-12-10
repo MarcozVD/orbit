@@ -13,7 +13,8 @@ use llm::{DEFAULT_CHAT_MODEL, GroqProvider, LlmProvider, LlmState, router};
 
 fn live_state() -> LlmState {
     let provider = GroqProvider::from_env().expect("GROQ_API_KEY or the keychain key is required");
-    LlmState::new("live-token", DEFAULT_CHAT_MODEL, Arc::new(provider))
+    LlmState::new("live-token-0123456789", DEFAULT_CHAT_MODEL, Arc::new(provider))
+        .expect("valid token")
 }
 
 #[tokio::test]
@@ -32,7 +33,7 @@ async fn live_assistant_test_route_reports_connected() {
                 .method("POST")
                 .uri("/api/assistant/test")
                 .header("host", "127.0.0.1:8765")
-                .header("x-orbit-token", "live-token")
+                .header("x-orbit-token", "live-token-0123456789")
                 .body(Body::empty())
                 .expect("request"),
         )
@@ -67,7 +68,7 @@ async fn live_transcribes_spanish_audio() {
                 .method("POST")
                 .uri("/api/assistant/transcribe?language=es")
                 .header("host", "127.0.0.1:8765")
-                .header("x-orbit-token", "live-token")
+                .header("x-orbit-token", "live-token-0123456789")
                 .header("content-type", mime)
                 .body(Body::from(audio))
                 .expect("request"),

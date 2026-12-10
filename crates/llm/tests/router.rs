@@ -78,10 +78,10 @@ impl LlmProvider for FakeProvider {
     }
 }
 
-const TOKEN: &str = "test-token";
+const TOKEN: &str = "test-token-0123456789";
 
 fn state(provider: Arc<FakeProvider>) -> LlmState {
-    LlmState::new(TOKEN, "openai/gpt-oss-120b", provider)
+    LlmState::new(TOKEN, "openai/gpt-oss-120b", provider).expect("valid test token")
 }
 
 fn post(uri: &str, token: Option<&str>, body: Body) -> Request<Body> {
@@ -288,7 +288,8 @@ async fn transcribe_rejects_an_empty_body() {
 async fn chat_without_a_model_is_unavailable_but_safe() {
     // `NoModelProvider` is what the app mounts when there is no key (§13b): the route explains
     // the situation in Spanish and never panics.
-    let state = LlmState::new(TOKEN, "openai/gpt-oss-120b", Arc::new(llm::NoModelProvider));
+    let state = LlmState::new(TOKEN, "openai/gpt-oss-120b", Arc::new(llm::NoModelProvider))
+        .expect("valid test token");
     let response = router(state)
         .oneshot(post(
             "/api/assistant/chat",

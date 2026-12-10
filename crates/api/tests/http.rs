@@ -300,3 +300,22 @@ async fn read_event(socket: &mut BufReader<TcpStream>) -> Value {
     socket.read_exact(&mut frame).await.unwrap();
     serde_json::from_slice(&frame).unwrap()
 }
+
+#[tokio::test]
+async fn mounts_the_assistant_routes_with_the_same_token() {
+    let app = Fixture::start().await;
+
+    let response = app.get("/api/assistant/status").send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body: Value = response.json().await.unwrap();
+    assert!(body["model"].is_string(), "status reports the model name");
+
+    // The assistant guard is the API one: without the token it is refused (L4.4).
+    let response = app
+        .client
+        .get(app.url("/api/assistant/status"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}

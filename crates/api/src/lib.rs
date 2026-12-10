@@ -69,6 +69,8 @@ impl Server {
             },
         };
         // HUECO: collection responses are unpaginated for the demo.
+        // The assistant bridge shares the API's local token and keeps its own guard (L4.4).
+        let assistant = llm::LlmState::for_token(config.token.clone())?;
         let router = Router::new()
             .route("/api/health", get(routes::health))
             .route("/api/items", get(routes::items).post(routes::create_item))
@@ -96,6 +98,7 @@ impl Server {
             .route("/ws", get(routes::websocket))
             .with_state(state)
             .layer(DefaultBodyLimit::max(1024 * 1024))
+            .merge(llm::router(assistant))
             .layer(middleware::from_fn_with_state(
                 security::Access::new(port, &config.token),
                 security::check,
@@ -132,6 +135,8 @@ pub enum StartError {
     InvalidToken,
     #[error(transparent)]
     Calendar(#[from] rules::RulesError),
+    #[error(transparent)]
+    Llm(#[from] llm::LlmError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

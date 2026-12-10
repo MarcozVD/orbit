@@ -19,6 +19,7 @@ events = { workspace = true }
 rules = { path = "../rules" }
 store = { workspace = true }
 uuid = { workspace = true }
+llm = { path = "../llm" }
 
 [dev-dependencies]
 reqwest = { version = "=0.13.5", default-features = false, features = ["json"] }

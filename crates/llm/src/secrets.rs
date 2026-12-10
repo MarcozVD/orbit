@@ -35,9 +35,14 @@ fn read_keychain() -> Option<String> {
 }
 
 /// Reads `GROQ_API_KEY` after loading `.env` (development fallback, D13).
+///
+/// `.env` is only loaded in debug builds: a packaged app must never pick up a foreign `.env`
+/// from the working directory (L4.12). In release the key comes from the OS keychain.
 fn read_env() -> Option<String> {
-    // Best effort: `.env` may not exist in a packaged build, where the keychain is the path.
-    let _ = dotenvy::dotenv();
+    #[cfg(debug_assertions)]
+    {
+        let _ = dotenvy::dotenv();
+    }
     std::env::var(ENV_KEY).ok().and_then(normalize)
 }
 

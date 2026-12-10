@@ -28,6 +28,38 @@ pub const DEFAULT_TRANSCRIBE_MODEL: &str = "whisper-large-v3";
 /// Groq's OpenAI-compatible base URL.
 pub const DEFAULT_GROQ_BASE_URL: &str = "https://api.groq.com/openai/v1";
 
+/// Accepts a custom base URL only when it is HTTPS, or an explicit loopback endpoint used for
+/// local tests. Anything else is ignored and the default is used, so the key never travels in
+/// clear text to an arbitrary host (L4.12).
+fn safe_base_url(candidate: Option<String>) -> String {
+    match candidate {
+        Some(url) if is_safe_base_url(&url) => url.trim_end_matches('/').to_string(),
+        _ => DEFAULT_GROQ_BASE_URL.to_string(),
+    }
+}
+
+fn is_safe_base_url(url: &str) -> bool {
+    let url = url.trim_end_matches('/');
+    if url.starts_with("https://") {
+        return true;
+    }
+    for prefix in ["http://127.0.0.1", "http://localhost"] {
+        if let Some(rest) = url.strip_prefix(prefix) {
+            if rest.is_empty() {
+                return true;
+            }
+            if let Some(rest) = rest.strip_prefix(':') {
+                let port = rest.split('/').next().unwrap_or("");
+                return !port.is_empty() && port.chars().all(|c| c.is_ascii_digit());
+            }
+            if rest.starts_with('/') {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// A chat-completions request, forwarded to the provider as-is when valid.
 #[derive(Debug, Clone)]
 pub struct ChatRequest {
@@ -37,8 +69,6 @@ pub struct ChatRequest {
     pub tools: Option<Value>,
     /// Sampling temperature; the route defaults it to a low value for tool calling.
     pub temperature: Option<f64>,
-    /// Per-request model override; falls back to the configured chat model.
-    pub model: Option<String>,
 }
 
 /// One audio clip to transcribe.
@@ -100,7 +130,7 @@ impl GroqProvider {
         let key = load_api_key().ok_or(LlmError::MissingKey)?;
         Self::new(
             key,
-            std::env::var("ORBIT_LLM_BASE_URL").unwrap_or_else(|_| DEFAULT_GROQ_BASE_URL.to_string()),
+            safe_base_url(std::env::var("ORBIT_LLM_BASE_URL").ok()),
             std::env::var("ORBIT_LLM_MODEL").unwrap_or_else(|_| DEFAULT_CHAT_MODEL.to_string()),
             std::env::var("ORBIT_LLM_TRANSCRIBE_MODEL")
                 .unwrap_or_else(|_| DEFAULT_TRANSCRIBE_MODEL.to_string()),
@@ -119,11 +149,10 @@ impl GroqProvider {
 }
 
 impl LlmProvider for GroqProvider {
-    fn chat<'a>(&'a self, mut request: ChatRequest) -> BoxFuture<'a, Result<Value, LlmError>> {
+    fn chat<'a>(&'a self, request: ChatRequest) -> BoxFuture<'a, Result<Value, LlmError>> {
         Box::pin(async move {
-            let model = request.model.take().unwrap_or_else(|| self.chat_model.clone());
             let mut payload = json!({
-                "model": model,
+                "model": self.chat_model,
                 "messages": request.messages,
                 "tool_choice": "auto",
                 "temperature": request.temperature.unwrap_or(0.2),
@@ -236,5 +265,38 @@ impl LlmProvider for NoModelProvider {
 
     fn has_key(&self) -> bool {
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn https_base_urls_are_accepted() {
+        assert!(is_safe_base_url("https://api.groq.com/openai/v1"));
+        assert!(is_safe_base_url("https://proxy.example.com/v1/"));
+    }
+
+    #[test]
+    fn plain_http_to_a_foreign_host_is_rejected() {
+        assert!(!is_safe_base_url("http://evil.example.com/v1"));
+        assert!(!is_safe_base_url("http://api.groq.com/openai/v1"));
+    }
+
+    #[test]
+    fn loopback_http_is_allowed_for_tests() {
+        assert!(is_safe_base_url("http://127.0.0.1:9999"));
+        assert!(is_safe_base_url("http://localhost:9999/v1"));
+        assert!(is_safe_base_url("http://127.0.0.1"));
+    }
+
+    #[test]
+    fn an_unsafe_override_falls_back_to_the_default() {
+        assert_eq!(
+            safe_base_url(Some("http://evil.example.com".to_string())),
+            DEFAULT_GROQ_BASE_URL
+        );
+        assert_eq!(safe_base_url(None), DEFAULT_GROQ_BASE_URL);
     }
 }
