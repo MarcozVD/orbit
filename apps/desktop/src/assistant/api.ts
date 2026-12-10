@@ -6,7 +6,7 @@
  * host wires it, which is expected. Nothing here logs or echoes the token.
  */
 
-import type { DeadlineRequest, DeadlineResult, ItemKind, ItemPriority, ItemSource, ItemStatus } from "@orbit/shared";
+import type { CreateItem, DeadlineRequest, DeadlineResult } from "@orbit/shared";
 
 import {
   deadlineResponseSchema,
@@ -35,29 +35,11 @@ export interface ItemSummary {
   project_id?: string | null;
 }
 
-/** Body of `POST /api/items` (`CreateItem`, contract §3). */
-export interface CreateItemPayload {
-  kind: ItemKind;
-  title: string;
-  description: string | null;
-  status: ItemStatus;
-  space_id: string;
-  project_id: string | null;
-  assignee: null;
-  starts_at: string | null;
-  ends_at: string | null;
-  due_date: string | null;
-  calculation_id: string | null;
-  estimated_minutes: number | null;
-  priority: ItemPriority;
-  tags: string[];
-  depends_on: string[];
-  recurrence: string | null;
-  source: ItemSource;
-}
+/** Body of `POST /api/items` (`CreateItem`, generated from Rust in `@orbit/shared`, §3). */
+export type CreateItemPayload = CreateItem;
 
-/** Body of `PATCH /api/items/:id` (`UpdateItem`, all optional). */
-export type UpdateItemPayload = Partial<CreateItemPayload>;
+/** Body of `PATCH /api/items/:id`: a partial `CreateItem` (§3). */
+export type UpdateItemPayload = Partial<CreateItem>;
 
 /** Query of `GET /api/items`. */
 export interface ListItemsParams {
