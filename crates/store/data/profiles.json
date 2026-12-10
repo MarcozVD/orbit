@@ -1,0 +1,277 @@
+[
+  {
+    "profile": {
+      "id": "profile:lawyer",
+      "kind": "lawyer",
+      "name": "Abogado",
+      "space_ids": [
+        "space:procesos",
+        "space:clientes",
+        "space:audiencias"
+      ],
+      "vocabulary": {
+        "project": "proceso",
+        "item": "actuación",
+        "event": "audiencia"
+      },
+      "pre_actions": [
+        {
+          "id": "pre:hearing",
+          "label": "Marcar audiencia",
+          "action": "create_item:event",
+          "conversational": true
+        },
+        {
+          "id": "pre:auto",
+          "label": "Registrar auto",
+          "action": "create_deadline",
+          "conversational": true
+        },
+        {
+          "id": "pre:term",
+          "label": "Vence término",
+          "action": "open_deadline",
+          "conversational": false
+        }
+      ],
+      "rule_ids": [
+        "reposicion",
+        "apelacion-auto",
+        "ejecutoria",
+        "contestacion-verbal"
+      ],
+      "default_view": "today",
+      "available": true
+    },
+    "spaces": [
+      {
+        "id": "space:procesos",
+        "profile_id": "profile:lawyer",
+        "name": "Procesos",
+        "order": 0,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "id": "space:clientes",
+        "profile_id": "profile:lawyer",
+        "name": "Poderdantes",
+        "order": 1,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "id": "space:audiencias",
+        "profile_id": "profile:lawyer",
+        "name": "Audiencias",
+        "order": 2,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "profile": {
+      "id": "profile:student",
+      "kind": "student",
+      "name": "Estudiante de ingeniería de sistemas",
+      "space_ids": [
+        "space:materias",
+        "space:entregas",
+        "space:personal"
+      ],
+      "vocabulary": {
+        "project": "materia",
+        "item": "entrega",
+        "event": "parcial"
+      },
+      "pre_actions": [
+        {
+          "id": "pre:delivery",
+          "label": "Nueva entrega",
+          "action": "create_item:task",
+          "conversational": true
+        },
+        {
+          "id": "pre:exam",
+          "label": "Marcar parcial",
+          "action": "create_item:event",
+          "conversational": false
+        }
+      ],
+      "rule_ids": [],
+      "default_view": "today",
+      "available": true
+    },
+    "spaces": [
+      {
+        "id": "space:materias",
+        "profile_id": "profile:student",
+        "name": "Materias",
+        "order": 0,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "id": "space:entregas",
+        "profile_id": "profile:student",
+        "name": "Entregas",
+        "order": 1,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "id": "space:personal",
+        "profile_id": "profile:student",
+        "name": "Personal",
+        "order": 2,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "profile": {
+      "id": "profile:accountant",
+      "kind": "accountant",
+      "name": "Contador",
+      "space_ids": [],
+      "vocabulary": {
+        "project": "cliente",
+        "item": "obligación",
+        "event": "vencimiento"
+      },
+      "pre_actions": [],
+      "rule_ids": [],
+      "default_view": "today",
+      "available": false
+    },
+    "spaces": []
+  },
+  {
+    "profile": {
+      "id": "profile:doctor",
+      "kind": "custom",
+      "name": "Médica",
+      "space_ids": [],
+      "vocabulary": {
+        "project": "paciente",
+        "item": "tarea",
+        "event": "cita"
+      },
+      "pre_actions": [],
+      "rule_ids": [],
+      "default_view": "today",
+      "available": false
+    },
+    "spaces": []
+  }
+]
