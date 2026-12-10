@@ -26,10 +26,14 @@ pub enum RulesError {
     UnknownCalendar(String),
     #[error("Regla desconocida: {0}")]
     UnknownRule(String),
-    #[error("La regla {0} no corresponde a la cantidad o unidad indicada")]
+    #[error("La regla {0} no corresponde a la cantidad, unidad o calendario indicado")]
     RuleMismatch(String),
+    #[error("Falta el campo {0}")]
+    MissingField(&'static str),
     #[error("La cantidad debe ser mayor que cero")]
     ZeroAmount,
+    #[error("La cantidad máxima admitida es {0}")]
+    AmountLimit(u32),
     #[error("El calendario no tiene datos para el año {0}")]
     MissingYear(i32),
     #[error("La fecha calculada está fuera del intervalo admitido")]
@@ -38,17 +42,42 @@ pub enum RulesError {
 
 /// Calculates a term using the dates and rules loaded from the supplied data.
 pub fn compute(req: DeadlineRequest, calendar: &Calendar) -> Result<DeadlineResult, RulesError> {
-    if req.amount == 0 {
+    compute_request(req, calendar, false)
+}
+
+/// Calculates a term while bounding work and response size for API requests.
+pub fn compute_bounded(
+    req: DeadlineRequest,
+    calendar: &Calendar,
+) -> Result<DeadlineResult, RulesError> {
+    compute_request(req, calendar, true)
+}
+
+fn compute_request(
+    req: DeadlineRequest,
+    calendar: &Calendar,
+    bounded: bool,
+) -> Result<DeadlineResult, RulesError> {
+    let (rule, amount, unit) = calendar.rule_for(&req)?;
+    if amount == 0 {
         return Err(RulesError::ZeroAmount);
     }
-    let rule = calendar.rule_for(&req)?.clone();
+    if bounded {
+        let maximum = match unit {
+            DeadlineUnit::BusinessDays | DeadlineUnit::CalendarDays => 36_600,
+            DeadlineUnit::Months => 1_200,
+        };
+        if amount > maximum {
+            return Err(RulesError::AmountLimit(maximum));
+        }
+    }
     let mut due_date = req.start_date;
     let mut counted_days = Vec::new();
     let mut excluded_days = Vec::new();
-    let unit_label = match req.unit {
+    let unit_label = match unit {
         DeadlineUnit::BusinessDays => {
             calendar.require_year(req.start_date)?;
-            let mut remaining = req.amount;
+            let mut remaining = amount;
             while remaining > 0 {
                 due_date = next_day(due_date)?;
                 if let Some(excluded) = calendar.exclusion(due_date)? {
@@ -58,7 +87,7 @@ pub fn compute(req: DeadlineRequest, calendar: &Calendar) -> Result<DeadlineResu
                     remaining -= 1;
                 }
             }
-            if req.amount == 1 {
+            if amount == 1 {
                 "día hábil"
             } else {
                 "días hábiles"
@@ -66,10 +95,10 @@ pub fn compute(req: DeadlineRequest, calendar: &Calendar) -> Result<DeadlineResu
         }
         DeadlineUnit::CalendarDays => {
             due_date = due_date
-                .checked_add_days(Days::new(u64::from(req.amount)))
+                .checked_add_days(Days::new(u64::from(amount)))
                 .ok_or(RulesError::DateOverflow)?;
-            counted_days.extend(req.start_date.iter_days().skip(1).take(req.amount as usize));
-            if req.amount == 1 {
+            counted_days.extend(req.start_date.iter_days().skip(1).take(amount as usize));
+            if amount == 1 {
                 "día calendario"
             } else {
                 "días calendario"
@@ -79,7 +108,7 @@ pub fn compute(req: DeadlineRequest, calendar: &Calendar) -> Result<DeadlineResu
             calendar.require_year(req.start_date)?;
             let anniversary = req
                 .start_date
-                .checked_add_months(Months::new(req.amount))
+                .checked_add_months(Months::new(amount))
                 .ok_or(RulesError::DateOverflow)?;
             due_date = anniversary;
             while let Some(excluded) = calendar.exclusion(due_date)? {
@@ -97,7 +126,7 @@ pub fn compute(req: DeadlineRequest, calendar: &Calendar) -> Result<DeadlineResu
                 counted_days.pop();
                 counted_days.push(due_date);
             }
-            if req.amount == 1 {
+            if amount == 1 {
                 "mes"
             } else {
                 "meses"
@@ -110,7 +139,7 @@ pub fn compute(req: DeadlineRequest, calendar: &Calendar) -> Result<DeadlineResu
         "{} ({}): el plazo de {} {} desde el {} vence el {}.",
         rule.name,
         rule.norm,
-        req.amount,
+        amount,
         unit_label,
         req.start_date.format("%d/%m/%Y"),
         due
@@ -134,7 +163,7 @@ pub fn compute(req: DeadlineRequest, calendar: &Calendar) -> Result<DeadlineResu
 
     Ok(DeadlineResult {
         due_date,
-        rule,
+        rule: rule.clone(),
         counted_days,
         excluded_days,
         explanation_es,

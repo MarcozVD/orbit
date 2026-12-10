@@ -61,11 +61,18 @@ pub enum DeadlineUnit {
 pub struct DeadlineRequest {
     /// Day the term starts running.
     pub start_date: NaiveDate,
-    /// How many units to count.
-    pub amount: u32,
-    pub unit: DeadlineUnit,
-    /// Exclusion calendar, e.g. `"co-judicial"`.
-    pub calendar: String,
+    /// How many units to count. A fixed term supplies this value when omitted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub amount: Option<u32>,
+    /// Unit of the count. A named rule supplies this value when omitted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub unit: Option<DeadlineUnit>,
+    /// Exclusion calendar, e.g. `"co-judicial"`. A named rule can supply it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub calendar: Option<String>,
     /// Which rule of `rules/` to apply. `None` means a raw count with the calendar only.
     pub rule_id: Option<String>,
 }

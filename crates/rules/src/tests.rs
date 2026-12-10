@@ -14,9 +14,9 @@ fn request(
 ) -> DeadlineRequest {
     DeadlineRequest {
         start_date: date(start_date),
-        amount,
-        unit,
-        calendar: "co-judicial".into(),
+        amount: Some(amount),
+        unit: Some(unit),
+        calendar: Some("co-judicial".into()),
         rule_id: rule_id.map(str::to_owned),
     }
 }
@@ -125,8 +125,8 @@ fn rejects_zero_unknown_calendar_and_invalid_rule() {
         compute(req.clone(), &calendar),
         Err(RulesError::ZeroAmount)
     ));
-    req.amount = 3;
-    req.calendar = "unknown".into();
+    req.amount = Some(3);
+    req.calendar = Some("unknown".into());
     assert!(matches!(
         compute(req, &calendar),
         Err(RulesError::UnknownCalendar(_))
@@ -146,6 +146,65 @@ fn rejects_zero_unknown_calendar_and_invalid_rule() {
         compute(req, &calendar),
         Err(RulesError::RuleMismatch(_))
     ));
+}
+
+#[test]
+fn named_rules_resolve_omitted_fields_and_validate_overrides() {
+    let calendar = calendar();
+    let request = DeadlineRequest {
+        start_date: date("2026-12-04"),
+        amount: None,
+        unit: None,
+        calendar: None,
+        rule_id: Some("contestacion-verbal".into()),
+    };
+    let result = compute(request.clone(), &calendar).unwrap();
+    assert_eq!(result.counted_days.len(), 20);
+    assert_eq!(result.rule.id, "contestacion-verbal");
+
+    for invalid in [
+        DeadlineRequest {
+            amount: Some(1),
+            ..request.clone()
+        },
+        DeadlineRequest {
+            calendar: Some("unknown".into()),
+            ..request.clone()
+        },
+    ] {
+        assert!(matches!(
+            compute(invalid, &calendar),
+            Err(RulesError::RuleMismatch(_))
+        ));
+    }
+
+    let months = DeadlineRequest {
+        rule_id: Some("cgp-118-months".into()),
+        ..request
+    };
+    assert!(matches!(
+        compute(months.clone(), &calendar),
+        Err(RulesError::MissingField("amount"))
+    ));
+    assert!(matches!(
+        compute_bounded(
+            DeadlineRequest {
+                amount: Some(1_201),
+                ..months.clone()
+            },
+            &calendar
+        ),
+        Err(RulesError::AmountLimit(1_200))
+    ));
+    let result = compute(
+        DeadlineRequest {
+            amount: Some(1),
+            ..months
+        },
+        &calendar,
+    )
+    .unwrap();
+    assert_eq!(result.due_date, date("2027-01-12"));
 }
 
 #[test]

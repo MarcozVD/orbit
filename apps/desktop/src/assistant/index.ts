@@ -1,0 +1,49 @@
+/**
+ * Public surface of the assistant module for the app.
+ *
+ * Builder-app imports from here: the hook for the UI, the API client, the provider, the voice
+ * helpers and the text. The agent loop and its validation are internal but exported for tests.
+ */
+
+export { OrbitApiClient, AssistantApiError } from "./api.ts";
+export type {
+  AssistantApi,
+  CreateItemPayload,
+  UpdateItemPayload,
+  ListItemsParams,
+  ProjectSummary,
+  ItemSummary,
+  OrbitApiClientOptions,
+} from "./api.ts";
+
+export { OrbitChatProvider } from "./provider.ts";
+export type { ChatTransport } from "./provider.ts";
+
+export { runAssistant, summarize } from "./loop.ts";
+export type { RunAssistantOptions } from "./loop.ts";
+
+export { useAssistantRun } from "./useAssistantRun.ts";
+export type {
+  AssistantStatus,
+  AssistantRunState,
+  UseAssistantRunOptions,
+} from "./useAssistantRun.ts";
+
+export { ASSISTANT_TOOLS, findTool, toolDefinitions, formatLocalDate } from "./tools.ts";
+export type { AssistantTool, ToolContext } from "./tools.ts";
+
+export { buildSystemPrompt } from "./prompts.ts";
+export { assistantText } from "./messages.ts";
+
+export { isVoiceSupported, startRecording, transcribeRecording } from "./voice.ts";
+export type { VoiceRecorder, Transcriber } from "./voice.ts";
+
+export type {
+  AssistantArtifacts,
+  AssistantRunResult,
+  AssistantStep,
+  ChatMessage,
+  ChatProvider,
+  StepStatus,
+  ToolDefinition,
+} from "./types.ts";

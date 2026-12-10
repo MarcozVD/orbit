@@ -28,7 +28,8 @@
     "motion": "^15.0.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "sileo": "^0.1.6"
+    "sileo": "^0.1.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",

@@ -4,7 +4,7 @@ use axum::{
     Json,
 };
 use events::Event;
-use orbit_core::{Actor, ActorKind, DeadlineRequest, DeadlineResult, DeadlineUnit, EventName};
+use orbit_core::{Actor, ActorKind, DeadlineRequest, DeadlineResult, EventName};
 use serde_json::{json, Value};
 
 use super::{ApiError, Result};
@@ -51,19 +51,10 @@ async fn compute(
     request: &DeadlineRequest,
     actor: &Actor,
 ) -> Result<DeadlineResult> {
-    // Bound work and response size before an untrusted client reaches the engine.
-    let maximum = match request.unit {
-        DeadlineUnit::BusinessDays | DeadlineUnit::CalendarDays => 36_600,
-        DeadlineUnit::Months => 1_200,
-    };
-    let outcome = if request.amount > maximum {
-        Err(format!("La cantidad máxima admitida es {maximum}"))
-    } else {
-        rules::compute(request.clone(), &state.calendar).map_err(|error| error.to_string())
-    };
-    match outcome {
+    match rules::compute_bounded(request.clone(), &state.calendar) {
         Ok(result) => Ok(result),
-        Err(reason) => {
+        Err(error) => {
+            let reason = error.to_string();
             state
                 .store
                 .record_event(Event::new(
