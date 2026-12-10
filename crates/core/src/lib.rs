@@ -13,6 +13,7 @@ pub mod ids;
 pub mod item;
 pub mod profile;
 pub mod project;
+pub mod question;
 pub mod run;
 
 pub use actor::*;
@@ -22,6 +23,7 @@ pub use ids::*;
 pub use item::*;
 pub use profile::*;
 pub use project::*;
+pub use question::*;
 pub use run::*;
 
 use ts_rs::{Config, ExportError, TS};
@@ -53,6 +55,9 @@ pub fn export_bindings() -> Result<(), ExportError> {
     ProfileVocabulary::export_all(&cfg)?;
     Project::export_all(&cfg)?;
     ProjectStatus::export_all(&cfg)?;
+    Question::export_all(&cfg)?;
+    QuestionSource::export_all(&cfg)?;
+    QuestionState::export_all(&cfg)?;
     RuleRef::export_all(&cfg)?;
     Run::export_all(&cfg)?;
     RunStatus::export_all(&cfg)?;
