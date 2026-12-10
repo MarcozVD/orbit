@@ -1,0 +1,44 @@
+{
+  "source": [
+    "Ley 270 de 1996, art. 146 (vacaciones colectivas) — https://www.bogotajuridica.gov.co/sisjur/normas/Norma1.jsp?i=6548",
+    "Decreto 1660 de 1978, arts. 107 y 108, citados por el Consejo de Estado (Semana Santa y 20 de diciembre a 10 de enero, inclusive) — https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=84130",
+    "Rama Judicial, cómputo de la vacancia de Semana Santa de 2026 — https://publicacionesprocesales.ramajudicial.gov.co/c/document_library/get_file?groupId=6098902&uuid=d3f30159-d45f-4e2e-0268-5817056ff78b",
+    "RTVC, fechas de Semana Santa de 2027 — https://www.senalcolombia.tv/cultura/calendario-festivos-2027-colombia"
+  ],
+  "data": {
+    "2026": [
+      {
+        "start": "2026-01-01",
+        "end": "2026-01-10",
+        "label": "Vacancia judicial de fin de año"
+      },
+      {
+        "start": "2026-03-30",
+        "end": "2026-04-03",
+        "label": "Vacancia judicial de Semana Santa"
+      },
+      {
+        "start": "2026-12-20",
+        "end": "2026-12-31",
+        "label": "Vacancia judicial de fin de año"
+      }
+    ],
+    "2027": [
+      {
+        "start": "2027-01-01",
+        "end": "2027-01-10",
+        "label": "Vacancia judicial de fin de año"
+      },
+      {
+        "start": "2027-03-22",
+        "end": "2027-03-26",
+        "label": "Vacancia judicial de Semana Santa"
+      },
+      {
+        "start": "2027-12-20",
+        "end": "2027-12-31",
+        "label": "Vacancia judicial de fin de año"
+      }
+    ]
+  }
+}
