@@ -2,3 +2,35 @@
 .env
 .env.*
 !.env.example
+
+# --- Node / pnpm ---
+node_modules/
+.pnpm-store/
+pnpm-debug.log*
+
+# --- Frontend build output ---
+dist/
+dist-ssr/
+*.local
+.vite/
+
+# --- Rust ---
+target/
+
+# --- Tauri ---
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+
+# --- Local runtime data (seed output, local db) ---
+/data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# --- OS / editor ---
+Thumbs.db
+Desktop.ini
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

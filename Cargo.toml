@@ -1,0 +1,47 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "apps/desktop/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/MarcozVD/orbit"
+
+[workspace.dependencies]
+# --- shared across crates ---
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+ts-rs = "12"
+
+# --- local crates ---
+# Keyed by package name, so `orbit-core = { workspace = true }` works everywhere. `crates/*`
+# is a glob: `rules` (T3) and `notify` (T9) join the workspace by existing, no root edit needed.
+orbit-core = { path = "crates/core" }
+store = { path = "crates/store" }
+events = { path = "crates/events" }
+api = { path = "crates/api" }
+mcp = { path = "crates/mcp" }
+bridge = { path = "crates/bridge" }
+voice = { path = "crates/voice" }
+sandbox = { path = "crates/sandbox" }
+
+[profile.dev]
+# First Tauri/Rust build is the slow one; keep debug info light so linking is not the bottleneck.
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 0
+
+[workspace.lints.cargo]
+# Empty-stub crates and workspace deps that a member does not use yet are expected during the
+# hackathon; treating them as warnings would make every intermediate commit noisy.
+unused_workspace_dependencies = "allow"
+unused_dependencies = "allow"
+
