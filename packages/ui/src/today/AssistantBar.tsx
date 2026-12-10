@@ -1,25 +1,22 @@
 import { useState } from "react";
-import { BorderBeam } from "border-beam";
 import { Mic, SendHorizontal } from "lucide-react";
-import { ThinkingOrb, type OrbState } from "thinking-orbs";
 import { Button } from "../components/button";
+import { cn } from "../lib/utils";
 
 export interface AssistantBarProps {
-  dark: boolean;
   onSubmit?: (text: string) => void;
   /** When set the bar is disabled and shows this text (no model connected). */
   unavailable?: string;
 }
 
-/** Cuadro del asistente: texto + micrófono. El Orb refleja el estado (reposo, escucha, resolviendo). */
-export function AssistantBar({ dark, onSubmit, unavailable }: AssistantBarProps) {
+/** Assistant bar, always at hand: text + microphone. A small dot says it is listening. */
+export function AssistantBar({ onSubmit, unavailable }: AssistantBarProps) {
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
-  const orb: OrbState = listening ? "listening" : text ? "composing" : "breathing";
 
-  const bar = (
+  return (
     <form
-      className="flex items-center gap-3 rounded-card bg-surface p-3 pl-4"
+      className="mx-auto flex max-w-[960px] items-center gap-2 px-3 py-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (!text.trim()) return;
@@ -27,35 +24,21 @@ export function AssistantBar({ dark, onSubmit, unavailable }: AssistantBarProps)
         setText("");
       }}
     >
-      <ThinkingOrb state={orb} size={64} theme={dark ? "dark" : "light"} className="size-10 shrink-0" />
+      <span className={cn("size-2 shrink-0 rounded-full", listening ? "animate-pulse bg-accent" : "bg-border")} aria-hidden />
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={unavailable ?? (listening ? "Te escucho…" : "Pídele algo a Orbit: «Me notificaron por estado un auto en el proceso Pérez»")}
         aria-label="Mensaje para el asistente"
         disabled={Boolean(unavailable)}
-        className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+        className="h-8 min-w-0 flex-1 rounded-control border border-border bg-surface-2 px-3 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-accent disabled:opacity-70"
       />
-      <Button
-        type="button"
-        variant={listening ? "default" : "soft"}
-        size="icon"
-        aria-label={listening ? "Dejar de escuchar" : "Hablar con el asistente"}
-        aria-pressed={listening}
-        disabled={Boolean(unavailable)}
-        onClick={() => setListening((v) => !v)}
-      >
+      <Button type="button" variant={listening ? "default" : "ghost"} size="iconSm" aria-label={listening ? "Dejar de escuchar" : "Hablar con el asistente"} aria-pressed={listening} disabled={Boolean(unavailable)} onClick={() => setListening((v) => !v)}>
         <Mic />
       </Button>
-      <Button type="submit" size="icon" aria-label="Enviar" disabled={Boolean(unavailable) || !text.trim()}>
+      <Button type="submit" size="iconSm" aria-label="Enviar" disabled={Boolean(unavailable) || !text.trim()}>
         <SendHorizontal />
       </Button>
     </form>
-  );
-
-  return (
-    <BorderBeam active={listening} colorVariant="ocean" theme={dark ? "dark" : "light"} size="line">
-      {bar}
-    </BorderBeam>
   );
 }

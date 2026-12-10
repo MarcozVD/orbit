@@ -35,16 +35,17 @@ function fromLocalInput(v: string): string | null {
   return `${v}:00${sign}${hh}:${mm}`;
 }
 
-export interface ItemSheetProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+export interface ItemFormProps {
   /** `null` creates a new item. */
   item: Item | null;
   /** Defaults for a new item. */
   defaults?: { spaceId?: string | null; projectId?: string | null };
+  /** Called after a successful save, or on cancel. */
+  onDone: () => void;
 }
 
-export function ItemSheet({ open, onOpenChange, item, defaults }: ItemSheetProps) {
+/** The item's form: used inline by the Detail module and inside the "new item" dialog. */
+export function ItemForm({ item, defaults, onDone }: ItemFormProps) {
   const { spaces, projects, profile, createItem, updateItem, loadCalculation } = useOrbit();
   const toast = useToast();
   const [title, setTitle] = useState("");
@@ -61,9 +62,8 @@ export function ItemSheet({ open, onOpenChange, item, defaults }: ItemSheetProps
   const [busy, setBusy] = useState(false);
   const [calc, setCalc] = useState<{ state: "idle" | "loading" | "error" | "none" } | { state: "ready"; value: Calculation }>({ state: "idle" });
 
-  // Reset the form each time the sheet opens.
+  // Reset the form when another item is shown or the server changed this one.
   useEffect(() => {
-    if (!open) return;
     setTitle(item?.title ?? "");
     setDescription(item?.description ?? "");
     setKind(item?.kind ?? "task");
@@ -76,7 +76,7 @@ export function ItemSheet({ open, onOpenChange, item, defaults }: ItemSheetProps
     setEnds(toLocalInput(item?.ends_at ?? null));
     setProblem(null);
     setCalc({ state: "idle" });
-  }, [open, item, defaults, spaces]);
+  }, [item, defaults, spaces]);
 
   const spaceProjects = useMemo(() => projects.filter((p) => p.space_id === spaceId), [projects, spaceId]);
   const vocab = profile?.vocabulary;
@@ -129,7 +129,7 @@ export function ItemSheet({ open, onOpenChange, item, defaults }: ItemSheetProps
         await createItem(input);
         toast(t("toast.created"));
       }
-      onOpenChange(false);
+      onDone();
     } catch {
       toast(t("toast.failed"), "error");
     } finally {
@@ -138,8 +138,6 @@ export function ItemSheet({ open, onOpenChange, item, defaults }: ItemSheetProps
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={item ? t("item.edit") : t("item.new")} description={vocab ? `${vocab.item}` : undefined}>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <Field label={t("item.title")}>
             <Input value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={problem ? true : undefined} autoFocus />
@@ -241,7 +239,7 @@ export function ItemSheet({ open, onOpenChange, item, defaults }: ItemSheetProps
           ) : null}
 
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="ghost" onClick={onDone}>
               {t("action.cancel")}
             </Button>
             <Button type="submit" disabled={busy}>
@@ -249,6 +247,23 @@ export function ItemSheet({ open, onOpenChange, item, defaults }: ItemSheetProps
             </Button>
           </div>
         </form>
+  );
+}
+
+export interface ItemSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  item: Item | null;
+  defaults?: { spaceId?: string | null; projectId?: string | null };
+}
+
+/** Side sheet to create an item (editing happens in the Detail module). */
+export function ItemSheet({ open, onOpenChange, item, defaults }: ItemSheetProps) {
+  const { profile } = useOrbit();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent title={item ? t("item.edit") : t("item.new")} description={profile?.vocabulary.item}>
+        {open ? <ItemForm item={item} defaults={defaults} onDone={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>
   );

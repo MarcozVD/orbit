@@ -20,7 +20,7 @@ export function InboxView({ onOpenItem }: { onOpenItem: (item: Item | null) => v
         title={t("inbox.title")}
         subtitle={t("inbox.subtitle")}
         actions={
-          <Button onClick={() => onOpenItem(null)}>
+          <Button size="sm" onClick={() => onOpenItem(null)}>
             <Plus /> {t("action.create")}
           </Button>
         }

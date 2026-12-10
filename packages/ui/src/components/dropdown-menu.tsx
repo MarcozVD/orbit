@@ -23,7 +23,7 @@ export function DropdownMenuItem({ children, className, ...props }: Menu.Dropdow
   return (
     <Menu.Item
       className={cn(
-        "flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none data-[highlighted]:bg-muted data-[disabled]:pointer-events-none [&_svg]:size-4",
+        "flex cursor-pointer items-center gap-2.5 rounded-control px-3 py-1.5 text-sm outline-none data-[highlighted]:bg-muted data-[disabled]:pointer-events-none [&_svg]:size-4",
         className,
       )}
       {...props}

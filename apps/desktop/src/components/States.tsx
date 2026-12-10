@@ -16,8 +16,8 @@ export function LoadingBlock({ label = t("state.loading") }: { label?: string })
 export function ErrorBlock({ offline, onRetry }: { offline: boolean; onRetry: () => void }) {
   const Icon = offline ? WifiOff : AlertTriangle;
   return (
-    <div role="alert" className="flex flex-col items-center gap-3 rounded-card bg-surface px-6 py-14 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-danger-soft text-danger">
+    <div role="alert" className="flex flex-col items-center gap-3 rounded-card bg-surface px-4 py-8 text-center">
+      <span className="flex size-12 items-center justify-center rounded-control bg-danger-soft text-danger">
         <Icon className="size-6" />
       </span>
       <h2 className="text-lg font-semibold">{offline ? t("state.offline.title") : t("state.error.title")}</h2>
@@ -31,8 +31,8 @@ export function ErrorBlock({ offline, onRetry }: { offline: boolean; onRetry: ()
 
 export function EmptyBlock({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-card bg-surface px-6 py-14 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+    <div className="flex flex-col items-center gap-3 rounded-card bg-surface px-4 py-8 text-center">
+      <span className="flex size-12 items-center justify-center rounded-control bg-accent-soft text-accent">
         <Inbox className="size-6" />
       </span>
       <h2 className="text-lg font-semibold">{title}</h2>
@@ -44,12 +44,12 @@ export function EmptyBlock({ title, body, action }: { title: string; body: strin
 
 export function ViewHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0">
-        <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>
-        {subtitle ? <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p> : null}
+        <h1 className="truncate text-[13px] font-semibold">{title}</h1>
+        {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
       </div>
-      {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex items-center gap-1.5">{actions}</div> : null}
     </header>
   );
 }

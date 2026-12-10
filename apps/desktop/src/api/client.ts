@@ -1,4 +1,4 @@
-import type { Calculation, Item, ItemStatus, Profile, Project, Space } from "@orbit/shared";
+import type { Calculation, DeadlineRequest, DeadlineResult, Item, ItemStatus, Profile, Project, Space } from "@orbit/shared";
 import type { ApiConfig, CreateItem, CreateProject, OrbitEvent, UpdateItem } from "./types.ts";
 
 /** Error from the local API. `status === 0` means the server could not be reached at all. */
@@ -53,6 +53,8 @@ export function createClient(config: ApiConfig, fetchImpl: Fetch = (...args) => 
 
   return {
     listEvents: async (since?: string) => (await request<{ events: OrbitEvent[] }>("GET", `/api/events${query({ since })}`)).events,
+    calculateDeadline: async (body: DeadlineRequest) =>
+      (await request<{ result: DeadlineResult }>("POST", "/api/deadlines/calculate", body)).result,
     health: () => request<{ status: string; version: string; db: string }>("GET", "/api/health"),
     listItems: async (filter: ItemFilter = {}) => (await request<{ items: Item[] }>("GET", `/api/items${query({ ...filter })}`)).items,
     getItem: (id: string) =>

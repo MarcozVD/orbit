@@ -33,7 +33,7 @@ export function DeadlineExplanation({ calc }: { calc: Calculation }) {
         <ol className="flex flex-col gap-1.5">
           {result.counted_days.map((d, i) => (
             <li key={d} className="flex items-center gap-3 rounded-control bg-ok-soft px-3 py-2 font-mono text-[13px]">
-              <span className="flex size-5 items-center justify-center rounded-full bg-ok text-[11px] text-background">{i + 1}</span>
+              <span className="flex size-5 items-center justify-center rounded-control bg-ok text-[11px] text-background">{i + 1}</span>
               <span className="text-ok">{longDate(d)}</span>
             </li>
           ))}

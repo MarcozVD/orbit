@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { BorderBeam } from "border-beam";
 import { Calculator } from "lucide-react";
 import type { Calculation } from "@orbit/shared";
 import { Badge } from "../components/badge";
@@ -12,14 +11,16 @@ const toneByUrgency = { today: "danger", soon: "warn", later: "neutral" } as con
 
 export interface DeadlineCardProps {
   deadline: Deadline;
-  dark: boolean;
+  /** Marks the card as the shared selection. */
+  selected?: boolean;
+  onSelect?: () => void;
   /** Fetches the real explanation when the card has none yet (`GET /api/items/:id`). */
   loadCalculation?: (itemId: string) => Promise<Calculation | null>;
 }
 
 type CalcState = { kind: "idle" } | { kind: "loading" } | { kind: "error" } | { kind: "ready"; calc: Calculation | null };
 
-export function DeadlineCard({ deadline, dark, loadCalculation }: DeadlineCardProps) {
+export function DeadlineCard({ deadline, selected, onSelect, loadCalculation }: DeadlineCardProps) {
   const [state, setState] = useState<CalcState>(
     deadline.calculation !== undefined ? { kind: "ready", calc: deadline.calculation } : { kind: "idle" },
   );
@@ -32,7 +33,7 @@ export function DeadlineCard({ deadline, dark, loadCalculation }: DeadlineCardPr
     );
   };
   const card = (
-    <article className="rounded-card bg-surface p-5" data-deadline-card>
+    <article className={`rounded-card border bg-surface p-3 ${selected ? "border-accent" : "border-border"}`} data-deadline-card onClick={onSelect}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-[15px] font-semibold">{deadline.title}</h3>
@@ -42,9 +43,9 @@ export function DeadlineCard({ deadline, dark, loadCalculation }: DeadlineCardPr
           {deadline.dueLabel}
         </Badge>
       </div>
-      <p className="mt-3 font-mono text-xs text-muted-foreground">{deadline.norm}</p>
-      <div className="mt-4 flex items-center justify-between">
-        {deadline.isNew ? <Badge tone="accent">Recién creado</Badge> : <span />}
+      {deadline.norm ? <p className="mt-2 font-mono text-xs text-muted-foreground">{deadline.norm}</p> : null}
+      <div className="mt-3 flex items-center justify-between">
+        <span />
         <Dialog onOpenChange={(open) => open && load()}>
           <DialogTrigger asChild>
             <Button variant="soft" size="sm">
@@ -71,10 +72,5 @@ export function DeadlineCard({ deadline, dark, loadCalculation }: DeadlineCardPr
       </div>
     </article>
   );
-  if (!deadline.isNew) return card;
-  return (
-    <BorderBeam colorVariant="ocean" theme={dark ? "dark" : "light"} size="md">
-      {card}
-    </BorderBeam>
-  );
+  return card;
 }

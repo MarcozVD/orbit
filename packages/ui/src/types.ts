@@ -14,8 +14,6 @@ export interface Deadline {
   norm: string;
   /** Already loaded explanation; when absent the card asks `loadCalculation` on "Ver cálculo". */
   calculation?: Calculation | null;
-  /** Recién creado por el asistente: se resalta con border-beam. */
-  isNew?: boolean;
 }
 
 export type PlanBlockStatus = "suggested" | "accepted" | "dismissed";

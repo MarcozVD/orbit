@@ -19,7 +19,7 @@ export function SpaceChips({
       onClick={() => onChange(id)}
       aria-pressed={value === id}
       className={cn(
-        "cursor-pointer rounded-full px-3.5 py-1.5 text-sm transition-colors",
+        "cursor-pointer rounded-control px-2.5 py-1 text-[13px] transition-colors",
         value === id ? "bg-accent text-accent-foreground" : "bg-surface hover:bg-muted",
       )}
     >
@@ -27,7 +27,7 @@ export function SpaceChips({
     </button>
   );
   return (
-    <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Espacios">
+    <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Espacios">
       {allLabel ? chip(null, allLabel) : null}
       {[...spaces].sort((a, b) => a.order - b.order).map((s) => chip(s.id, s.name))}
     </div>
