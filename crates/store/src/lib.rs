@@ -1,9 +1,11 @@
 //! Typed SQLite repositories with a transactional event log.
 mod items;
+mod notices;
 mod profiles;
 mod projects;
 
 pub use items::ItemFilter;
+pub use notices::{busy_interval, NoticeRecord, NoticeResponse, NoticeResponseDraft};
 pub use projects::ProjectFilter;
 
 use std::{path::Path, time::Duration};
@@ -24,6 +26,8 @@ use uuid::Uuid;
 pub enum StoreError {
     #[error("Recurso no encontrado")]
     NotFound,
+    #[error("{0}")]
+    NoticeConflict(String),
     #[error("{0}")]
     Invalid(String),
     #[error(transparent)]
