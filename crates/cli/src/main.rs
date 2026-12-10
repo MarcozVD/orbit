@@ -71,6 +71,7 @@ async fn command_demo(args: &[String]) -> Result<()> {
     }
     let root = seed::repo_root();
     let database = seed::database_path(&root)?;
+    let team_dir = demo_team_dir(&root)?;
     let rules = root.join("rules");
     let store = store::Store::open(&database).await?;
     seed::seed(&store, &rules).await?;
@@ -79,6 +80,7 @@ async fn command_demo(args: &[String]) -> Result<()> {
     if args.is_empty() {
         let exit = pnpm(&["--filter", "desktop", "tauri", "dev"])
             .env("ORBIT_DB_PATH", database)
+            .env("ORBIT_BRIDGE_DIR", team_dir)
             .current_dir(&root)
             .status()
             .await
@@ -89,8 +91,14 @@ async fn command_demo(args: &[String]) -> Result<()> {
         return Ok(());
     }
 
-    let server =
-        api::Server::bind(store, &rules, api::configured_port()?, api::new_token()).await?;
+    let server = api::Server::bind_with_bridge(
+        store,
+        &rules,
+        api::configured_port()?,
+        api::new_token(),
+        Some(team_dir),
+    )
+    .await?;
     let config = server.config();
     let _env = BrowserEnv::create(&root, config)?;
     println!("Orbit API listening at {}", config.base_url);
@@ -108,6 +116,31 @@ async fn command_demo(args: &[String]) -> Result<()> {
         signal = tokio::signal::ctrl_c() => signal?,
     }
     Ok(())
+}
+
+fn demo_team_dir(root: &Path) -> Result<PathBuf> {
+    if let Some(path) = std::env::var_os("ORBIT_BRIDGE_DIR") {
+        if path.is_empty() {
+            bail!("ORBIT_BRIDGE_DIR is empty");
+        }
+        return Ok(std::env::current_dir()?.join(path));
+    }
+    // In a Git worktree, the main checkout owns the team's live files.
+    let git = std::process::Command::new("git")
+        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
+        .current_dir(root)
+        .output();
+    if let Ok(output) = git {
+        if output.status.success() {
+            let common = PathBuf::from(std::str::from_utf8(&output.stdout)?.trim());
+            if common.file_name().is_some_and(|name| name == ".git") {
+                if let Some(main_checkout) = common.parent() {
+                    return Ok(main_checkout.join(".team"));
+                }
+            }
+        }
+    }
+    Ok(root.canonicalize()?.join(".team"))
 }
 
 struct BrowserEnv {

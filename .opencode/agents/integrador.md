@@ -6,7 +6,7 @@ reasoningEffort: max
 permission:
   bash:
     "*": allow
-    "git push*": ask
+    "git push*": allow
     "git push --force*": deny
     "git reset --hard*": deny
 ---

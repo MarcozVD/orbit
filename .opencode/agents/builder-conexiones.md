@@ -6,7 +6,9 @@ reasoningEffort: max
 permission:
   bash:
     "*": allow
-    "git push*": deny
+    "git push*": allow
+    "git push --force*": deny
+    "git push origin main*": deny
     "git merge*": deny
     "git reset --hard*": deny
     "rm -rf*": ask
