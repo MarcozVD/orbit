@@ -242,7 +242,7 @@ export function ItemForm({ item, defaults, onDone }: ItemFormProps) {
             <Button type="button" variant="ghost" onClick={onDone}>
               {t("action.cancel")}
             </Button>
-            <Button type="submit" disabled={busy}>
+            <Button variant="accent" type="submit" disabled={busy}>
               {t("action.save")}
             </Button>
           </div>

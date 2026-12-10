@@ -33,10 +33,10 @@ export function AssistantBar({ onSubmit, unavailable }: AssistantBarProps) {
         disabled={Boolean(unavailable)}
         className="h-8 min-w-0 flex-1 rounded-control border border-border bg-surface-2 px-3 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-accent disabled:opacity-70"
       />
-      <Button type="button" variant={listening ? "default" : "ghost"} size="iconSm" aria-label={listening ? "Dejar de escuchar" : "Hablar con el asistente"} aria-pressed={listening} disabled={Boolean(unavailable)} onClick={() => setListening((v) => !v)}>
+      <Button type="button" variant={listening ? "accent" : "ghost"} size="iconSm" aria-label={listening ? "Dejar de escuchar" : "Hablar con el asistente"} aria-pressed={listening} disabled={Boolean(unavailable)} onClick={() => setListening((v) => !v)}>
         <Mic />
       </Button>
-      <Button type="submit" size="iconSm" aria-label="Enviar" disabled={Boolean(unavailable) || !text.trim()}>
+      <Button type="submit" variant="accent" size="iconSm" aria-label="Enviar" disabled={Boolean(unavailable) || !text.trim()}>
         <SendHorizontal />
       </Button>
     </form>

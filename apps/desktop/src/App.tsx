@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AppShell, AssistantBar, Rail, ToastProvider, useToast } from "@orbit/ui";
+import { AppShell, AssistantBar, Sidebar, ToastProvider, useToast, type SidebarSection } from "@orbit/ui";
 import { insideTauri } from "./api/config.ts";
 import { Onboarding } from "./components/Onboarding.tsx";
 import { Board, type BoardHandle } from "./board/Board.tsx";
@@ -13,7 +13,19 @@ import { NoticeHost, useNoticePosition } from "./notify/notify.tsx";
 const DARK_KEY = "orbit.dark";
 
 function Workspace({ dark, onToggleDark }: { dark: boolean; onToggleDark: () => void }) {
-  const { phase, offline, profile, profiles, spaces, reload, selectProfile } = useOrbit();
+  const { phase, offline, profile, profiles, spaces, items, reload, selectProfile } = useOrbit();
+  const [collapsed, setCollapsed] = useState(false);
+  const inbox = items.filter((i) => i.status === "backlog" && i.kind !== "time_block").length;
+  const sections: SidebarSection[] = [
+    { entries: [{ key: "today", label: t("nav.today"), icon: "today" }, { key: "inbox", label: t("nav.inbox"), icon: "inbox", badge: inbox }] },
+    { title: t("nav.boards"), entries: [{ key: "board", label: `${t("nav.board")} · ${profile?.name ?? ""}`, icon: "board", active: true }] },
+    { title: t("nav.agents"), entries: [{ key: "agents", label: t("nav.agents.entry"), icon: "agents" }] },
+  ];
+  const navigate = (key: string) => {
+    if (key === "today") board.current?.focusModule("plan");
+    else if (key === "inbox") board.current?.focusModule("inbox");
+    else if (key === "agents") board.current?.focusModule("agents");
+  };
   const toast = useToast();
   const position = useNoticePosition();
   const board = useRef<BoardHandle | null>(null);
@@ -47,8 +59,12 @@ function Workspace({ dark, onToggleDark }: { dark: boolean; onToggleDark: () => 
     <>
       <AppShell
         titleBar={<TitleBar />}
-        rail={
-          <Rail
+        sidebar={
+          <Sidebar
+            sections={sections}
+            onNavigate={navigate}
+            collapsed={collapsed}
+            onToggleCollapsed={() => setCollapsed((v) => !v)}
             profile={{ id: profile?.id ?? "", name: profile?.name ?? "Orbit", available: true }}
             profiles={profiles.map((p) => ({ id: p.id, name: p.name, available: p.available }))}
             onSelectProfile={(id) => void choose(id)}
@@ -63,7 +79,14 @@ function Workspace({ dark, onToggleDark }: { dark: boolean; onToggleDark: () => 
         }
         bottom={<AssistantBar unavailable={t("assistant.none")} />}
       >
-        {blocked ? <div className="h-full overflow-auto p-4">{blocked}</div> : profile ? <Board key={profile.id} handleRef={board} animateBuild={fresh} /> : null}
+        <div className="flex h-full flex-col">
+          <div className="flex h-9 shrink-0 items-center border-b border-border px-3 text-[13px] text-muted-foreground" aria-label={t("nav.path")}>
+            {profile?.name ?? "Orbit"} <span className="px-1.5">/</span> <span className="text-foreground">{t("nav.board")}</span>
+          </div>
+          <div className="min-h-0 flex-1">
+            {blocked ? <div className="h-full overflow-auto p-4">{blocked}</div> : profile ? <Board key={profile.id} handleRef={board} animateBuild={fresh} /> : null}
+          </div>
+        </div>
       </AppShell>
       <NoticeHost dark={dark} position={position} titleBar={insideTauri()} />
     </>

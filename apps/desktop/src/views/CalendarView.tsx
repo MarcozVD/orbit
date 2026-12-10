@@ -36,7 +36,7 @@ export function CalendarView({ onOpenItem }: { onOpenItem: (item: Item | null) =
       <ViewHeader
         title={t("calendar.title")}
         actions={
-          <Button size="sm" onClick={() => onOpenItem(null)}>
+          <Button variant="accent" size="sm" onClick={() => onOpenItem(null)}>
             <Plus /> {t("action.create")}
           </Button>
         }

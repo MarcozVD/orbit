@@ -68,7 +68,7 @@ function QuestionCard({ question, onAnswered }: { question: Question; onAnswered
           ) : null}
           <form onSubmit={submit} className="flex gap-1.5">
             <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("agents.answerPlaceholder")} aria-label={t("agents.answerPlaceholder")} className="h-8" />
-            <Button type="submit" size="sm" disabled={busy || !text.trim()}>
+            <Button variant="accent" type="submit" size="sm" disabled={busy || !text.trim()}>
               {t("agents.answer")}
             </Button>
           </form>

@@ -39,7 +39,7 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (projectId: str
       <ViewHeader
         title={`${t("projects.progressOf")} ${pluralize(word)}`}
         actions={
-          <Button size="sm" onClick={() => setOpen(true)}>
+          <Button variant="accent" size="sm" onClick={() => setOpen(true)}>
             <Plus /> {t("projects.new")}
           </Button>
         }
@@ -96,7 +96,7 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (projectId: str
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                 {t("action.cancel")}
               </Button>
-              <Button type="submit">{t("action.save")}</Button>
+              <Button variant="accent" type="submit">{t("action.save")}</Button>
             </div>
           </form>
         </DialogContent>

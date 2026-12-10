@@ -154,7 +154,7 @@ function CalculatorModule() {
           </Select>
         </label>
         <div className="col-span-2">
-          <Button type="submit" size="sm" disabled={state.kind === "busy"}>
+          <Button variant="accent" type="submit" size="sm" disabled={state.kind === "busy"}>
             Calcular
           </Button>
         </div>

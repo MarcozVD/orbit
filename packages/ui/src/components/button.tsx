@@ -8,7 +8,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-accent text-accent-foreground hover:opacity-90",
+        /** Graphite: the everyday solid button. */
+        default: "bg-foreground text-background hover:opacity-90",
+        /** Sky blue: the one main action of a screen. */
+        accent: "bg-accent text-accent-foreground hover:opacity-90",
         soft: "bg-accent-soft text-accent hover:opacity-80",
         outline: "border border-border bg-surface hover:bg-muted",
         ghost: "hover:bg-muted",

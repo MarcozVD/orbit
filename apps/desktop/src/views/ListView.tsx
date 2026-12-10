@@ -38,7 +38,7 @@ export function ListView({ projectId, onClearProject, onOpenItem }: Props) {
       <ViewHeader
         title={project ? project.name : t("list.title")}
         actions={
-          <Button size="sm" onClick={() => onOpenItem(null, { spaceId: spaceId ?? project?.space_id, projectId })}>
+          <Button variant="accent" size="sm" onClick={() => onOpenItem(null, { spaceId: spaceId ?? project?.space_id, projectId })}>
             <Plus /> {t("action.create")}
           </Button>
         }

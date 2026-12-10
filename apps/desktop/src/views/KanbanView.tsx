@@ -84,7 +84,7 @@ export function KanbanView({ spaceId, onOpenItem }: Props) {
       <ViewHeader
         title={space.name}
         actions={
-          <Button size="sm" onClick={() => onOpenItem(null, { spaceId: space.id })}>
+          <Button variant="accent" size="sm" onClick={() => onOpenItem(null, { spaceId: space.id })}>
             <Plus /> {t("action.create")}
           </Button>
         }

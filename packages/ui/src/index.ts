@@ -13,7 +13,7 @@ export { Dialog, DialogTrigger, DialogClose, DialogContent } from "./components/
 export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from "./components/dropdown-menu";
 export { ToastProvider, useToast } from "./components/toast";
 export { AppShell } from "./shell/AppShell";
-export { Rail, type RailProps, type CatalogEntry, type SidebarProfile } from "./shell/Rail";
+export { Sidebar, type SidebarProps, type SidebarSection, type SidebarEntry, type CatalogEntry, type SidebarProfile } from "./shell/Sidebar";
 export { DayPlan } from "./today/DayPlan";
 export { DeadlineCard, type DeadlineCardProps } from "./today/DeadlineCard";
 export { DeadlineExplanation } from "./today/DeadlineExplanation";
