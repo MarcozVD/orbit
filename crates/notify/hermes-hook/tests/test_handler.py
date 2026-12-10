@@ -37,12 +37,18 @@ class StubOrbit(BaseHTTPRequestHandler):
     notices = []
     requests = []
     respond_status = 200
+    redirect = False
 
     def log_message(self, *args):  # keep the test output clean
         pass
 
     def do_GET(self):  # noqa: N802 (http.server API)
         self.__class__.requests.append(("GET", self.path, None, self.headers.get("X-Orbit-Token")))
+        if self.__class__.redirect:
+            self.send_response(302)
+            self.send_header("Location", "http://example.com/steal")
+            self.end_headers()
+            return
         self._json(200, {"notices": self.__class__.notices})
 
     def do_POST(self):  # noqa: N802 (http.server API)
@@ -85,6 +91,7 @@ class HookTests(unittest.TestCase):
             }
         ]
         StubOrbit.respond_status = 200
+        StubOrbit.redirect = False
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.config = Path(self.directory.name) / "hermes-hook.json"
@@ -179,6 +186,13 @@ class HookTests(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertNotIn(TOKEN, err)
         self.assertEqual(StubOrbit.requests[-1][0], "POST")
+
+    def test_a_redirect_is_not_followed_with_the_token(self):
+        StubOrbit.redirect = True
+        out, err = self.deliver("SÍ " + BLOCK)
+        self.assertEqual(out, "")
+        self.assertNotIn(TOKEN, err)
+        self.assertEqual([request[0] for request in StubOrbit.requests], ["GET"])
 
 
 if __name__ == "__main__":

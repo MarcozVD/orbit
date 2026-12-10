@@ -69,6 +69,8 @@ def load_config() -> dict | None:
         return None
     if parsed.query or parsed.fragment or parsed.username or parsed.password:
         return None
+    if parsed.path not in {"", "/"}:
+        return None
     if not isinstance(chats, list) or not 1 <= len(chats) <= 10:
         return None
     allowed = [str(chat) for chat in chats if isinstance(chat, (str, int))]
@@ -95,6 +97,13 @@ def parse_response(text: str) -> tuple[str, str] | None:
     return answer, block_id
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow a redirect with the local token attached (L4.12)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _request(api: str, token: str, path: str, payload: dict | None = None) -> dict | None:
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(
@@ -107,7 +116,9 @@ def _request(api: str, token: str, path: str, payload: dict | None = None) -> di
             "Accept": "application/json",
         },
     )
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), _NoRedirect()
+    )
     try:
         with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             body = response.read()
