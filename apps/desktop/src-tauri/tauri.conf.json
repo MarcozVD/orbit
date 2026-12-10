@@ -28,6 +28,7 @@
   },
   "bundle": {
     "active": true,
+    "resources": { "../../../rules/co/": "rules/co/" },
     "targets": ["msi", "nsis", "deb", "appimage", "dmg"],
     "icon": [
       "icons/32x32.png",

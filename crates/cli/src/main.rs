@@ -1,41 +1,36 @@
-//! `orbit` — the team CLI.
-//!
-//! Three commands matter during the hackathon:
-//!
-//! * `orbit gen-types` — regenerates `packages/shared/types` from `crates/core` (L2.3, L3.7).
-//! * `orbit seed`       — writes the clearly fictitious sample data (L7.2).
-//! * `orbit demo`       — the one-step demo: seed, then start the desktop app.
-
+//! Orbit's one-step demo, sample data, and shared type generation.
 mod seed;
 
-use std::process::{Command, ExitCode};
+use std::{
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
 use anyhow::{bail, Context, Result};
+use tokio::process::Command;
 
-const USAGE: &str = "\
-orbit — Orbit team CLI
+const USAGE: &str = "orbit — Orbit team CLI
 
 USAGE:
     orbit <command>
 
 COMMANDS:
-    seed        Write the sample data to data/seed.json (clearly fictitious, L7.2)
-    gen-types   Regenerate packages/shared/types from crates/core (L2.3)
-    demo        Seed and start the desktop app (one step)
+    seed        Write sample data to the local SQLite database
+    gen-types   Regenerate packages/shared/types from orbit-core
+    demo        Seed and start the desktop app
     help        Show this message
 
 OPTIONS (demo):
-    --ui        Start the UI in the browser instead of the Tauri window
+    --ui        Start the browser UI and its local API
 ";
 
-fn main() -> ExitCode {
+#[tokio::main]
+async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let command = args.first().map(String::as_str).unwrap_or("help");
-
-    let outcome = match command {
-        "seed" => command_seed(),
+    let outcome = match args.first().map_or("help", String::as_str) {
+        "seed" => command_seed().await,
         "gen-types" => command_gen_types(),
-        "demo" => command_demo(&args[1..]),
+        "demo" => command_demo(&args[1..]).await,
         "help" | "--help" | "-h" => {
             print!("{USAGE}");
             Ok(())
@@ -45,7 +40,6 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -55,10 +49,12 @@ fn main() -> ExitCode {
     }
 }
 
-fn command_seed() -> Result<()> {
-    let path = seed::write_seed_file()?;
-    println!("Sample data written to {}", path.display());
-    println!("It is clearly fictitious and marked as sample data (L7.2, H3).");
+async fn command_seed() -> Result<()> {
+    let root = seed::repo_root();
+    let database = seed::database_path(&root)?;
+    let store = store::Store::open(&database).await?;
+    seed::seed(&store, &root.join("rules")).await?;
+    println!("Fictitious sample data stored in {}", database.display());
     Ok(())
 }
 
@@ -69,31 +65,80 @@ fn command_gen_types() -> Result<()> {
     Ok(())
 }
 
-fn command_demo(args: &[String]) -> Result<()> {
-    let path = seed::write_seed_file()?;
-    println!("Sample data written to {}", path.display());
-
-    let browser = args.iter().any(|arg| arg == "--ui");
-    let script = if browser {
-        vec!["--filter", "desktop", "dev"]
-    } else {
-        vec!["--filter", "desktop", "tauri", "dev"]
-    };
-
+async fn command_demo(args: &[String]) -> Result<()> {
+    if !args.is_empty() && args != ["--ui"] {
+        bail!("Expected `orbit demo` or `orbit demo --ui`");
+    }
     let root = seed::repo_root();
-    let status = pnpm(&script)
-        .current_dir(&root)
-        .status()
-        .context("could not start pnpm — is pnpm on PATH?")?;
+    let database = seed::database_path(&root)?;
+    let rules = root.join("rules");
+    let store = store::Store::open(&database).await?;
+    seed::seed(&store, &rules).await?;
+    println!("Fictitious sample data stored in {}", database.display());
 
-    if !status.success() {
-        bail!("pnpm exited with {status}");
+    if args.is_empty() {
+        let exit = pnpm(&["--filter", "desktop", "tauri", "dev"])
+            .env("ORBIT_DB_PATH", database)
+            .current_dir(&root)
+            .status()
+            .await
+            .context("could not start pnpm")?;
+        if !exit.success() {
+            bail!("pnpm exited with {exit}");
+        }
+        return Ok(());
     }
 
+    let server =
+        api::Server::bind(store, &rules, api::configured_port()?, api::new_token()).await?;
+    let config = server.config();
+    let _env = BrowserEnv::create(&root, config)?;
+    println!("Orbit API listening at {}", config.base_url);
+    let mut ui = pnpm(&["--filter", "desktop", "dev"])
+        .current_dir(&root)
+        .kill_on_drop(true)
+        .spawn()
+        .context("could not start pnpm")?;
+    tokio::select! {
+        exit = ui.wait() => {
+            let exit = exit?;
+            if !exit.success() { bail!("pnpm exited with {exit}"); }
+        }
+        result = server.serve() => result.context("local API stopped")?,
+        signal = tokio::signal::ctrl_c() => signal?,
+    }
     Ok(())
 }
 
-/// `pnpm` is a `.cmd` shim on Windows, which `CreateProcess` will not resolve by itself.
+struct BrowserEnv {
+    path: PathBuf,
+    contents: String,
+}
+
+impl BrowserEnv {
+    fn create(root: &Path, config: &api::ApiConfig) -> Result<Self> {
+        let path = root.join("apps/desktop/.env.local");
+        let contents = format!(
+            "VITE_ORBIT_API={}\nVITE_ORBIT_TOKEN={}\n",
+            config.base_url, config.token
+        );
+        api::write_private_file(&path, contents.as_bytes())
+            .context("could not create apps/desktop/.env.local for this demo session")?;
+        Ok(Self { path, contents })
+    }
+}
+
+impl Drop for BrowserEnv {
+    fn drop(&mut self) {
+        if std::fs::read(&self.path).is_ok_and(|contents| contents == self.contents.as_bytes()) {
+            if let Err(error) = std::fs::remove_file(&self.path) {
+                eprintln!("orbit: could not clean up the demo environment: {error}");
+            }
+        }
+    }
+}
+
+/// On Windows pnpm is a .cmd shim, so CreateProcess needs cmd to resolve it.
 fn pnpm(args: &[&str]) -> Command {
     if cfg!(windows) {
         let mut command = Command::new("cmd");
