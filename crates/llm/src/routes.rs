@@ -1,0 +1,300 @@
+//! HTTP handlers and the local-only guard (L4.4).
+//!
+//! The four routes live under `/api/assistant/*` and are mounted by the host API. Every route
+//! validates the local token, `Host` and `Origin` exactly like `crates/api` (L4.4), validates the
+//! body before forwarding it, and never logs or returns the API key (L4.1).
+
+use axum::body::Bytes;
+use axum::extract::{Query, Request, State};
+use axum::http::header::{CONTENT_TYPE, HOST, ORIGIN};
+use axum::http::{HeaderMap, StatusCode};
+use axum::middleware::Next;
+use axum::response::Response;
+use axum::Json;
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+use crate::error::LlmError;
+use crate::provider::{AudioInput, ChatRequest};
+use crate::LlmState;
+
+/// `Content-Type` used when the webview does not send one.
+const DEFAULT_AUDIO_MIME: &str = "audio/webm";
+/// ISO-639-1 language the assistant speaks.
+const DEFAULT_LANGUAGE: &str = "es";
+/// Hard cap for one audio upload (Groq free tier accepts up to 25 MB).
+pub(crate) const MAX_AUDIO_BYTES: usize = 25 * 1024 * 1024;
+
+/// Guard applied to every assistant route: token, `Host` and `Origin` (L4.4).
+pub(crate) async fn guard(
+    State(state): State<LlmState>,
+    request: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
+    let headers = request.headers();
+    if !host_allowed(headers) || !origin_allowed(headers) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    if !token_matches(headers, &state.token) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    Ok(next.run(request).await)
+}
+
+/// Rejects a `Host` that is not the local machine (L4.4).
+fn host_allowed(headers: &HeaderMap) -> bool {
+    match headers
+        .get(HOST)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+    {
+        None => false,
+        Some(host) => is_local_host(host),
+    }
+}
+
+fn is_local_host(host: &str) -> bool {
+    if host.eq_ignore_ascii_case("tauri://localhost") {
+        return true;
+    }
+    let host = strip_port(host);
+    matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1")
+}
+
+/// Removes `:port` from `host[:port]`, keeping an IPv6 bracket group intact.
+fn strip_port(host: &str) -> &str {
+    if let Some(end) = host.find(']') {
+        return &host[..=end];
+    }
+    match host.rsplit_once(':') {
+        Some((left, right)) if right.chars().all(|c| c.is_ascii_digit()) && !right.is_empty() => {
+            left
+        }
+        _ => host,
+    }
+}
+
+/// Rejects an `Origin` from a browser tab that is not the local app (L4.4).
+fn origin_allowed(headers: &HeaderMap) -> bool {
+    match headers
+        .get(ORIGIN)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+    {
+        None => true,
+        Some(origin) => is_allowed_origin(origin),
+    }
+}
+
+fn is_allowed_origin(origin: &str) -> bool {
+    matches!(
+        origin,
+        "tauri://localhost" | "http://tauri.localhost" | "https://tauri.localhost"
+    ) || origin.starts_with("http://localhost:")
+        || origin.starts_with("http://127.0.0.1:")
+        || origin == "http://localhost"
+        || origin == "http://127.0.0.1"
+}
+
+/// Constant-time token comparison so a timing side channel cannot reveal the token.
+fn token_matches(headers: &HeaderMap, expected: &str) -> bool {
+    let got = headers
+        .get("x-orbit-token")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("");
+    constant_time_eq(got.as_bytes(), expected.as_bytes())
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (a, b) in left.iter().zip(right.iter()) {
+        diff |= a ^ b;
+    }
+    diff == 0
+}
+
+/// `POST /api/assistant/chat` — validates the body and forwards it to the provider unchanged.
+pub(crate) async fn chat(
+    State(state): State<LlmState>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, LlmError> {
+    let messages = body
+        .get("messages")
+        .ok_or_else(|| LlmError::BadRequest("Falta el arreglo de mensajes.".to_string()))?;
+    if !messages.is_array() {
+        return Err(LlmError::BadRequest(
+            "El campo 'messages' debe ser un arreglo.".to_string(),
+        ));
+    }
+    if messages.as_array().is_some_and(Vec::is_empty) {
+        return Err(LlmError::BadRequest(
+            "El campo 'messages' no puede estar vacío.".to_string(),
+        ));
+    }
+
+    let tools = match body.get("tools") {
+        None | Some(Value::Null) => None,
+        Some(Value::Array(_)) => Some(body["tools"].clone()),
+        Some(_) => {
+            return Err(LlmError::BadRequest(
+                "El campo 'tools' debe ser un arreglo.".to_string(),
+            ))
+        }
+    };
+
+    let temperature = body.get("temperature").and_then(Value::as_f64);
+    let model = body
+        .get("model")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+
+    let request = ChatRequest {
+        messages: messages.clone(),
+        tools,
+        temperature,
+        model,
+    };
+
+    let response = state.provider.chat(request).await?;
+    Ok(Json(response))
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct TranscribeQuery {
+    /// ISO-639-1 hint; defaults to Spanish.
+    language: Option<String>,
+    /// Optional file name override; otherwise derived from the MIME type.
+    filename: Option<String>,
+}
+
+/// `POST /api/assistant/transcribe` — raw audio body → `{ text }`.
+pub(crate) async fn transcribe(
+    State(state): State<LlmState>,
+    Query(query): Query<TranscribeQuery>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Json<Value>, LlmError> {
+    if body.is_empty() {
+        return Err(LlmError::BadRequest(
+            "El audio está vacío.".to_string(),
+        ));
+    }
+    if body.len() > MAX_AUDIO_BYTES {
+        return Err(LlmError::BadRequest(
+            "El audio supera el tamaño máximo de 25 MB.".to_string(),
+        ));
+    }
+
+    let mime = headers
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or(DEFAULT_AUDIO_MIME)
+        .to_string();
+
+    let filename = query
+        .filename
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| filename_for(&mime));
+
+    let audio = AudioInput {
+        bytes: body.to_vec(),
+        filename,
+        mime,
+        language: sanitize_language(query.language.as_deref()),
+    };
+
+    let text = state.provider.transcribe(audio).await?;
+    Ok(Json(json!({ "text": text })))
+}
+
+/// Derives a file name the provider accepts from the upload MIME type.
+fn filename_for(mime: &str) -> String {
+    let base = mime.split(';').next().unwrap_or(mime).trim();
+    let extension = match base {
+        "audio/wav" | "audio/x-wav" | "audio/wave" => "wav",
+        "audio/ogg" | "audio/opus" => "ogg",
+        "audio/mp4" | "audio/m4a" | "audio/x-m4a" => "m4a",
+        "audio/mpeg" | "audio/mp3" => "mp3",
+        "audio/flac" => "flac",
+        _ => "webm",
+    };
+    format!("audio.{extension}")
+}
+
+/// Keeps the language hint to a short alphabetic code, defaulting to Spanish.
+fn sanitize_language(value: Option<&str>) -> String {
+    match value {
+        Some(raw)
+            if (2..=10).contains(&raw.len())
+                && raw.chars().all(|c| c.is_ascii_alphabetic() || c == '-') =>
+        {
+            raw.to_ascii_lowercase()
+        }
+        _ => DEFAULT_LANGUAGE.to_string(),
+    }
+}
+
+/// `GET /api/assistant/status` — `{ connected, model }` for the top bar indicator (§13b).
+pub(crate) async fn status(State(state): State<LlmState>) -> Json<Value> {
+    Json(json!({
+        "connected": state.provider.has_key(),
+        "model": state.chat_model,
+    }))
+}
+
+/// `POST /api/assistant/test` — minimal call that proves the key and connection work.
+pub(crate) async fn test(State(state): State<LlmState>) -> Result<Json<Value>, LlmError> {
+    state.provider.probe().await?;
+    Ok(Json(json!({ "connected": true, "model": state.chat_model })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strips_ports_from_all_host_forms() {
+        assert_eq!(strip_port("127.0.0.1:8765"), "127.0.0.1");
+        assert_eq!(strip_port("localhost:1420"), "localhost");
+        assert_eq!(strip_port("[::1]:8765"), "[::1]");
+        assert_eq!(strip_port("127.0.0.1"), "127.0.0.1");
+    }
+
+    #[test]
+    fn only_local_hosts_pass() {
+        assert!(is_local_host("127.0.0.1:8765"));
+        assert!(is_local_host("localhost:8765"));
+        assert!(is_local_host("tauri://localhost"));
+        assert!(!is_local_host("evil.example.com"));
+        assert!(!is_local_host("10.0.0.1:8765"));
+    }
+
+    #[test]
+    fn only_local_origins_pass() {
+        assert!(is_allowed_origin("tauri://localhost"));
+        assert!(is_allowed_origin("http://localhost:1420"));
+        assert!(is_allowed_origin("https://tauri.localhost"));
+        assert!(!is_allowed_origin("https://evil.example.com"));
+    }
+
+    #[test]
+    fn token_comparison_is_exact() {
+        assert!(constant_time_eq(b"abc", b"abc"));
+        assert!(!constant_time_eq(b"abc", b"abd"));
+        assert!(!constant_time_eq(b"abc", b"abcd"));
+    }
+
+    #[test]
+    fn language_is_sanitized() {
+        assert_eq!(sanitize_language(Some("ES")), "es");
+        assert_eq!(sanitize_language(Some("e")), "es");
+        assert_eq!(sanitize_language(Some("fr")), "fr");
+        assert_eq!(sanitize_language(None), "es");
+        assert_eq!(sanitize_language(Some("<script>")), "es");
+    }
+}

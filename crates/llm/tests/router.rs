@@ -1,0 +1,304 @@
+//! Router tests with an injected provider: no network is touched.
+//!
+//! They prove the local-only guard (L4.4) and that the four routes validate input, forward the
+//! chat payload unchanged and map provider failures to Spanish messages.
+
+use std::sync::{Arc, Mutex};
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use http_body_util::BodyExt;
+use serde_json::{json, Value};
+use tower::ServiceExt;
+
+use llm::{router, AudioInput, BoxFuture, ChatRequest, LlmError, LlmProvider, LlmState};
+
+/// Records what the routes asked the provider, so the test can assert forwarding.
+struct FakeProvider {
+    chat_response: Value,
+    transcription: String,
+    probe_ok: bool,
+    key: bool,
+    seen: Mutex<Vec<String>>,
+}
+
+impl FakeProvider {
+    fn new(probe_ok: bool, key: bool) -> Self {
+        Self {
+            chat_response: json!({
+                "choices": [{
+                    "message": { "role": "assistant", "content": "listo" }
+                }]
+            }),
+            transcription: "me notificaron un auto".to_string(),
+            probe_ok,
+            key,
+            seen: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn seen(&self) -> Vec<String> {
+        self.seen.lock().expect("seen lock").clone()
+    }
+}
+
+impl LlmProvider for FakeProvider {
+    fn chat<'a>(&'a self, request: ChatRequest) -> BoxFuture<'a, Result<Value, LlmError>> {
+        Box::pin(async move {
+            self.seen.lock().expect("seen lock").push(format!(
+                "chat:{}",
+                request.messages.as_array().map_or(0, Vec::len)
+            ));
+            Ok(self.chat_response.clone())
+        })
+    }
+
+    fn transcribe<'a>(&'a self, audio: AudioInput) -> BoxFuture<'a, Result<String, LlmError>> {
+        Box::pin(async move {
+            self.seen
+                .lock()
+                .expect("seen lock")
+                .push(format!("transcribe:{}", audio.language));
+            Ok(self.transcription.clone())
+        })
+    }
+
+    fn probe<'a>(&'a self) -> BoxFuture<'a, Result<(), LlmError>> {
+        Box::pin(async move {
+            if self.probe_ok {
+                Ok(())
+            } else {
+                Err(LlmError::Upstream(401))
+            }
+        })
+    }
+
+    fn has_key(&self) -> bool {
+        self.key
+    }
+}
+
+const TOKEN: &str = "test-token";
+
+fn state(provider: Arc<FakeProvider>) -> LlmState {
+    LlmState::new(TOKEN, "openai/gpt-oss-120b", provider)
+}
+
+fn post(uri: &str, token: Option<&str>, body: Body) -> Request<Body> {
+    let mut builder = Request::builder()
+        .method("POST")
+        .uri(uri)
+        .header("host", "127.0.0.1:8765")
+        .header("content-type", "application/json");
+    if let Some(token) = token {
+        builder = builder.header("x-orbit-token", token);
+    }
+    builder.body(body).expect("request")
+}
+
+fn get(uri: &str, token: Option<&str>) -> Request<Body> {
+    let mut builder = Request::builder()
+        .method("GET")
+        .uri(uri)
+        .header("host", "localhost:8765");
+    if let Some(token) = token {
+        builder = builder.header("x-orbit-token", token);
+    }
+    builder.body(Body::empty()).expect("request")
+}
+
+async fn json_body(response: axum::response::Response) -> Value {
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    serde_json::from_slice(&bytes).expect("json body")
+}
+
+#[tokio::test]
+async fn missing_token_is_rejected() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let response = router(state(provider))
+        .oneshot(get("/api/assistant/status", None))
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn foreign_host_and_origin_are_rejected() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+
+    let foreign_host = Request::builder()
+        .method("GET")
+        .uri("/api/assistant/status")
+        .header("host", "evil.example.com")
+        .header("x-orbit-token", TOKEN)
+        .body(Body::empty())
+        .expect("request");
+    let response = router(state(provider.clone()))
+        .oneshot(foreign_host)
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+    let foreign_origin = Request::builder()
+        .method("GET")
+        .uri("/api/assistant/status")
+        .header("host", "127.0.0.1:8765")
+        .header("origin", "https://evil.example.com")
+        .header("x-orbit-token", TOKEN)
+        .body(Body::empty())
+        .expect("request");
+    let response = router(state(provider))
+        .oneshot(foreign_origin)
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn status_reports_connection_without_the_key() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let response = router(state(provider))
+        .oneshot(get("/api/assistant/status", Some(TOKEN)))
+        .await
+        .expect("response");
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_body(response).await;
+    assert_eq!(body["connected"], json!(true));
+    assert_eq!(body["model"], json!("openai/gpt-oss-120b"));
+    assert!(body.get("token").is_none(), "the token is never returned");
+}
+
+#[tokio::test]
+async fn test_route_probes_the_provider() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let response = router(state(provider))
+        .oneshot(post("/api/assistant/test", Some(TOKEN), Body::empty()))
+        .await
+        .expect("response");
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_body(response).await;
+    assert_eq!(body["connected"], json!(true));
+}
+
+#[tokio::test]
+async fn test_route_reports_a_bad_key_in_spanish() {
+    let provider = Arc::new(FakeProvider::new(false, true));
+    let response = router(state(provider))
+        .oneshot(post("/api/assistant/test", Some(TOKEN), Body::empty()))
+        .await
+        .expect("response");
+
+    assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+    let body = json_body(response).await;
+    assert!(body["error"]
+        .as_str()
+        .expect("error string")
+        .contains("clave"));
+}
+
+#[tokio::test]
+async fn chat_forwards_messages_and_returns_the_provider_payload() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let payload = json!({
+        "messages": [
+            { "role": "user", "content": "hola" }
+        ],
+        "tools": [{
+            "type": "function",
+            "function": { "name": "find_project", "description": "", "parameters": {} }
+        }]
+    });
+
+    let response = router(state(provider.clone()))
+        .oneshot(post(
+            "/api/assistant/chat",
+            Some(TOKEN),
+            Body::from(payload.to_string()),
+        ))
+        .await
+        .expect("response");
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_body(response).await;
+    assert_eq!(body["choices"][0]["message"]["content"], json!("listo"));
+    assert_eq!(provider.seen(), vec!["chat:1".to_string()]);
+}
+
+#[tokio::test]
+async fn chat_rejects_a_non_array_messages_field() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let response = router(state(provider))
+        .oneshot(post(
+            "/api/assistant/chat",
+            Some(TOKEN),
+            Body::from(json!({ "messages": "hola" }).to_string()),
+        ))
+        .await
+        .expect("response");
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn transcribe_returns_text() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let response = router(state(provider.clone()))
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/assistant/transcribe?language=es")
+                .header("host", "127.0.0.1:8765")
+                .header("x-orbit-token", TOKEN)
+                .header("content-type", "audio/webm")
+                .body(Body::from(vec![0u8, 1, 2, 3]))
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_body(response).await;
+    assert_eq!(body["text"], json!("me notificaron un auto"));
+    assert_eq!(provider.seen(), vec!["transcribe:es".to_string()]);
+}
+
+#[tokio::test]
+async fn transcribe_rejects_an_empty_body() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let response = router(state(provider))
+        .oneshot(post(
+            "/api/assistant/transcribe",
+            Some(TOKEN),
+            Body::empty(),
+        ))
+        .await
+        .expect("response");
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn chat_without_a_model_is_unavailable_but_safe() {
+    // `NoModelProvider` is what the app mounts when there is no key (§13b): the route explains
+    // the situation in Spanish and never panics.
+    let state = LlmState::new(TOKEN, "openai/gpt-oss-120b", Arc::new(llm::NoModelProvider));
+    let response = router(state)
+        .oneshot(post(
+            "/api/assistant/chat",
+            Some(TOKEN),
+            Body::from(json!({ "messages": [{ "role": "user", "content": "hola" }] }).to_string()),
+        ))
+        .await
+        .expect("response");
+
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let body = json_body(response).await;
+    assert!(body["error"].as_str().expect("error").contains("modelo"));
+}
