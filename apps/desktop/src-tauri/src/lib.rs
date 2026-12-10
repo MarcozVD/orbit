@@ -4,6 +4,10 @@ use std::path::Path;
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 
+/// Tauri event names allow only `[A-Za-z0-9-/:_]`, so the dotted bus names (`item.created`) cannot
+/// be used as names. Every bus event travels under this one name with the event as payload.
+const BUS_EVENT: &str = "orbit:event";
+
 #[derive(Debug, Serialize)]
 pub struct ShellInfo {
     pub app: String,
@@ -65,7 +69,7 @@ fn start_api(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         loop {
             match events.recv().await {
                 Ok(event) => {
-                    if let Err(error) = handle.emit(event.name.as_str(), &event) {
+                    if let Err(error) = handle.emit(BUS_EVENT, &event) {
                         eprintln!("orbit-desktop: event delivery failed: {error}");
                     }
                 }
@@ -79,9 +83,26 @@ fn start_api(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// The window starts hidden and the page shows it after its first paint. If the page never
+/// does (a crash before React mounts), show it anyway so the person is never left with nothing.
+fn show_window_after_fallback(app: &mut tauri::App) {
+    let handle = app.handle().clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        if let Some(window) = handle.get_webview_window("main") {
+            if let Err(error) = window.show() {
+                eprintln!("orbit-desktop: could not show the window: {error}");
+            }
+        }
+    });
+}
+
 pub fn run() {
     let result = tauri::Builder::default()
-        .setup(start_api)
+        .setup(|app| {
+            show_window_after_fallback(app);
+            start_api(app)
+        })
         .invoke_handler(tauri::generate_handler![shell_info, api_config])
         .run(tauri::generate_context!());
 
