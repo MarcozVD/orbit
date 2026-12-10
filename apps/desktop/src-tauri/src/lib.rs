@@ -1,22 +1,13 @@
-//! Orbit desktop shell.
-//!
-//! This crate only wires Tauri to the Rust core. Commands, events and state are added by the
-//! builders in their own tasks; today the shell exposes a single `shell_info` command so the
-//! typed round trip Rust → TypeScript can be verified from the UI (L2.3).
-//!
-//! Security (L4.4): nothing here opens a socket. The local API and the MCP server bind
-//! `127.0.0.1` with a local token and live in `crates/api` and `crates/mcp`.
+//! Orbit desktop shell and in-process API.
+use std::path::Path;
 
 use serde::Serialize;
+use tauri::{Emitter, Manager, State};
 
-/// What the UI shows to confirm which core build it is talking to.
 #[derive(Debug, Serialize)]
 pub struct ShellInfo {
-    /// Product name.
     pub app: String,
-    /// Core version.
     pub version: String,
-    /// Where the shared types come from, so the link is never a mystery.
     pub types_origin: String,
 }
 
@@ -29,10 +20,67 @@ fn shell_info() -> ShellInfo {
     }
 }
 
-/// Starts the Tauri application.
+#[tauri::command]
+fn api_config(config: State<'_, api::ApiConfig>) -> api::ApiConfig {
+    config.inner().clone()
+}
+
+fn start_api(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let data_directory = app.path().app_local_data_dir()?;
+    let database = std::env::var_os("ORBIT_DB_PATH")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| data_directory.join("orbit.sqlite"));
+    let token_directory = database
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let token_path = token_directory.join("api.token");
+    let rules_dir = if cfg!(debug_assertions) {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../rules")
+    } else {
+        app.path().resource_dir()?.join("rules")
+    };
+    let port = api::configured_port()?;
+    let (server, mut events) = tauri::async_runtime::block_on(async {
+        let store = store::Store::open(database).await?;
+        let events = store.subscribe();
+        let token = api::read_or_create_token(&token_path)?;
+        let server = api::Server::bind(store, &rules_dir, port, token).await?;
+        Ok::<_, Box<dyn std::error::Error>>((server, events))
+    })?;
+
+    let config = server.config().clone();
+    eprintln!("Orbit API listening at {}", config.base_url);
+    app.manage(config);
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = server.serve().await {
+            eprintln!("orbit-desktop: local API stopped ({})", error.kind());
+        }
+    });
+
+    let handle = app.handle().clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match events.recv().await {
+                Ok(event) => {
+                    if let Err(error) = handle.emit(event.name.as_str(), &event) {
+                        eprintln!("orbit-desktop: event delivery failed: {error}");
+                    }
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(count)) => {
+                    eprintln!("orbit-desktop: missed {count} live events");
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
+    Ok(())
+}
+
 pub fn run() {
     let result = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![shell_info])
+        .setup(start_api)
+        .invoke_handler(tauri::generate_handler![shell_info, api_config])
         .run(tauri::generate_context!());
 
     if let Err(error) = result {

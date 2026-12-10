@@ -20,6 +20,10 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 orbit-core = { workspace = true }
 
+api = { workspace = true }
+store = { workspace = true }
+tokio = { workspace = true }
+
 [lints]
 workspace = true
 

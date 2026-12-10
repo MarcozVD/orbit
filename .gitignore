@@ -23,6 +23,8 @@ apps/desktop/src-tauri/gen/
 
 # --- Local runtime data (seed output, local db) ---
 /data/
+api.token
+.orbit-*.tmp
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

@@ -13,6 +13,9 @@ tokio = { workspace = true }
 thiserror = { workspace = true }
 orbit-core = { workspace = true }
 
+chrono = { workspace = true }
+uuid = { workspace = true }
+
 [lints]
 workspace = true
 
