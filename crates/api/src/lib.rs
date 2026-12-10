@@ -173,6 +173,7 @@ pub enum StartError {
     Calendar(#[from] rules::RulesError),
     #[error(transparent)]
     Llm(#[from] llm::LlmError),
+    #[error(transparent)]
     Notices(#[from] notify::ConfigError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
