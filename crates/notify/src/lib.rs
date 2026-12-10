@@ -2,13 +2,17 @@
 mod channel;
 mod messages;
 mod plan;
+mod telegram;
 
 pub use channel::{Delivery, InApp, NoticeChannel};
+pub use telegram::{configured_channel, HermesCli, HermesConfig, Messenger, TelegramChannel};
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveTime, Timelike, Utc};
-use orbit_core::{Actor, ActorKind, Item, ItemKind, Notice, NoticeAnswer, ProposedBlock};
+use orbit_core::{
+    Actor, ActorKind, Item, ItemKind, ItemStatus, Notice, NoticeAnswer, ProposedBlock,
+};
 use plan::{deadlines, Board, Planner};
 use rules::Calendar;
 use serde_json::Value;
@@ -35,16 +39,25 @@ pub enum ConfigError {
     InvalidDigestTime,
     #[error("No se pudo configurar la zona horaria de Bogotá")]
     InvalidTimeZone,
+    #[error("ORBIT_TELEGRAM debe ser 1/true/on o 0/false/off")]
+    InvalidTelegramFlag,
+    #[error("ORBIT_HERMES_PROGRAM no puede estar vacío")]
+    InvalidHermesProgram,
+    #[error("ORBIT_HERMES_PROFILE debe ser un nombre de perfil válido")]
+    InvalidHermesProfile,
+    #[error("ORBIT_HERMES_TARGET debe ser «plataforma» o «plataforma:destino»")]
+    InvalidHermesTarget,
 }
 
 #[derive(Clone)]
-pub struct Engine<C = InApp> {
+pub struct Engine {
     store: Store,
     calendar: Arc<Calendar>,
     zone: FixedOffset,
     digest_time: NaiveTime,
     clock: Arc<dyn Clock>,
-    channel: C,
+    channel: Arc<dyn NoticeChannel>,
+    client_names: bool,
 }
 
 impl Engine {
@@ -58,17 +71,33 @@ impl Engine {
             .ok()
             .filter(|time| time.format("%H:%M").to_string() == configured)
             .ok_or(ConfigError::InvalidDigestTime)?;
-        Self::new(store, calendar, time, Arc::new(SystemClock), InApp)
+        Self::with_channel(
+            store,
+            calendar,
+            time,
+            Arc::new(SystemClock),
+            configured_channel()?,
+        )
     }
 }
 
-impl<C: NoticeChannel> Engine<C> {
-    pub fn new(
+impl Engine {
+    pub fn new<C: NoticeChannel + 'static>(
         store: Store,
         calendar: Arc<Calendar>,
         digest_time: NaiveTime,
         clock: Arc<dyn Clock>,
         channel: C,
+    ) -> Result<Self, ConfigError> {
+        Self::with_channel(store, calendar, digest_time, clock, Arc::new(channel))
+    }
+
+    pub fn with_channel(
+        store: Store,
+        calendar: Arc<Calendar>,
+        digest_time: NaiveTime,
+        clock: Arc<dyn Clock>,
+        channel: Arc<dyn NoticeChannel>,
     ) -> Result<Self, ConfigError> {
         // Bogotá stays at UTC−05:00 throughout the supported holiday calendars.
         let zone = FixedOffset::west_opt(5 * 3_600).ok_or(ConfigError::InvalidTimeZone)?;
@@ -79,6 +108,7 @@ impl<C: NoticeChannel> Engine<C> {
             digest_time,
             clock,
             channel,
+            client_names: messages::client_names_from_env(),
         })
     }
 
@@ -165,7 +195,48 @@ impl<C: NoticeChannel> Engine<C> {
                 }
             }
         }
+        if !quiet {
+            self.reminders(&mut sent, local, manual).await?;
+        }
         Ok(sent)
+    }
+
+    /// Reminders are items of kind `reminder` with a `starts_at`; the engine delivers each one
+    /// once when its time arrives (within a short grace window) and respects quiet hours.
+    async fn reminders(
+        &self,
+        sent: &mut Vec<Notice>,
+        local: DateTime<FixedOffset>,
+        manual: bool,
+    ) -> store::Result<()> {
+        let items = self
+            .store
+            .items(ItemFilter {
+                kind: Some(ItemKind::Reminder),
+                ..ItemFilter::default()
+            })
+            .await?;
+        for item in items {
+            if matches!(item.status, ItemStatus::Done | ItemStatus::Cancelled) {
+                continue;
+            }
+            let Some(at) = item
+                .starts_at
+                .as_deref()
+                .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+            else {
+                continue;
+            };
+            let elapsed = local.signed_duration_since(at);
+            if elapsed.num_seconds() < 0 || elapsed.num_seconds() > REMINDER_GRACE_SECONDS {
+                continue;
+            }
+            let notice = messages::reminder(&item, at.with_timezone(&self.zone), local);
+            let key = format!("reminder:{}", item.id);
+            self.deliver(sent, notice, local.date_naive(), &key, manual)
+                .await?;
+        }
+        Ok(())
     }
 
     async fn deliver(
@@ -218,7 +289,14 @@ impl<C: NoticeChannel> Engine<C> {
                 .pop();
         }
         let project = item.project_id.as_ref().and_then(|id| projects.get(id));
-        messages::deadline(item, due, local, block, project.map(String::as_str))
+        messages::deadline_with_names(
+            item,
+            due,
+            local,
+            block,
+            project.map(String::as_str),
+            self.client_names,
+        )
     }
 
     fn digest(
@@ -327,6 +405,9 @@ impl<C: NoticeChannel> Engine<C> {
         })
     }
 }
+
+/// A reminder missed while the app was closed is still delivered within this window.
+const REMINDER_GRACE_SECONDS: i64 = 10 * 60;
 
 fn minute(time: NaiveTime) -> u32 {
     time.hour() * 60 + time.minute()
