@@ -5,55 +5,8 @@ pub use calendar::Calendar;
 use std::path::PathBuf;
 
 use chrono::{Days, Months, NaiveDate};
-use serde::{Deserialize, Serialize};
+use orbit_core::deadline::{DeadlineRequest, DeadlineResult, DeadlineUnit, ExclusionReason};
 use thiserror::Error;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DeadlineRequest {
-    /// Notification date for day units, or the effective start date for months.
-    pub start_date: NaiveDate,
-    pub amount: u32,
-    pub unit: Unit,
-    pub calendar: String,
-    pub rule_id: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Unit {
-    BusinessDays,
-    CalendarDays,
-    Months,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DeadlineResult {
-    pub due_date: NaiveDate,
-    pub rule: RuleRef,
-    pub counted_days: Vec<NaiveDate>,
-    pub excluded_days: Vec<ExcludedDay>,
-    pub explanation_es: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RuleRef {
-    pub id: String,
-    pub name: String,
-    pub norm: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ExcludedDay {
-    pub date: NaiveDate,
-    pub reason: ExclusionReason,
-    pub label: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ExclusionReason {
-    Weekend,
-    Holiday,
-    JudicialRecess,
-}
 
 #[derive(Debug, Error)]
 pub enum RulesError {
@@ -93,7 +46,7 @@ pub fn compute(req: DeadlineRequest, calendar: &Calendar) -> Result<DeadlineResu
     let mut counted_days = Vec::new();
     let mut excluded_days = Vec::new();
     let unit_label = match req.unit {
-        Unit::BusinessDays => {
+        DeadlineUnit::BusinessDays => {
             calendar.require_year(req.start_date)?;
             let mut remaining = req.amount;
             while remaining > 0 {
@@ -111,7 +64,7 @@ pub fn compute(req: DeadlineRequest, calendar: &Calendar) -> Result<DeadlineResu
                 "días hábiles"
             }
         }
-        Unit::CalendarDays => {
+        DeadlineUnit::CalendarDays => {
             due_date = due_date
                 .checked_add_days(Days::new(u64::from(req.amount)))
                 .ok_or(RulesError::DateOverflow)?;
@@ -122,7 +75,7 @@ pub fn compute(req: DeadlineRequest, calendar: &Calendar) -> Result<DeadlineResu
                 "días calendario"
             }
         }
-        Unit::Months => {
+        DeadlineUnit::Months => {
             calendar.require_year(req.start_date)?;
             let anniversary = req
                 .start_date

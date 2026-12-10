@@ -2,7 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use chrono::NaiveDate;
-use orbit_rules::{compute, Calendar, DeadlineRequest, ExcludedDay};
+use orbit_core::deadline::{DeadlineRequest, ExcludedDay};
+use rules::{compute, Calendar};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -63,7 +64,6 @@ fn deadline_fixtures() {
                 "{}",
                 case.name
             );
-            println!("{}: {}", case.name, result.explanation_es);
         }
     }
 }

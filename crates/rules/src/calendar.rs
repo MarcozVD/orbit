@@ -5,7 +5,9 @@ use std::path::Path;
 use chrono::{Datelike, NaiveDate, Weekday};
 use serde::{de::DeserializeOwned, Deserialize};
 
-use crate::{DeadlineRequest, ExcludedDay, ExclusionReason, RuleRef, RulesError, Unit};
+use orbit_core::deadline::{DeadlineRequest, DeadlineUnit, ExcludedDay, ExclusionReason, RuleRef};
+
+use crate::RulesError;
 
 const CALENDAR_ID: &str = "co-judicial";
 
@@ -44,7 +46,7 @@ struct RuleTable {
 
 #[derive(Debug, Deserialize)]
 struct DefaultRule {
-    unit: Unit,
+    unit: DeadlineUnit,
     #[serde(flatten)]
     rule: RuleRef,
 }
@@ -52,7 +54,7 @@ struct DefaultRule {
 #[derive(Debug, Deserialize)]
 struct Term {
     amount: u32,
-    unit: Unit,
+    unit: DeadlineUnit,
     #[serde(flatten)]
     rule: RuleRef,
 }
@@ -120,9 +122,13 @@ impl Calendar {
         let rules: RuleTable = read_data(&rule_path)?;
         let mut ids = BTreeSet::new();
         if rules.defaults.len() != 3
-            || [Unit::BusinessDays, Unit::CalendarDays, Unit::Months]
-                .iter()
-                .any(|unit| !rules.defaults.iter().any(|entry| entry.unit == *unit))
+            || [
+                DeadlineUnit::BusinessDays,
+                DeadlineUnit::CalendarDays,
+                DeadlineUnit::Months,
+            ]
+            .iter()
+            .any(|unit| !rules.defaults.iter().any(|entry| entry.unit == *unit))
             || rules.terms.is_empty()
             || rules.terms.iter().any(|term| term.amount == 0)
             || rules

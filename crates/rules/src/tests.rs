@@ -6,7 +6,12 @@ fn calendar() -> Calendar {
     Calendar::load(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rules")).unwrap()
 }
 
-fn request(start_date: &str, amount: u32, unit: Unit, rule_id: Option<&str>) -> DeadlineRequest {
+fn request(
+    start_date: &str,
+    amount: u32,
+    unit: DeadlineUnit,
+    rule_id: Option<&str>,
+) -> DeadlineRequest {
     DeadlineRequest {
         start_date: date(start_date),
         amount,
@@ -23,7 +28,12 @@ fn date(value: &str) -> NaiveDate {
 #[test]
 fn reposicion_counts_three_days_after_notification() {
     let result = compute(
-        request("2026-12-01", 3, Unit::BusinessDays, Some("reposicion")),
+        request(
+            "2026-12-01",
+            3,
+            DeadlineUnit::BusinessDays,
+            Some("reposicion"),
+        ),
         &calendar(),
     )
     .unwrap();
@@ -37,7 +47,12 @@ fn reposicion_counts_three_days_after_notification() {
 #[test]
 fn apelacion_explains_the_holiday_and_the_due_date() {
     let result = compute(
-        request("2026-12-04", 3, Unit::BusinessDays, Some("apelacion-auto")),
+        request(
+            "2026-12-04",
+            3,
+            DeadlineUnit::BusinessDays,
+            Some("apelacion-auto"),
+        ),
         &calendar(),
     )
     .unwrap();
@@ -56,7 +71,12 @@ fn apelacion_explains_the_holiday_and_the_due_date() {
 #[test]
 fn ejecutoria_resumes_after_recess_and_observed_reyes() {
     let result = compute(
-        request("2026-12-17", 3, Unit::BusinessDays, Some("ejecutoria")),
+        request(
+            "2026-12-17",
+            3,
+            DeadlineUnit::BusinessDays,
+            Some("ejecutoria"),
+        ),
         &calendar(),
     )
     .unwrap();
@@ -77,7 +97,7 @@ fn contestacion_verbal_counts_twenty_business_days() {
         request(
             "2026-02-02",
             20,
-            Unit::BusinessDays,
+            DeadlineUnit::BusinessDays,
             Some("contestacion-verbal"),
         ),
         &calendar(),
@@ -91,7 +111,7 @@ fn contestacion_verbal_counts_twenty_business_days() {
 #[test]
 fn missing_year_fails_instead_of_guessing_the_calendar() {
     let result = compute(
-        request("2027-12-17", 2, Unit::BusinessDays, None),
+        request("2027-12-17", 2, DeadlineUnit::BusinessDays, None),
         &calendar(),
     );
     assert!(matches!(result, Err(RulesError::MissingYear(2028))));
@@ -100,7 +120,7 @@ fn missing_year_fails_instead_of_guessing_the_calendar() {
 #[test]
 fn rejects_zero_unknown_calendar_and_invalid_rule() {
     let calendar = calendar();
-    let mut req = request("2026-12-04", 0, Unit::BusinessDays, None);
+    let mut req = request("2026-12-04", 0, DeadlineUnit::BusinessDays, None);
     assert!(matches!(
         compute(req.clone(), &calendar),
         Err(RulesError::ZeroAmount)
@@ -111,12 +131,17 @@ fn rejects_zero_unknown_calendar_and_invalid_rule() {
         compute(req, &calendar),
         Err(RulesError::UnknownCalendar(_))
     ));
-    let req = request("2026-12-04", 3, Unit::BusinessDays, Some("unknown"));
+    let req = request("2026-12-04", 3, DeadlineUnit::BusinessDays, Some("unknown"));
     assert!(matches!(
         compute(req, &calendar),
         Err(RulesError::UnknownRule(_))
     ));
-    let req = request("2026-12-04", 3, Unit::CalendarDays, Some("apelacion-auto"));
+    let req = request(
+        "2026-12-04",
+        3,
+        DeadlineUnit::CalendarDays,
+        Some("apelacion-auto"),
+    );
     assert!(matches!(
         compute(req, &calendar),
         Err(RulesError::RuleMismatch(_))
@@ -125,7 +150,7 @@ fn rejects_zero_unknown_calendar_and_invalid_rule() {
 
 #[test]
 fn returns_an_error_before_iterating_an_unrepresentable_date() {
-    let mut req = request("2026-12-04", 1, Unit::CalendarDays, None);
+    let mut req = request("2026-12-04", 1, DeadlineUnit::CalendarDays, None);
     req.start_date = NaiveDate::MAX;
     assert!(matches!(
         compute(req, &calendar()),
