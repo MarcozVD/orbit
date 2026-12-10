@@ -61,8 +61,8 @@ export function Onboarding({ profiles, onChoose }: { profiles: Profile[]; onChoo
                 }}
                 placeholder={t("onboarding.placeholder")}
               />
-              <Button variant="accent" type="submit" disabled={!text.trim()}>
-                {t("onboarding.go")} <ArrowRight />
+              <Button variant="accent" type="submit" icon={<ArrowRight />} disabled={!text.trim()}>
+                {t("onboarding.go")}
               </Button>
             </div>
             {problem ? (

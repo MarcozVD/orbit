@@ -27,12 +27,31 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  /**
+   * Icon shown in its own small box inside the button, at the end (the "get started" look: a solid
+   * 8 px button with an inset square for the icon, which nudges forward on hover).
+   */
+  icon?: React.ReactNode;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild, ...props }, ref) => {
+  ({ className, variant, size, asChild, icon, children, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
-    return <Comp ref={ref} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+    if (icon && !asChild) {
+      return (
+        <button ref={ref} className={cn(buttonVariants({ variant, size }), "group gap-2.5 pr-1.5", size === "sm" && "pr-1", className)} {...props}>
+          <span>{children}</span>
+          <span className={cn("flex items-center justify-center rounded-field bg-current/15", size === "sm" ? "size-5" : "size-7")} aria-hidden>
+            <span className="flex transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none [&_svg]:size-3.5">{icon}</span>
+          </span>
+        </button>
+      );
+    }
+    return (
+      <Comp ref={ref} className={cn(buttonVariants({ variant, size }), className)} {...props}>
+        {children}
+      </Comp>
+    );
   },
 );
 Button.displayName = "Button";

@@ -39,8 +39,8 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (projectId: str
       <ViewHeader
         title={`${t("projects.progressOf")} ${pluralize(word)}`}
         actions={
-          <Button variant="accent" size="sm" onClick={() => setOpen(true)}>
-            <Plus /> {t("projects.new")}
+          <Button variant="accent" size="sm" icon={<Plus />} onClick={() => setOpen(true)}>
+            {t("projects.new")}
           </Button>
         }
       />
