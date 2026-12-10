@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from "react";
-import type { Calculation, DeadlineRequest, DeadlineUnit } from "@orbit/shared";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import type { Calculation, DeadlineRequest, DeadlineUnit, Item } from "@orbit/shared";
 import { AgendaList, Button, DayPlan, DeadlineCard, DeadlineExplanation, Input, Select, useToast, type PlanBlock } from "@orbit/ui";
 import { ApiError, createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
@@ -13,6 +13,7 @@ import { InboxView } from "../views/InboxView.tsx";
 import { KanbanView } from "../views/KanbanView.tsx";
 import { ListView } from "../views/ListView.tsx";
 import { ProjectsView } from "../views/ProjectsView.tsx";
+import { AgentsModule } from "./AgentsModule.tsx";
 import { useBoard } from "./BoardContext.tsx";
 import type { PanelParams } from "./layouts.ts";
 
@@ -71,7 +72,22 @@ function AgendaModule() {
 function DetailModule() {
   const { items } = useOrbit();
   const { selectedId, select } = useBoard();
-  const item = items.find((i) => i.id === selectedId) ?? null;
+  const known = items.find((i) => i.id === selectedId) ?? null;
+  // Items outside the profile's spaces (the agent team's tasks) are fetched on demand.
+  const [fetched, setFetched] = useState<Item | null>(null);
+  useEffect(() => {
+    setFetched(null);
+    if (!selectedId || known) return;
+    let alive = true;
+    resolveApiConfig()
+      .then((cfg) => createClient(cfg).getItem(selectedId))
+      .then((r) => alive && setFetched(r.item))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [selectedId, known]);
+  const item = known ?? (fetched?.id === selectedId ? fetched : null);
   if (!item) return <EmptyBlock title="Elige un elemento" body="Haz clic en una tarjeta, una fila o un evento y su ficha se abre aquí." />;
   return <ItemForm key={item.id} item={item} onDone={() => select(null)} />;
 }
@@ -179,6 +195,8 @@ export function ModuleBody({ params }: { params: PanelParams }) {
       return <DetailModule />;
     case "calculator":
       return <CalculatorModule />;
+    case "agents":
+      return <AgentsModule />;
     default:
       return <ViewHeader title="" />;
   }

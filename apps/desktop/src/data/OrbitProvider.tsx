@@ -58,10 +58,10 @@ export function OrbitProvider({ children }: { children: ReactNode }) {
     async (wanted: string | null) => {
       const api = await getClient();
       const all = await api.listProfiles();
-      const chosen = all.find((p) => p.id === wanted && p.available) ?? all.find((p) => p.available) ?? null;
+      // No stored choice means the person has not picked a trade yet: the app shows the onboarding.
+      const chosen = all.find((p) => p.id === wanted && p.available) ?? null;
       let sp = chosen ? await api.listSpaces(chosen.id) : [];
-      // A fresh database has the profiles but none of their spaces until a profile is applied;
-      // the app must open usable, so apply the first one on the person's behalf.
+      // A fresh database has the profiles but none of their spaces until a profile is applied.
       if (chosen && sp.length === 0) sp = (await api.applyProfile(chosen.id)).spaces;
       const spaceIds = new Set(sp.map((s) => s.id));
       const [its, prs] = await Promise.all([api.listItems(), api.listProjects()]);

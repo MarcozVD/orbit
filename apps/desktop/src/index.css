@@ -87,3 +87,18 @@ body,
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
+
+/* A module arriving on the board: a short, sober fade (switched off by prefers-reduced-motion). */
+@keyframes orbit-module-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.orbit-panel {
+  animation: orbit-module-in 180ms ease-out;
+}

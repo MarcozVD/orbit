@@ -11,7 +11,8 @@ export type ModuleKey =
   | "inbox"
   | "projects"
   | "detail"
-  | "calculator";
+  | "calculator"
+  | "agents";
 
 export interface PanelParams {
   module: ModuleKey;
@@ -45,9 +46,10 @@ export const MODULE_TITLES: Record<ModuleKey, string> = {
   projects: "Avance",
   detail: "Detalle",
   calculator: "Calculadora de términos",
+  agents: "Agentes",
 };
 
-export const CATALOG: ModuleKey[] = ["due", "plan", "agenda", "kanban", "list", "calendar", "inbox", "projects", "detail", "calculator"];
+export const CATALOG: ModuleKey[] = ["due", "plan", "agenda", "kanban", "list", "calendar", "inbox", "projects", "detail", "calculator", "agents"];
 
 /** Space for the main board of each profile: lawyer → Procesos, student → Entregas, otherwise the first. */
 export function mainSpace(kind: ProfileKind | undefined, spaces: Space[]): Space | undefined {

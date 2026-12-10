@@ -2,6 +2,7 @@
 export function pluralize(word: string): string {
   const w = word.trim();
   if (w === "") return w;
+  if (/ón$/i.test(w)) return `${w.slice(0, -2)}ones`;
   if (/[aeiouáéíóú]$/i.test(w)) return `${w}s`;
   if (/z$/i.test(w)) return `${w.slice(0, -1)}ces`;
   return `${w}es`;
