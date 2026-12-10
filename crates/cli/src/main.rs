@@ -91,7 +91,7 @@ async fn command_demo(args: &[String]) -> Result<()> {
         return Ok(());
     }
 
-    let server = api::Server::bind_with_bridge(
+    let server = api::Server::bind_demo(
         store,
         &rules,
         api::configured_port()?,

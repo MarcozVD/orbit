@@ -21,6 +21,8 @@ pub type RunId = String;
 pub type EventId = String;
 /// Identifier of a [`crate::Question`].
 pub type QuestionId = String;
+/// Identifier of a proactive notice.
+pub type NoticeId = String;
 
 /// A column of a board space (kanban / list / table share the same columns).
 ///

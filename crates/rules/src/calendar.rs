@@ -188,6 +188,13 @@ impl Calendar {
             .ok_or_else(|| RulesError::UnknownRule(format!("{:?}", req.unit)))
     }
 
+    /// Local work planning follows public holidays and weekends, independent of judicial recess.
+    pub fn is_workday(&self, date: NaiveDate) -> bool {
+        self.holiday_years.contains(&date.year())
+            && !matches!(date.weekday(), Weekday::Sat | Weekday::Sun)
+            && !self.holidays.contains_key(&date)
+    }
+
     pub(crate) fn require_year(&self, date: NaiveDate) -> Result<(), RulesError> {
         if self.holiday_years.contains(&date.year()) {
             Ok(())
