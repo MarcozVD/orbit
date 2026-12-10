@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import type { Item, ItemStatus } from "@orbit/shared";
-import { Button, cn, useToast } from "@orbit/ui";
-import { Plus } from "lucide-react";
+import { GetStartedButton, cn, useToast } from "@orbit/ui";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { ItemCard } from "../components/ItemCard.tsx";
 import { SpaceChips } from "../components/SpaceChips.tsx";
@@ -84,9 +83,9 @@ export function KanbanView({ spaceId, onOpenItem }: Props) {
       <ViewHeader
         title={space.name}
         actions={
-          <Button variant="accent" size="sm" icon={<Plus />} onClick={() => onOpenItem(null, { spaceId: space.id })}>
+          <GetStartedButton variant="accent" size="sm" onClick={() => onOpenItem(null, { spaceId: space.id })}>
             {t("action.create")}
-          </Button>
+          </GetStartedButton>
         }
       />
       <SpaceChips spaces={spaces} value={space.id} onChange={setSelected} />

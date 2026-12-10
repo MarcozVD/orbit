@@ -6,8 +6,7 @@ import interactionPlugin from "@fullcalendar/interaction";
 import esLocale from "@fullcalendar/core/locales/es";
 import type { EventInput } from "@fullcalendar/core";
 import type { Item } from "@orbit/shared";
-import { Button } from "@orbit/ui";
-import { Plus } from "lucide-react";
+import { GetStartedButton } from "@orbit/ui";
 import { ViewHeader } from "../components/States.tsx";
 import { useBoard } from "../board/BoardContext.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
@@ -36,9 +35,9 @@ export function CalendarView({ onOpenItem }: { onOpenItem: (item: Item | null) =
       <ViewHeader
         title={t("calendar.title")}
         actions={
-          <Button variant="accent" size="sm" icon={<Plus />} onClick={() => onOpenItem(null)}>
+          <GetStartedButton variant="accent" size="sm" onClick={() => onOpenItem(null)}>
             {t("action.create")}
-          </Button>
+          </GetStartedButton>
         }
       />
       <div className="orbit-calendar rounded-card bg-surface p-4">

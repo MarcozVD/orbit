@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { Profile } from "@orbit/shared";
-import { Button, Input } from "@orbit/ui";
-import { ArrowRight } from "lucide-react";
+import { GetStartedButton, Input } from "@orbit/ui";
 import { matchProfile } from "../lib/trade.ts";
 import { pluralize } from "../lib/vocabulary.ts";
 import { t } from "../i18n.ts";
@@ -61,9 +60,9 @@ export function Onboarding({ profiles, onChoose }: { profiles: Profile[]; onChoo
                 }}
                 placeholder={t("onboarding.placeholder")}
               />
-              <Button variant="accent" type="submit" icon={<ArrowRight />} disabled={!text.trim()}>
+              <GetStartedButton variant="accent" type="submit" disabled={!text.trim()}>
                 {t("onboarding.go")}
-              </Button>
+              </GetStartedButton>
             </div>
             {problem ? (
               <p role="alert" className="text-sm text-danger">

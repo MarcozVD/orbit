@@ -2,6 +2,7 @@
 export * from "./types";
 export { cn } from "./lib/utils";
 export { Button } from "./components/button";
+export { GetStartedButton } from "./components/get-started-button";
 export { Input } from "./components/input";
 export { Select, Textarea } from "./components/select";
 export { Card } from "./components/card";
