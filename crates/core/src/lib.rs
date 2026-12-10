@@ -38,6 +38,7 @@ pub fn export_bindings() -> Result<(), ExportError> {
     ActorKind::export_all(&cfg)?;
     BoardColumn::export_all(&cfg)?;
     Calculation::export_all(&cfg)?;
+    CreateItem::export_all(&cfg)?;
     DeadlineRequest::export_all(&cfg)?;
     DeadlineResult::export_all(&cfg)?;
     DeadlineUnit::export_all(&cfg)?;
@@ -62,6 +63,7 @@ pub fn export_bindings() -> Result<(), ExportError> {
     Run::export_all(&cfg)?;
     RunStatus::export_all(&cfg)?;
     Space::export_all(&cfg)?;
+    UpdateItem::export_all(&cfg)?;
 
     Ok(())
 }
