@@ -34,7 +34,7 @@ function deadlineResult() {
     due_date: "2026-12-10",
     explanation_es:
       "3 días hábiles (art. 318 CGP) desde el 2026-12-07; vence el 2026-12-10.",
-    rule: { id: "co.cgp.318.reposicion", name: "Recurso de reposición", norm: "art. 318 CGP" },
+    rule: { id: "reposicion", name: "Recurso de reposición", norm: "art. 318 CGP" },
     counted_days: ["2026-12-07", "2026-12-09", "2026-12-10"],
     excluded_days: [{ date: "2026-12-08", reason: "holiday", label: "Inmaculada Concepción" }],
   };
@@ -100,7 +100,7 @@ test("demo step 3 chain: item, calculation and block, in that order", async () =
       tool_calls: [
         toolCall("c3", "compute_deadline", {
           start_date: "2026-12-07",
-          rule_id: "co.cgp.318.reposicion",
+          rule_id: "reposicion",
         }),
       ],
     },
@@ -138,6 +138,10 @@ test("demo step 3 chain: item, calculation and block, in that order", async () =
   // The item existed before the calculation, so the per-item route persisted and linked it.
   assert.equal(api.calls.itemDeadline.length, 1);
   assert.equal(api.calls.itemDeadline[0].itemId, "item:1");
+  assert.deepEqual(api.calls.itemDeadline[0].request, {
+    start_date: "2026-12-07",
+    rule_id: "reposicion",
+  });
   assert.equal(result.artifacts.calculationId, "calc-1");
   assert.equal(api.calls.updateItem.length, 0);
 
@@ -248,7 +252,7 @@ test("without the per-item route, a deadline computed first travels with create_
       tool_calls: [
         toolCall("c1", "compute_deadline", {
           start_date: "2026-12-07",
-          rule_id: "co.cgp.318.reposicion",
+          rule_id: "reposicion",
         }),
       ],
     },

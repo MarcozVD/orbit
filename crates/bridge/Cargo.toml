@@ -7,6 +7,10 @@ repository.workspace = true
 description = "File bridge: watches a team folder and reflects it on the board."
 
 [dependencies]
+chrono = { workspace = true }
+notify = "=8.2.0"
+store = { workspace = true }
+uuid = { workspace = true, features = ["v5"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }

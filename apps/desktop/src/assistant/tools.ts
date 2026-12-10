@@ -174,7 +174,7 @@ const computeDeadline: AssistantTool = {
       },
       rule_id: {
         type: "string",
-        description: "Regla a aplicar, por ejemplo 'co.cgp.318.reposicion'.",
+        description: "Regla de término, por ejemplo 'reposicion', 'apelacion-auto' o 'contestacion-verbal'.",
       },
       amount: { type: "integer", description: "Cantidad de unidades (opcional si hay regla)." },
       unit: {
@@ -191,13 +191,7 @@ const computeDeadline: AssistantTool = {
   async run(rawArgs, context) {
     const args = computeDeadlineArgs.parse(rawArgs);
     const request: DeadlineRequest = {
-      start_date: args.start_date,
-      // HUECO: the engine contract requires amount/unit even with a rule_id. The API (T3)
-      // should resolve them from the rule; until then these placeholders are sent and the rule
-      // wins when rule_id is present.
-      amount: args.amount ?? 1,
-      unit: args.unit ?? "business_days",
-      calendar: args.calendar ?? "co-judicial",
+      ...args,
       rule_id: args.rule_id ?? null,
     };
 

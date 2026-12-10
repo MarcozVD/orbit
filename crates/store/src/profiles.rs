@@ -36,9 +36,11 @@ impl Store {
     }
 
     pub async fn profiles(&self) -> Result<Vec<Profile>> {
-        let rows = sqlx::query_scalar("SELECT document FROM profiles ORDER BY catalog_order")
-            .fetch_all(&self.pool)
-            .await?;
+        let rows = sqlx::query_scalar(
+            "SELECT document FROM profiles WHERE visible = 1 ORDER BY catalog_order",
+        )
+        .fetch_all(&self.pool)
+        .await?;
         deserialize_rows(rows)
     }
 

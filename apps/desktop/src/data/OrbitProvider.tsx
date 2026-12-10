@@ -59,7 +59,10 @@ export function OrbitProvider({ children }: { children: ReactNode }) {
       const api = await getClient();
       const all = await api.listProfiles();
       const chosen = all.find((p) => p.id === wanted && p.available) ?? all.find((p) => p.available) ?? null;
-      const sp = chosen ? await api.listSpaces(chosen.id) : [];
+      let sp = chosen ? await api.listSpaces(chosen.id) : [];
+      // A fresh database has the profiles but none of their spaces until a profile is applied;
+      // the app must open usable, so apply the first one on the person's behalf.
+      if (chosen && sp.length === 0) sp = (await api.applyProfile(chosen.id)).spaces;
       const spaceIds = new Set(sp.map((s) => s.id));
       const [its, prs] = await Promise.all([api.listItems(), api.listProjects()]);
       return {

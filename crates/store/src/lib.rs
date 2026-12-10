@@ -1,9 +1,18 @@
 //! Typed SQLite repositories with a transactional event log.
+mod bridge;
 mod items;
+mod notices;
 mod profiles;
 mod projects;
+mod questions;
+mod runs;
+
+pub use bridge::{BridgeSnapshot, BridgeTask, BRIDGE_PROJECT_ID};
+pub use questions::QuestionDraft;
+pub use runs::{BridgeLog, BridgeRun, RunFilter};
 
 pub use items::ItemFilter;
+pub use notices::{busy_interval, NoticeRecord, NoticeResponse, NoticeResponseDraft};
 pub use projects::ProjectFilter;
 
 use std::{path::Path, time::Duration};
@@ -24,6 +33,10 @@ use uuid::Uuid;
 pub enum StoreError {
     #[error("Recurso no encontrado")]
     NotFound,
+    #[error("La pregunta ya fue respondida o caducó")]
+    Conflict,
+    #[error("{0}")]
+    NoticeConflict(String),
     #[error("{0}")]
     Invalid(String),
     #[error(transparent)]
@@ -168,11 +181,12 @@ impl Store {
         Ok(self.pool.begin_with("BEGIN IMMEDIATE").await?)
     }
 
-    async fn commit_events<const N: usize>(
+    async fn commit_events(
         &self,
         mut tx: Transaction<'_, Sqlite>,
-        events: [Event; N],
+        events: impl IntoIterator<Item = Event> + Send,
     ) -> Result<()> {
+        let events: Vec<_> = events.into_iter().collect();
         for event in &events {
             sqlx::query("INSERT INTO events (id, at, document) VALUES (?, ?, ?)")
                 .bind(&event.id)

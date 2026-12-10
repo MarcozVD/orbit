@@ -1,8 +1,12 @@
 mod deadlines;
 mod items;
+mod notices;
+mod questions;
 
 pub(super) use deadlines::*;
 pub(super) use items::*;
+pub(super) use notices::*;
+pub(super) use questions::*;
 
 use axum::{
     extract::{
@@ -43,6 +47,8 @@ impl From<StoreError> for ApiError {
     fn from(error: StoreError) -> Self {
         match error {
             StoreError::NotFound => Self(StatusCode::NOT_FOUND, error.to_string()),
+            StoreError::Conflict => Self(StatusCode::CONFLICT, error.to_string()),
+            StoreError::NoticeConflict(message) => Self(StatusCode::CONFLICT, message),
             StoreError::Invalid(message) => Self(StatusCode::UNPROCESSABLE_ENTITY, message),
             _ => {
                 tracing::error!("Local store operation failed");
