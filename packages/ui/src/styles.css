@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@source "./";
+
+@font-face {
+  font-family: "Geist";
+  src: url("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Paleta Sky (D17). Claro: marco #F4F5F8, superficie blanca, acento #2A5CE6. */
+:root {
+  --background: #f4f5f8;
+  --foreground: #1c1c1f;
+  --surface: #ffffff;
+  --surface-2: #f4f5f8;
+  --muted: #eceef3;
+  --muted-foreground: #62646d;
+  --border: #e4e6ec;
+  --accent: #2a5ce6;
+  --accent-soft: #e8eefd;
+  --accent-foreground: #ffffff;
+  --ring: #2a5ce6;
+  --danger: #c2362b;
+  --danger-soft: #fdeceb;
+  --warn: #a45a00;
+  --warn-soft: #fff1dc;
+  --ok: #1d7a4a;
+  --ok-soft: #e3f5ec;
+  --sky-from: #2a5ce6;
+  --sky-via: #8eaaf0;
+  --sky-to: #ffffff;
+  --radius-frame: 20px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+}
+.dark {
+  --background: #141416;
+  --foreground: #f1f2f5;
+  --surface: #1c1c1f;
+  --surface-2: #232327;
+  --muted: #2a2a2e;
+  --muted-foreground: #a0a2ab;
+  --border: #2d2d32;
+  --accent: #5b83eb;
+  --accent-soft: #1f2a4a;
+  --accent-foreground: #0d1226;
+  --ring: #8eaaf0;
+  --danger: #ff8a80;
+  --danger-soft: #3a1f1d;
+  --warn: #f5b25a;
+  --warn-soft: #3a2a14;
+  --ok: #6fd6a0;
+  --ok-soft: #173325;
+  --sky-from: #2a5ce6;
+  --sky-via: #3a4a86;
+  --sky-to: #1c1c1f;
+}
+
+@theme inline {
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ring: var(--ring);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --radius-frame: var(--radius-frame);
+  --radius-card: var(--radius-card);
+  --radius-control: var(--radius-control);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html, body, #root { height: 100%; }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
+.label-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
