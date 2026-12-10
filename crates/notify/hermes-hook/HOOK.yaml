@@ -1,0 +1,4 @@
+name: orbit-telegram
+description: Forward Telegram replies (SÍ/NO/OTRA <bloque>) from the allowed chats to Orbit's local API
+events:
+  - agent:start
