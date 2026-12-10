@@ -162,6 +162,19 @@ class HookTests(unittest.TestCase):
             self.deliver("SÍ " + BLOCK)
         self.assertEqual(StubOrbit.requests, [])
 
+    def test_the_environment_can_supply_the_config_instead_of_the_file(self):
+        self.config.unlink()
+        os.environ["ORBIT_API_URL"] = self.base
+        os.environ["ORBIT_API_TOKEN"] = TOKEN
+        os.environ["ORBIT_TELEGRAM_CHATS"] = CHAT
+        self.addCleanup(
+            lambda: [os.environ.pop(name, None) for name in (
+                "ORBIT_API_URL", "ORBIT_API_TOKEN", "ORBIT_TELEGRAM_CHATS",
+            )]
+        )
+        self.deliver("SÍ " + BLOCK)
+        self.assertEqual([request[0] for request in StubOrbit.requests], ["GET", "POST"])
+
     # --- end to end -----------------------------------------------------------------------
 
     def test_yes_creates_the_block_through_the_contract_route(self):

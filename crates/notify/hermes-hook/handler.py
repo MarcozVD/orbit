@@ -52,11 +52,25 @@ def config_path() -> Path:
 
 
 def load_config() -> dict | None:
-    """Reads and validates the config. A malformed file disables the hook (fail closed)."""
-    try:
-        raw = json.loads(config_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    """Reads and validates the config. A malformed source disables the hook (fail closed).
+
+    The token is never stored in the hook: it comes from the environment when the gateway
+    exports it, otherwise from a private file outside the repository (L4.12).
+    """
+    api = os.environ.get("ORBIT_API_URL")
+    token = os.environ.get("ORBIT_API_TOKEN")
+    chats = os.environ.get("ORBIT_TELEGRAM_CHATS")
+    if api and token and chats:
+        raw = {
+            "api_url": api,
+            "token": token,
+            "chat_ids": [chat.strip() for chat in chats.split(",") if chat.strip()],
+        }
+    else:
+        try:
+            raw = json.loads(config_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
     if not isinstance(raw, dict):
         return None
     api = raw.get("api_url")

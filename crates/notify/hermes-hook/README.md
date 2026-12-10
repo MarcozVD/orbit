@@ -43,9 +43,28 @@ perfil**; con `profile_routes` el chat de la persona cae en `equipo`, así que e
 `profiles/equipo/hooks/`. Reinicia el gateway (`hermes gateway restart`, o Ctrl+C y
 `hermes gateway run`) para que lo cargue.
 
-El token local es el de la API (`data/api.token` junto a la base de datos de la app; en modo
-navegador, el `VITE_ORBIT_TOKEN` de `apps/desktop/.env.local`). Nunca lo pegues en `.team/` ni en
-un handoff.
+## Desinstalación (Windows)
+
+```powershell
+pwsh -File crates/notify/hermes-hook/uninstall.ps1 -Profile equipo
+```
+
+Borra la carpeta del gancho y su configuración privada (con `-KeepConfig` conserva el token).
+Reinicia el gateway después.
+
+## Dónde vive cada cosa (para la revisión de seguridad)
+
+| Cosa | Ruta |
+|---|---|
+| Gancho instalado | `%LOCALAPPDATA%\hermes\profiles\equipo\hooks\orbit-telegram\` (`HOOK.yaml` + `handler.py`) |
+| Configuración con el token | `%LOCALAPPDATA%\orbit\hermes-hook.json` (ACL del usuario; **fuera del repo**) |
+| Alternativa por entorno | `ORBIT_API_URL`, `ORBIT_API_TOKEN`, `ORBIT_TELEGRAM_CHATS` (separados por comas) |
+| Token de la app | `%LOCALAPPDATA%\app.orbit.desktop\api.token` (app Tauri); `data/api.token` / `.env.local` en `demo --ui` |
+
+El **código** del gancho no contiene ningún token: lo lee al ejecutarse de la configuración o del
+entorno. El token local es el de la API (`data/api.token` junto a la base de datos de la app; en
+modo navegador, el `VITE_ORBIT_TOKEN` de `apps/desktop/.env.local`). Nunca lo pegues en `.team/`
+ni en un handoff.
 
 ## Pruebas
 

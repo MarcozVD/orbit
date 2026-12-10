@@ -56,6 +56,22 @@ Orbit is built by a team of AI agents — a leader, an integrator, builders, QA,
 
 `<coming soon>` — a single command will start the app with sample data.
 
+### Telegram through Hermes (optional)
+
+Avisos y recordatorios salen por Telegram con el gateway de Hermes ya configurado; Orbit no hace
+polling de su propio bot (D12). El canal se activa con `ORBIT_TELEGRAM=1` al arrancar la app.
+Para recibir respuestas (`SÍ`/`NO`/`OTRA <bloque>`) hay que instalar el gancho en el perfil de
+Hermes que atiende el chat:
+
+```powershell
+pwsh -File crates/notify/hermes-hook/install.ps1 -Token <token local> -Chat <chat id> -Profile equipo
+pwsh -File crates/notify/hermes-hook/uninstall.ps1 -Profile equipo
+```
+
+El token se lee al ejecutarse de `%LOCALAPPDATA%\orbit\hermes-hook.json` (permisos del usuario,
+fuera del repo) o de `ORBIT_API_URL`/`ORBIT_API_TOKEN`/`ORBIT_TELEGRAM_CHATS`; nunca está en el
+código. Detalles, pruebas y rutas: [`crates/notify/hermes-hook/README.md`](crates/notify/hermes-hook/README.md).
+
 ## License
 
 `<TBD>`
