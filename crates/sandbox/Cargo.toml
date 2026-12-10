@@ -1,0 +1,18 @@
+[package]
+name = "sandbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Code Mode: embedded QuickJS running scripts against the typed `orbit` API."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+orbit-core = { workspace = true }
+
+[lints]
+workspace = true
+
