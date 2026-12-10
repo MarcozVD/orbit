@@ -19,6 +19,8 @@ pub type AgentId = String;
 pub type RunId = String;
 /// Identifier of a logged event.
 pub type EventId = String;
+/// Identifier of a [`crate::Question`].
+pub type QuestionId = String;
 
 /// A column of a board space (kanban / list / table share the same columns).
 ///
