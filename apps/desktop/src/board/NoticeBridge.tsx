@@ -6,7 +6,7 @@ import { notify, useNoticePosition } from "../notify/notify.tsx";
 import { addPendingNotice } from "../notify/pending.ts";
 import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
 import type { OrbitEvent } from "../api/types.ts";
-import { viewingKeys, type ModuleKey, type PanelParams } from "./layouts.ts";
+import { viewingKeys, moduleForTarget, type ModuleKey, type PanelParams } from "./layouts.ts";
 
 const COPY: NoticeText = {
   created: (who) => `${t("notice.created")} ${who}`,
@@ -24,9 +24,8 @@ type Open = (m: ModuleKey, p?: Partial<PanelParams>) => void;
 
 /** Where the "Ver" / "Responder" button of a notice leads, now that there are modules instead of pages. */
 function openTarget(target: string, openModule: Open) {
-  if (target.startsWith("space:")) openModule("kanban", { spaceId: target.slice(6) });
-  else if (target === "inbox") openModule("inbox");
-  else openModule("plan");
+  const { module, params } = moduleForTarget(target);
+  openModule(module, params);
 }
 
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -57,8 +56,8 @@ async function maybeDesktop(event: OrbitEvent, openModule: Open): Promise<void> 
     const question = record(payload.question);
     body = text(question?.text) ?? "";
     title = `${t("notice.question")} ${event.actor.name}`;
-    // HUECO: the Agents module arrives with T20; until then a question opens the inbox.
-    target = "inbox";
+    const questionId = text(question?.id);
+    target = questionId ? `agents:${questionId}` : "inbox";
   }
   if (!body) return;
 

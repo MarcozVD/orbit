@@ -223,7 +223,7 @@ export function Board({ handleRef, animateBuild = false }: { handleRef: { curren
       if (!api) return;
       const existing = findPanel(module, params);
       if (existing) {
-        if (params?.projectId !== undefined) existing.api.updateParameters({ ...(existing.params as PanelParams), ...params });
+        if (params?.projectId !== undefined || params?.questionId !== undefined) existing.api.updateParameters({ ...(existing.params as PanelParams), ...params });
         existing.api.setActive();
         return;
       }

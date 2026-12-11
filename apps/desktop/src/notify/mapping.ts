@@ -79,12 +79,13 @@ export function noticeFor(event: OrbitEvent, view: ViewContext, copy: NoticeText
     case "question.created": {
       if (view.navs.includes("inbox")) return null;
       const q = record(payload.question);
+      const questionId = text(q?.id);
       return {
         key,
         kind: "action",
         title: copy.question(who),
         description: text(q?.text),
-        target: "inbox",
+        target: questionId ? `agents:${questionId}` : "inbox",
         actionLabel: copy.answer,
         persistent: true,
       };
