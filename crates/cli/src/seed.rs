@@ -178,6 +178,34 @@ pub async fn seed(store: &Store, rules_dir: &Path) -> Result<()> {
             Some(tomorrow),
             None,
         ),
+        // Student week already has classes and a study session: a plan has to fit around them (T36).
+        (
+            "item:clase-calculo",
+            "Clase — Cálculo II",
+            ItemKind::Event,
+            "space:materias",
+            Some("project:calculo"),
+            None,
+            Some((tomorrow, "08:00", "10:00")),
+        ),
+        (
+            "item:laboratorio-software",
+            "Laboratorio — Ingeniería de Software",
+            ItemKind::Event,
+            "space:entregas",
+            Some("project:software"),
+            None,
+            Some((tomorrow, "14:00", "16:00")),
+        ),
+        (
+            "item:estudio-grupo-calculo",
+            "Estudio en grupo — Cálculo II",
+            ItemKind::TimeBlock,
+            "space:materias",
+            Some("project:calculo"),
+            None,
+            Some((tomorrow, "18:00", "20:00")),
+        ),
     ];
     for (id, title, kind, space, project, due_date, schedule) in fixtures {
         store

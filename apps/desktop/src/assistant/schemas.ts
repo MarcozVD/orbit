@@ -14,6 +14,13 @@ export const dateOnly = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida: usa AAAA-MM-DD.");
 
+/** `YYYY-MM-DD` that exists in the calendar (rejects 2026-02-31). */
+export const calendarDate = dateOnly.refine((value) => {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}, "Esa fecha no existe en el calendario.");
+
 /** RFC 3339 timestamp with offset, e.g. `2026-12-10T09:00:00-05:00`. */
 export const timestamp = z
   .string()
@@ -116,6 +123,31 @@ export const navigateArgs = z
     path: ["project_id"],
   });
 
+/** `plan_blocks` arguments (T36): commitments with a date and a number of hours. */
+export const planBlocksArgs = z
+  .strictObject({
+    commitments: z
+      .array(
+        z.strictObject({
+          title: z.string().min(1, "Dime qué hay que preparar.").max(200),
+          due_date: calendarDate,
+          hours: z.number().min(1, "Al menos una hora.").max(24),
+          space_id: z.string().min(1).optional(),
+          project_id: z.string().min(1).nullable().optional(),
+          item_id: z.string().min(1).nullable().optional(),
+        }),
+      )
+      .min(1)
+      .max(6),
+    daily_max_hours: z.number().min(1).max(4).optional(),
+    start_hour: z.number().int().min(5).max(12).optional(),
+    end_hour: z.number().int().min(14).max(23).optional(),
+  })
+  .refine(
+    (args) => args.start_hour === undefined || args.end_hour === undefined || args.start_hour < args.end_hour,
+    "La jornada debe terminar después de empezar.",
+  );
+
 /** `run_workflow` arguments (T24): a saved workflow plus the values its variables need. */
 export const runWorkflowArgs = z.strictObject({
   workflow_id: z.string().min(1),
@@ -191,6 +223,7 @@ export const itemsResponseSchema = z.object({
       status: z.string(),
       due_date: z.string().nullable().optional(),
       starts_at: z.string().nullable().optional(),
+      ends_at: z.string().nullable().optional(),
       project_id: z.string().nullable().optional(),
     }),
   ),

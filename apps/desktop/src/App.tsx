@@ -117,7 +117,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
       window.clearTimeout(timer);
       if (settle) window.clearTimeout(settle);
     };
-  }, [highlight, section]);
+  }, [highlight, section, items]);
 
   const inbox = items.filter((i) => i.status === "backlog" && i.kind !== "time_block").length;
   const orderedSpaces = [...spaces].sort((a, b) => a.order - b.order);
