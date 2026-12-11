@@ -106,7 +106,7 @@ function TalkStage({ onWrite, compact }: { onWrite: () => void; compact?: boolea
     if (a.speaking) a.cancel();
     else if (recording) a.voice.stop();
     else if (!transcribing && !a.thinking) {
-      claimVoice("talk");
+      claimVoice("panel");
       a.voice.start("talk");
     }
   };
@@ -195,7 +195,8 @@ export function AssistantConversation({
       ? "El asistente está hablando; tócalo para callarlo."
       : null;
   const talkActive = assistant.voice.mode === "talk" || assistant.speaking || assistant.active?.source === "talk";
-  const talkView = !writing && talkActive && (variant === "panel" || ownsVoice(variant) || ownsVoice("talk"));
+  // Talk mode lives in the side panel (T50 Q23/Q25); the box on Inicio hands it over.
+  const talkView = variant === "panel" && !writing && talkActive;
   const mine = ownsVoice(variant) || takesTranscript(variant);
 
   // A talk session left open (the hook keeps it for the next take) would refuse typed turns: the text
@@ -230,14 +231,10 @@ export function AssistantConversation({
     }
     setNotice(null);
     if (assistant.voice.mode) assistant.voice.cancel();
-    claimVoice(mode === "talk" ? "talk" : variant);
+    claimVoice(mode === "talk" ? "panel" : variant);
     setWriting(false);
     if (mode === "talk") {
-      // Talk mode lives where the conversation is shown: the box on Inicio hands it to the panel.
-      if (hero) {
-        window.dispatchEvent(new Event(ASSISTANT_OPEN_EVENT));
-        claimVoice("panel");
-      }
+      if (hero) window.dispatchEvent(new Event(ASSISTANT_OPEN_EVENT));
     }
     assistant.voice.start(mode);
   };
@@ -345,7 +342,7 @@ export function AssistantConversation({
     <div className={cn("space-y-2", variant === "panel" && "shrink-0 border-t border-border p-3")}>
       {assistant.unavailable ? <p className="text-xs text-danger">{assistant.unavailable}</p> : null}
       {!assistant.unavailable && assistant.notice ? <p className="text-xs text-muted-foreground">{assistant.notice}</p> : null}
-      {assistant.voice.error && mine && !talkView ? <p role="alert" className="text-xs text-danger">{assistant.voice.error}</p> : null}
+      {assistant.voice.error && (mine || variant === "panel") && !talkView ? <p role="alert" className="text-xs text-danger">{assistant.voice.error}</p> : null}
       {notice ? <p role="status" className="text-xs text-warn">{notice}</p> : null}
       <form
         onSubmit={(e) => {
