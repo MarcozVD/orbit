@@ -30,6 +30,9 @@ import { AssistantPanel } from "./shell/AssistantPanel.tsx";
 import { HeaderStrip } from "./shell/HeaderStrip.tsx";
 import { StageChip, useStage } from "./shell/useStage.tsx";
 import { hasInlineSurface } from "./shell/conversation.ts";
+import { DEFAULT_ZOOM, applyAppearance, readZoom } from "./shell/appearance.ts";
+import { insideTauri } from "./api/config.ts";
+import { readDesktopPreferences } from "./lib/desktop-preferences.ts";
 import { GLOW_EVENT, NUDGE_EVENT, NUDGE_PROMPT, PREFILL_EVENT, neverNudge, type ManualAction } from "./shell/nudge.ts";
 import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
 import { HomeView } from "./views/HomeView.tsx";
@@ -38,7 +41,7 @@ const DARK_KEY = "orbit.dark";
 const ASSISTANT_KEY = "orbit.assistant.open";
 const PANEL_WIDTH = 380;
 
-function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boolean) => void }) {
+function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; onSetDark: (dark: boolean) => void; themeMode: ThemeMode; onSetTheme: (mode: ThemeMode) => void }) {
   const { phase, offline, profile, profiles, spaces, projects, items, reload, selectProfile } = useOrbit();
   const toast = useToast();
   const position = useNoticePosition();
@@ -245,7 +248,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   else if (profile && section === "agents") body = <AgentsView page questionId={questionId} selectedId={itemSheet?.item?.id} openItem={openItem} />;
   else if (profile && section === "workflows") body = <WorkflowsModule page />;
   else if (profile && isBoardSection(section)) body = <ViewScreen key={`${profile.id}:${section}`} section={section} handleRef={board} onNavigate={(id) => go({ section: id })} />;
-  else if (section === "settings") body = <SettingsView dark={dark} onSetDark={onSetDark} />;
+  else if (section === "settings") body = <SettingsView themeMode={themeMode} onSetTheme={onSetTheme} />;
   else if (section === "about") body = <AboutView onChangeTrade={() => setChoosing(true)} />;
   else if (section === "account") body = <AccountView />;
 
@@ -337,9 +340,33 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   );
 }
 
+export type ThemeMode = "light" | "dark" | "system";
+
+function readThemeMode(): ThemeMode {
+  const saved = window.localStorage.getItem(DARK_KEY);
+  return saved === "0" ? "light" : saved === "system" ? "system" : "dark";
+}
+
 export default function App() {
-  // Dark is the default (T42 Q15); light stays one click away.
-  const [dark, setDark] = useState(() => window.localStorage.getItem(DARK_KEY) !== "0");
+  // Dark is the default (T42 Q15); light and "follow the system" (T50 Q30) stay one click away.
+  const [mode, setMode] = useState<ThemeMode>(readThemeMode);
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true);
+  useEffect(() => {
+    const query = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!query) return;
+    const on = () => setSystemDark(query.matches);
+    query.addEventListener("change", on);
+    return () => query.removeEventListener("change", on);
+  }, []);
+  const dark = mode === "system" ? systemDark : mode === "dark";
+  const setDark = useCallback((next: boolean) => setMode(next ? "dark" : "light"), []);
+  useEffect(() => {
+    window.localStorage.setItem(DARK_KEY, mode === "system" ? "system" : mode === "dark" ? "1" : "0");
+  }, [mode]);
+  // Accent, typeface and zoom (T50 Q30), from the saved preferences, before the first paint settles.
+  useEffect(() => {
+    applyAppearance(readDesktopPreferences(window.localStorage), readZoom(), insideTauri() ? DEFAULT_ZOOM : 1);
+  }, []);
   const themed = useRef(false);
   useEffect(() => {
     const apply = () => document.documentElement.classList.toggle("dark", dark);
@@ -347,13 +374,12 @@ export default function App() {
     if (themed.current) switchTheme(apply);
     else apply();
     themed.current = true;
-    window.localStorage.setItem(DARK_KEY, dark ? "1" : "0");
   }, [dark]);
   return (
     <ToastProvider>
       <OrbitProvider>
         <AssistantProvider>
-          <Workspace dark={dark} onSetDark={setDark} />
+          <Workspace dark={dark} onSetDark={setDark} themeMode={mode} onSetTheme={setMode} />
         </AssistantProvider>
       </OrbitProvider>
     </ToastProvider>

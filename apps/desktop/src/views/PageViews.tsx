@@ -1,5 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { Button, ContactCard, Input, Label, PricingSection, useToast, type PricingPlan } from "@orbit/ui";
+import type { ThemeMode } from "../App.tsx";
+import { insideTauri } from "../api/config.ts";
+import { readDesktopPreferences, saveDesktopPreferences, type DesktopFont, type DesktopPreferences } from "../lib/desktop-preferences.ts";
+import { ACCENTS, DEFAULT_ZOOM, FONTS, ZOOMS, applyAppearance, readZoom, saveZoom } from "../shell/appearance.ts";
+import { Button, ContactCard, Input, Label, PricingSection, cn, useToast, type PricingPlan } from "@orbit/ui";
 import { BookOpen, Briefcase, CalendarDays, ExternalLink, HardDrive, Infinity as InfinityIcon, KeyRound, Layers, Minus, Plus, Scale, ScrollText, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { LANDING_URL } from "../config.ts";
 import { resetAllViews } from "../board/view-layout.ts";
@@ -10,69 +14,160 @@ import { AssistantSettings } from "../assistant/AssistantSettings.tsx";
 
 const NAME_KEY = "orbit.name";
 
-/** The page takes the width: cards in two columns on wide windows, one column on narrow ones. The view title lives in the bar above. */
-function Page({ title, children }: { title: string; children: ReactNode }) {
+/** The page takes the width (T50 Q30: it looked empty at 90 %): up to three columns on wide windows. The view title lives in the bar above. */
+function Page({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
   return (
     <div className="orbit-scroll h-full px-6 pb-6 pt-5" aria-label={title}>
-      <div className="mx-auto grid max-w-6xl items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">{children}</div>
+      <div className={`mx-auto grid max-w-[1500px] items-start gap-4 ${className}`}>{children}</div>
     </div>
   );
 }
 
-function Card({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
+function Card({ title, children, wide = false, hint }: { title: string; children: ReactNode; wide?: boolean; hint?: string }) {
   return (
     <section data-reveal className={`panel p-4 ${wide ? "lg:col-span-2" : ""}`}>
-      <h2 className="label-mono mb-3">{title}</h2>
-      {children}
+      <h2 className="label-mono">{title}</h2>
+      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
+      <div className="mt-3">{children}</div>
     </section>
   );
 }
 
-/** Settings: only what exists. Theme, the connected assistant (never the key) and the saved boards. */
-export function SettingsView({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boolean) => void }) {
+function Segmented<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; style?: React.CSSProperties }[]; onChange: (value: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          style={o.style}
+          className={cn(
+            "cursor-pointer rounded-control border px-3 py-1.5 text-[13px] transition-colors",
+            value === o.value ? "border-foreground/40 bg-surface-2 text-foreground relief" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Apariencia (T50 Q30): theme, accent, typeface and zoom. Accent and typeface persist through T49's
+ * desktop preferences; presets only, so contrast stays AA.
+ */
+function AppearanceSettings({ themeMode, onSetTheme }: { themeMode: ThemeMode; onSetTheme: (mode: ThemeMode) => void }) {
+  const toast = useToast();
+  const [prefs, setPrefs] = useState<DesktopPreferences>(() => readDesktopPreferences(window.localStorage));
+  const [zoom, setZoom] = useState(() => readZoom());
+  const native = insideTauri() ? DEFAULT_ZOOM : 1;
+  const update = (next: DesktopPreferences, nextZoom = zoom) => {
+    try {
+      const saved = saveDesktopPreferences(window.localStorage, next);
+      const z = saveZoom(nextZoom);
+      setPrefs(saved);
+      setZoom(z);
+      applyAppearance(saved, z, native);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t("toast.failed"), "error");
+    }
+  };
+  return (
+    <Card title={t("settings.appearance")}>
+      <div className="space-y-5">
+        <div className="space-y-2">
+          <p className="text-[13px] font-medium">{t("settings.theme")}</p>
+          <Segmented
+            label={t("settings.theme")}
+            value={themeMode}
+            onChange={onSetTheme}
+            options={[
+              { value: "light", label: t("settings.theme.light") },
+              { value: "dark", label: t("settings.theme.dark") },
+              { value: "system", label: t("settings.theme.system") },
+            ]}
+          />
+        </div>
+        <div className="space-y-2">
+          <p className="text-[13px] font-medium">{t("settings.accent")}</p>
+          <div role="radiogroup" aria-label={t("settings.accent")} className="flex flex-wrap gap-2">
+            {ACCENTS.map((a) => {
+              const active = (prefs.accent ?? null) === a.hex;
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  aria-label={a.label}
+                  title={a.label}
+                  onClick={() => update({ ...prefs, accent: a.hex })}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-2 rounded-control border px-2.5 py-1.5 text-[13px] transition-colors",
+                    active ? "border-foreground/40 bg-surface-2 text-foreground relief" : "border-border text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  <span className="size-3.5 rounded-full border border-border" style={{ background: a.hex ?? "var(--foreground)" }} aria-hidden />
+                  {a.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">{t("settings.accent.hint")}</p>
+        </div>
+        <div className="space-y-2">
+          <p className="text-[13px] font-medium">{t("settings.font")}</p>
+          <Segmented label={t("settings.font")} value={prefs.font} onChange={(font: DesktopFont) => update({ ...prefs, font })} options={FONTS.map((f) => ({ value: f.id, label: f.label, style: { fontFamily: f.id === "geist" ? undefined : f.sample } }))} />
+        </div>
+        <div className="space-y-2">
+          <p className="text-[13px] font-medium">{t("settings.zoom")}</p>
+          <Segmented label={t("settings.zoom")} value={zoom} onChange={(z: number) => update(prefs, z)} options={ZOOMS.map((z) => ({ value: z, label: `${Math.round(z * 100)} %` }))} />
+          <p className="text-xs text-muted-foreground">{t("settings.zoom.hint")}</p>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** Settings: only what exists. Appearance, notices, integrations, boards and the connected assistant (never the key). */
+export function SettingsView({ themeMode, onSetTheme }: { themeMode: ThemeMode; onSetTheme: (mode: ThemeMode) => void }) {
   const { profile } = useOrbit();
   const toast = useToast();
 
-  const choice = (label: string, active: boolean, onClick: () => void) => (
-    <Button variant={active ? "default" : "outline"} size="sm" aria-pressed={active} onClick={onClick}>
-      {label}
-    </Button>
-  );
-
   return (
-    <Page title={t("section.settings")}>
-      {/* Two columns that fill the first screen: small settings on the left, the assistant on the right. */}
+    <Page title={t("section.settings")} className="lg:grid-cols-2 2xl:grid-cols-3">
       <div className="flex min-w-0 flex-col gap-4">
-      <Card title={t("settings.theme")}>
-        <div className="flex gap-2">
-          {choice(t("settings.theme.light"), !dark, () => onSetDark(false))}
-          {choice(t("settings.theme.dark"), dark, () => onSetDark(true))}
-        </div>
-      </Card>
-      <QuietHoursSettings />
-      <Card title={t("settings.integrations")}>
-        {/* HUECO: Google Calendar aún no existe; se muestra como próximamente, sin conectar ni fingir (D48). */}
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="font-medium">{t("settings.integrations.gcal")}</span>
-          <span className="rounded-field border border-border px-2 py-0.5 text-xs text-muted-foreground">{t("settings.integrations.soon")}</span>
-        </div>
-      </Card>
-      {profile ? (
-        <Card title={t("settings.boards")}>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              resetAllViews(window.localStorage, profile.id);
-              toast(t("settings.boards.done"));
-            }}
-          >
-            {t("settings.boards.reset")}
-          </Button>
-        </Card>
-      ) : null}
+        <AppearanceSettings themeMode={themeMode} onSetTheme={onSetTheme} />
       </div>
-      <div className="min-w-0">
+      <div className="flex min-w-0 flex-col gap-4">
+        <QuietHoursSettings />
+        <Card title={t("settings.integrations")}>
+          {/* HUECO: Google Calendar aún no existe; se muestra como próximamente, sin conectar ni fingir (D48). */}
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="font-medium">{t("settings.integrations.gcal")}</span>
+            <span className="rounded-field border border-border px-2 py-0.5 text-xs text-muted-foreground">{t("settings.integrations.soon")}</span>
+          </div>
+        </Card>
+        {profile ? (
+          <Card title={t("settings.boards")}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                resetAllViews(window.localStorage, profile.id);
+                toast(t("settings.boards.done"));
+              }}
+            >
+              {t("settings.boards.reset")}
+            </Button>
+          </Card>
+        ) : null}
+      </div>
+      <div className="min-w-0 lg:col-span-2 2xl:col-span-1">
         <AssistantSettings />
       </div>
     </Page>

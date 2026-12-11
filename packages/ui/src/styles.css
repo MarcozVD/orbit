@@ -107,8 +107,27 @@
   --relief-pressed: 0 1px 4px 0 rgb(0 0 0 / 0.7) inset;
 }
 
+/*
+ * Appearance (T50 Q30). The accent replaces the ink of primary buttons and the focus ring; in dark
+ * mode it is lightened so dark text on it keeps AA. The typeface swaps the sans family only.
+ */
+:root[data-accent] {
+  --brand: var(--accent-user);
+  --brand-foreground: #ffffff;
+  --brand-soft: color-mix(in oklab, var(--accent-user) 14%, var(--surface));
+  --ring: var(--accent-user);
+}
+.dark[data-accent] {
+  --brand: color-mix(in oklab, var(--accent-user) 62%, #ffffff);
+  --brand-foreground: #060606;
+  --brand-soft: color-mix(in oklab, var(--accent-user) 22%, var(--surface));
+  --ring: color-mix(in oklab, var(--accent-user) 62%, #ffffff);
+}
+:root[data-font="system"] { --font-app: ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+:root[data-font="serif"] { --font-app: Georgia, "Iowan Old Style", "Times New Roman", serif; }
+
 @theme inline {
-  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-app, "Geist", ui-sans-serif, system-ui, sans-serif);
   --font-mono: "Geist Mono", ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
