@@ -1,0 +1,355 @@
+/**
+ * The assistant's tools. Each one validates its arguments with zod before acting (L4.2) and
+ * talks only to the local API — nothing here runs a shell command or touches the filesystem
+ * (L4.5).
+ *
+ * The step-3 demo chain is: `find_project` → `compute_deadline` → `create_item` (carrying the
+ * computed date) → `schedule_block`; `schedule_reminder` returns "not available yet" until T9.
+ */
+
+import type { DeadlineRequest } from "@orbit/shared";
+import { z } from "zod";
+
+import type { AssistantApi, CreateItemPayload } from "./api.ts";
+import {
+  computeDeadlineArgs,
+  createItemArgs,
+  findProjectArgs,
+  listTodayArgs,
+  scheduleBlockArgs,
+  scheduleReminderArgs,
+} from "./schemas.ts";
+import type { AssistantArtifacts, ToolDefinition } from "./types.ts";
+
+/** What a tool receives. `artifacts` is mutated so the UI can refresh the right views. */
+export interface ToolContext {
+  api: AssistantApi;
+  artifacts: AssistantArtifacts;
+  /** Injectable clock so tests are deterministic. */
+  now: () => Date;
+}
+
+/** One tool: JSON schema for the model, zod schema for us, and the action. */
+export interface AssistantTool {
+  name: string;
+  /** Short Spanish label for the timeline. */
+  label: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  schema: z.ZodType;
+  run(rawArgs: unknown, context: ToolContext): Promise<unknown>;
+}
+
+/** Strips accents and case so "Pérez" matches "perez" and vice versa. */
+function normalizeText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim();
+}
+
+/** `YYYY-MM-DD` of a local date. */
+export function formatLocalDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+const findProject: AssistantTool = {
+  name: "find_project",
+  label: "Buscando el proceso o proyecto",
+  description:
+    "Encuentra un proceso, proyecto o materia por su nombre. Úsalo antes de crear actuaciones cuando la persona mencione un caso concreto (por ejemplo, «el proceso Pérez»). Devuelve id, nombre y espacio.",
+  parameters: {
+    type: "object",
+    properties: {
+      query: { type: "string", description: "Nombre o parte del nombre a buscar." },
+    },
+    required: ["query"],
+    additionalProperties: false,
+  },
+  schema: findProjectArgs,
+  async run(rawArgs, context) {
+    const args = findProjectArgs.parse(rawArgs);
+    const projects = await context.api.listProjects();
+    const needle = normalizeText(args.query);
+    const matches = projects.filter((project) => normalizeText(project.name).includes(needle));
+
+    if (matches.length > 0) {
+      context.artifacts.projectId = matches[0].id;
+      context.artifacts.spaceId = matches[0].space_id;
+    }
+
+    return {
+      count: matches.length,
+      matches: matches.map((project) => ({
+        id: project.id,
+        name: project.name,
+        space_id: project.space_id,
+      })),
+    };
+  },
+};
+
+const createItem: AssistantTool = {
+  name: "create_item",
+  label: "Creando la actuación",
+  description:
+    "Crea un ítem (actuación, entrega, tarea). Si ya se calculó un vencimiento en esta conversación, la fecha se adjunta sola; también puedes pasarla en 'due_date'.",
+  parameters: {
+    type: "object",
+    properties: {
+      title: { type: "string", description: "Título breve del ítem." },
+      space_id: { type: "string", description: "Espacio donde vive el ítem." },
+      kind: {
+        type: "string",
+        enum: ["task", "event", "deadline", "note", "milestone", "reminder", "time_block"],
+        description: "Tipo de ítem; por defecto 'task'.",
+      },
+      project_id: { type: ["string", "null"], description: "Proyecto o proceso al que pertenece." },
+      due_date: { type: ["string", "null"], description: "Fecha de vencimiento AAAA-MM-DD." },
+      description: { type: ["string", "null"], description: "Detalle o nota." },
+      estimated_minutes: {
+        type: ["integer", "null"],
+        description: "Duración estimada en minutos.",
+      },
+      priority: {
+        type: "string",
+        enum: ["low", "medium", "high", "urgent"],
+        description: "Prioridad; por defecto 'medium'.",
+      },
+      tags: { type: "array", items: { type: "string" }, description: "Etiquetas." },
+    },
+    required: ["title", "space_id"],
+    additionalProperties: false,
+  },
+  schema: createItemArgs,
+  async run(rawArgs, context) {
+    const args = createItemArgs.parse(rawArgs);
+    const dueDate = args.due_date ?? context.artifacts.calculation?.due_date ?? null;
+
+    const payload: CreateItemPayload = {
+      kind: args.kind ?? "task",
+      title: args.title,
+      description: args.description ?? null,
+      status: "todo",
+      space_id: args.space_id,
+      project_id: args.project_id ?? context.artifacts.projectId ?? null,
+      assignee: null,
+      starts_at: null,
+      ends_at: null,
+      due_date: dueDate,
+      // HUECO: only the per-item route returns a persisted Calculation id; when the deadline is
+      // computed before the item exists there is no id yet, so it stays null until T2 offers one.
+      calculation_id: context.artifacts.calculationId ?? null,
+      estimated_minutes: args.estimated_minutes ?? null,
+      priority: args.priority ?? "medium",
+      tags: args.tags ?? [],
+      depends_on: [],
+      recurrence: null,
+      source: "assistant",
+    };
+
+    const item = await context.api.createItem(payload);
+    context.artifacts.itemId = item.id;
+    context.artifacts.spaceId = payload.space_id;
+
+    return { item_id: item.id, title: item.title, due_date: dueDate };
+  },
+};
+
+const computeDeadline: AssistantTool = {
+  name: "compute_deadline",
+  label: "Calculando el vencimiento",
+  description:
+    "Calcula un vencimiento con el motor de reglas de la profesión (por ejemplo, reposición del art. 318 CGP). Devuelve la fecha y la explicación para mostrar a la persona.",
+  parameters: {
+    type: "object",
+    properties: {
+      start_date: {
+        type: "string",
+        description: "Día desde el que corre el término, AAAA-MM-DD.",
+      },
+      rule_id: {
+        type: "string",
+        description: "Regla de término, por ejemplo 'reposicion', 'apelacion-auto' o 'contestacion-verbal'.",
+      },
+      amount: { type: "integer", description: "Cantidad de unidades (opcional si hay regla)." },
+      unit: {
+        type: "string",
+        enum: ["business_days", "calendar_days", "months"],
+        description: "Unidad del conteo.",
+      },
+      calendar: { type: "string", description: "Calendario de festivos, p. ej. 'co-judicial'." },
+    },
+    required: ["start_date"],
+    additionalProperties: false,
+  },
+  schema: computeDeadlineArgs,
+  async run(rawArgs, context) {
+    const args = computeDeadlineArgs.parse(rawArgs);
+    const request: DeadlineRequest = {
+      ...args,
+      rule_id: args.rule_id ?? null,
+    };
+
+    // When the item already exists, the per-item route persists the Calculation, writes
+    // `Item.calculation_id` and emits `deadline.computed` + `item.updated` (contract §3).
+    if (context.artifacts.itemId && context.api.calculateItemDeadline) {
+      const persisted = await context.api.calculateItemDeadline(context.artifacts.itemId, request);
+      context.artifacts.calculation = persisted.result;
+      context.artifacts.calculationId = persisted.calculation.id;
+      return {
+        due_date: persisted.result.due_date,
+        explanation_es: persisted.result.explanation_es,
+        rule: persisted.result.rule,
+        excluded_days: persisted.result.excluded_days.length,
+        attached_to_item: persisted.calculation.item_id,
+      };
+    }
+
+    // Otherwise (no item yet, or an API without the per-item route) use the pure calculator and
+    // attach the date to the item afterwards, if any.
+    const result = await context.api.calculateDeadline(request);
+    context.artifacts.calculation = result;
+
+    if (context.artifacts.itemId) {
+      await context.api.updateItem(context.artifacts.itemId, { due_date: result.due_date });
+    }
+
+    return {
+      due_date: result.due_date,
+      explanation_es: result.explanation_es,
+      rule: result.rule,
+      excluded_days: result.excluded_days.length,
+    };
+  },
+};
+
+const scheduleBlock: AssistantTool = {
+  name: "schedule_block",
+  label: "Reservando el bloque de trabajo",
+  description:
+    "Reserva un bloque de tiempo (time_block) para trabajar antes del vencimiento. Indica inicio y fin en ISO 8601 con zona.",
+  parameters: {
+    type: "object",
+    properties: {
+      starts_at: { type: "string", description: "Inicio en ISO 8601, p. ej. 2026-12-10T09:00:00-05:00." },
+      ends_at: { type: "string", description: "Fin en ISO 8601." },
+      title: { type: "string", description: "Título del bloque; opcional." },
+      space_id: { type: "string", description: "Espacio; por defecto el del proyecto encontrado." },
+      project_id: { type: ["string", "null"], description: "Proyecto o proceso relacionado." },
+      source_item_id: { type: ["string", "null"], description: "Ítem que origina el bloque." },
+    },
+    required: ["starts_at", "ends_at"],
+    additionalProperties: false,
+  },
+  schema: scheduleBlockArgs,
+  async run(rawArgs, context) {
+    const args = scheduleBlockArgs.parse(rawArgs);
+    const spaceId = args.space_id ?? context.artifacts.spaceId;
+    if (!spaceId) {
+      throw new Error(
+        "No sé en qué espacio va el bloque. Dime el proceso o proyecto primero.",
+      );
+    }
+
+    const payload: CreateItemPayload = {
+      kind: "time_block",
+      title: args.title ?? "Trabajo en el vencimiento",
+      description: null,
+      status: "todo",
+      space_id: spaceId,
+      project_id: args.project_id ?? context.artifacts.projectId ?? null,
+      assignee: null,
+      starts_at: args.starts_at,
+      ends_at: args.ends_at,
+      due_date: null,
+      calculation_id: null,
+      estimated_minutes: null,
+      priority: "high",
+      tags: [],
+      depends_on: [],
+      recurrence: null,
+      source: "assistant",
+    };
+
+    const item = await context.api.createItem(payload);
+    context.artifacts.blockId = item.id;
+    context.artifacts.spaceId = spaceId;
+
+    return { block_id: item.id, starts_at: args.starts_at, ends_at: args.ends_at };
+  },
+};
+
+const scheduleReminder: AssistantTool = {
+  name: "schedule_reminder",
+  label: "Programando el aviso",
+  description:
+    "Programa un aviso para avisar a la persona antes de un vencimiento. Por ahora responde que todavía no está disponible.",
+  parameters: {
+    type: "object",
+    properties: {
+      title: { type: "string", description: "De qué avisar." },
+      due_date: { type: "string", description: "Fecha del vencimiento, AAAA-MM-DD." },
+    },
+    additionalProperties: false,
+  },
+  schema: scheduleReminderArgs,
+  async run(rawArgs) {
+    const args = scheduleReminderArgs.parse(rawArgs);
+    // HUECO: proactive notices and reminders arrive with T9 (crates/notify). The assistant
+    // says so instead of silently doing nothing.
+    return {
+      available: false,
+      message: "Los avisos programados todavía no están disponibles.",
+      requested_for: args.due_date ?? null,
+    };
+  },
+};
+
+const listToday: AssistantTool = {
+  name: "list_today",
+  label: "Revisando lo de hoy",
+  description: "Lista los ítems que vencen o empiezan hoy.",
+  parameters: { type: "object", properties: {}, additionalProperties: false },
+  schema: listTodayArgs,
+  async run(rawArgs, context) {
+    listTodayArgs.parse(rawArgs);
+    const today = formatLocalDate(context.now());
+    const items = await context.api.listItems({ due_before: today });
+    const todayItems = items.filter(
+      (item) => item.due_date === today || (item.starts_at?.startsWith(today) ?? false),
+    );
+    return { date: today, count: todayItems.length, items: todayItems };
+  },
+};
+
+/** The tools the model can call, in a stable order (also the timeline order in tests). */
+export const ASSISTANT_TOOLS: AssistantTool[] = [
+  findProject,
+  createItem,
+  computeDeadline,
+  scheduleBlock,
+  scheduleReminder,
+  listToday,
+];
+
+/** Finds a tool by name, rejecting anything the model invented. */
+export function findTool(name: string): AssistantTool | undefined {
+  return ASSISTANT_TOOLS.find((tool) => tool.name === name);
+}
+
+/** Converts the registry into the provider's `tools` array. */
+export function toolDefinitions(tools: AssistantTool[] = ASSISTANT_TOOLS): ToolDefinition[] {
+  return tools.map((tool) => ({
+    type: "function",
+    function: {
+      name: tool.name,
+      description: tool.description,
+      parameters: tool.parameters,
+    },
+  }));
+}

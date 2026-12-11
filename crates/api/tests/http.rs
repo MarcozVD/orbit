@@ -5,6 +5,27 @@ use reqwest::StatusCode;
 use serde_json::{json, Value};
 
 #[tokio::test]
+async fn mounts_the_assistant_routes_with_the_same_token() {
+    let app = Fixture::start(false).await;
+    for path in ["/api/assistant/status", "/api/questions", "/api/notices"] {
+        assert_eq!(app.get(path).send().await.unwrap().status(), StatusCode::OK);
+        assert_eq!(
+            app.client.get(app.url(path)).send().await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    let body: Value = app
+        .get("/api/assistant/status")
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(body["model"].is_string(), "status reports the model name");
+}
+
+#[tokio::test]
 async fn protects_http_and_websocket_with_token_host_and_origin() {
     let app = Fixture::start(false).await;
     assert_eq!(
@@ -16,7 +37,7 @@ async fn protects_http_and_websocket_with_token_host_and_origin() {
             .status(),
         200
     );
-    for path in ["/api/items", "/ws"] {
+    for path in ["/api/items", "/api/assistant/status", "/ws"] {
         assert_eq!(
             app.client.get(app.url(path)).send().await.unwrap().status(),
             401
@@ -41,20 +62,22 @@ async fn protects_http_and_websocket_with_token_host_and_origin() {
         );
     }
     let origin = format!("http://localhost:{}", api::UI_PORT);
-    let response = app
-        .client
-        .request(reqwest::Method::OPTIONS, app.url("/api/items"))
-        .header("Origin", &origin)
-        .header("Access-Control-Request-Method", "POST")
-        .header(
-            "Access-Control-Request-Headers",
-            "content-type,x-orbit-token",
-        )
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), 204);
-    assert_eq!(response.headers()["access-control-allow-origin"], origin);
+    for path in ["/api/items", "/api/assistant/chat"] {
+        let response = app
+            .client
+            .request(reqwest::Method::OPTIONS, app.url(path))
+            .header("Origin", &origin)
+            .header("Access-Control-Request-Method", "POST")
+            .header(
+                "Access-Control-Request-Headers",
+                "content-type,x-orbit-token",
+            )
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), 204);
+        assert_eq!(response.headers()["access-control-allow-origin"], origin);
+    }
     for origin in ["tauri://localhost", "http://tauri.localhost"] {
         let response = app
             .get("/api/items")
@@ -125,7 +148,7 @@ async fn streams_creation_and_persists_the_case_b_calculation() {
     });
     let preview: Value = app
         .post("/api/deadlines/calculate")
-        .json(&case)
+        .json(&json!({"start_date": "2026-12-04", "rule_id": "apelacion-auto"}))
         .send()
         .await
         .unwrap()
