@@ -14,8 +14,10 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::config::{Limits, ProviderConfig, ProviderKind};
 use crate::error::LlmError;
 use crate::provider::{AudioInput, ChatRequest};
+use crate::secrets;
 use crate::LlmState;
 
 /// `Content-Type` used when the webview does not send one.
@@ -169,7 +171,7 @@ pub(crate) async fn chat(
         temperature,
     };
 
-    let response = state.provider.chat(request).await?;
+    let response = state.provider().chat(request).await?;
     Ok(Json(response))
 }
 
@@ -189,9 +191,7 @@ pub(crate) async fn transcribe(
     body: Bytes,
 ) -> Result<Json<Value>, LlmError> {
     if body.is_empty() {
-        return Err(LlmError::BadRequest(
-            "El audio está vacío.".to_string(),
-        ));
+        return Err(LlmError::BadRequest("El audio está vacío.".to_string()));
     }
     if body.len() > MAX_AUDIO_BYTES {
         return Err(LlmError::BadRequest(
@@ -207,8 +207,8 @@ pub(crate) async fn transcribe(
         .unwrap_or(DEFAULT_AUDIO_MIME)
         .to_string();
 
-    let filename = sanitize_filename(query.filename.as_deref())
-        .unwrap_or_else(|| filename_for(&mime));
+    let filename =
+        sanitize_filename(query.filename.as_deref()).unwrap_or_else(|| filename_for(&mime));
 
     let audio = AudioInput {
         bytes: body.to_vec(),
@@ -217,7 +217,7 @@ pub(crate) async fn transcribe(
         language: sanitize_language(query.language.as_deref()),
     };
 
-    let text = state.provider.transcribe(audio).await?;
+    let text = state.provider().transcribe(audio).await?;
     Ok(Json(json!({ "text": text })))
 }
 
@@ -263,18 +263,142 @@ fn sanitize_language(value: Option<&str>) -> String {
     }
 }
 
-/// `GET /api/assistant/status` — `{ connected, model }` for the top bar indicator (§13b).
+/// `GET /api/assistant/status` — the indicator plus the pace limits and capabilities (§13b).
 pub(crate) async fn status(State(state): State<LlmState>) -> Json<Value> {
-    Json(json!({
-        "connected": state.provider.has_key(),
-        "model": state.chat_model,
-    }))
+    let config = state.config();
+    let provider = state.provider();
+    let has_key = provider.has_key();
+    let mut view = config.public(has_key, secrets::key_hint(config.kind));
+    view["connected"] = json!(has_key);
+    view["model"] = json!(config.model);
+    Json(view)
 }
 
-/// `POST /api/assistant/test` — minimal call that proves the key and connection work.
+/// `POST /api/assistant/test` — proves the key and connection work and detects tool support.
+///
+/// The tool probe sends one trivial tool: a model that accepts tool definitions answers with
+/// text (support = true); one that does not reject the request (support = false, T43). The result
+/// is saved so the assistant can warn in plain Spanish instead of failing mid-run.
 pub(crate) async fn test(State(state): State<LlmState>) -> Result<Json<Value>, LlmError> {
-    state.provider.probe().await?;
-    Ok(Json(json!({ "connected": true, "model": state.chat_model })))
+    let provider = state.provider();
+    provider.probe().await?;
+
+    let tools = json!([{
+        "type": "function",
+        "function": {
+            "name": "orbit_noop",
+            "description": "No la uses; solo comprueba si el modelo acepta herramientas.",
+            "parameters": { "type": "object", "properties": {} }
+        }
+    }]);
+    let probe = provider
+        .chat(ChatRequest {
+            messages: json!([{ "role": "user", "content": "Responde exactamente: ok" }]),
+            tools: Some(tools),
+            temperature: Some(0.0),
+        })
+        .await;
+    // HUECO: tool support is inferred from the probe's status (400/422 = no tools). A provider
+    // that accepts the definitions but silently ignores them is reported as supporting tools;
+    // only a real tool round-trip would prove it.
+    let tool_calls = match probe {
+        Ok(_) => true,
+        Err(LlmError::Upstream(400) | LlmError::Upstream(422)) => false,
+        Err(error) => return Err(error),
+    };
+
+    let config = state.set_tool_calls(tool_calls);
+    Ok(Json(json!({
+        "connected": true,
+        "model": config.model,
+        "tool_calls": tool_calls,
+    })))
+}
+
+/// What the settings screen saves. The key never travels here (it has its own route).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ConfigBody {
+    kind: String,
+    base_url: String,
+    model: String,
+    #[serde(default)]
+    fallback_model: Option<String>,
+    #[serde(default)]
+    requests_per_minute: Option<u32>,
+    #[serde(default)]
+    tokens_per_minute: Option<u32>,
+}
+
+/// `GET /api/assistant/config` — kind, URL, models and limits. Never the key.
+pub(crate) async fn config_get(State(state): State<LlmState>) -> Json<Value> {
+    let config = state.config();
+    let has_key = state.provider().has_key();
+    Json(config.public(has_key, secrets::key_hint(config.kind)))
+}
+
+/// `PUT /api/assistant/config` — validated save. Changing the model resets the tool-support
+/// flag until the person tests the connection again.
+pub(crate) async fn config_put(
+    State(state): State<LlmState>,
+    Json(body): Json<ConfigBody>,
+) -> Result<Json<Value>, LlmError> {
+    let kind = ProviderKind::parse(&body.kind).ok_or_else(|| {
+        LlmError::BadRequest(
+            "Elige uno de los proveedores disponibles: Groq, compatible con OpenAI o Anthropic."
+                .to_string(),
+        )
+    })?;
+    let previous = state.config();
+    let limits = Limits {
+        requests_per_minute: body
+            .requests_per_minute
+            .unwrap_or(previous.limits.requests_per_minute),
+        tokens_per_minute: body
+            .tokens_per_minute
+            .unwrap_or(previous.limits.tokens_per_minute),
+    };
+    let config = ProviderConfig {
+        kind,
+        base_url: body.base_url.trim().trim_end_matches('/').to_string(),
+        model: body.model.trim().to_string(),
+        fallback_model: body
+            .fallback_model
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty()),
+        limits,
+        tool_calls: if kind == previous.kind && body.model.trim() == previous.model {
+            previous.tool_calls
+        } else {
+            true
+        },
+    };
+    let saved = state.apply(config)?;
+    let has_key = state.provider().has_key();
+    Ok(Json(saved.public(has_key, secrets::key_hint(saved.kind))))
+}
+
+/// Body of `POST /api/assistant/key` — the only place a key arrives, and it goes to the keychain.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct KeyBody {
+    key: String,
+}
+
+/// `POST /api/assistant/key` — stores the key in the OS keychain. It is never echoed back.
+pub(crate) async fn key_save(
+    State(state): State<LlmState>,
+    Json(body): Json<KeyBody>,
+) -> Result<Json<Value>, LlmError> {
+    let config = state.save_key(&body.key)?;
+    let has_key = state.provider().has_key();
+    Ok(Json(config.public(has_key, secrets::key_hint(config.kind))))
+}
+
+/// `DELETE /api/assistant/key` — forgets the key of the current provider.
+pub(crate) async fn key_delete(State(state): State<LlmState>) -> Result<Json<Value>, LlmError> {
+    let config = state.forget_key()?;
+    Ok(Json(config.public(false, None)))
 }
 
 #[cfg(test)]
@@ -335,7 +459,10 @@ mod tests {
 
     #[test]
     fn filenames_are_sanitized() {
-        assert_eq!(sanitize_filename(Some("clip.wav")), Some("clip.wav".to_string()));
+        assert_eq!(
+            sanitize_filename(Some("clip.wav")),
+            Some("clip.wav".to_string())
+        );
         assert_eq!(sanitize_filename(Some("../../etc/passwd")), None);
         assert_eq!(sanitize_filename(Some("a b.wav")), None);
         assert_eq!(sanitize_filename(Some("..")), None);

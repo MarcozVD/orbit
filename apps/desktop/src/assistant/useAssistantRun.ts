@@ -78,6 +78,8 @@ export interface UseAssistantRunOptions {
   projects?: Array<{ id: string; name: string }>;
   maxSteps?: number;
   now?: () => Date;
+  /** Pace of the connected provider (T43). Defaults to the measured Groq free plan. */
+  limits?: { requestsPerMinute: number; tokensPerMinute: number };
 }
 
 function preview(draft: WorkflowDraft, kind: "escrito" | "aprendido", repeated: boolean): string {
@@ -101,7 +103,7 @@ function preview(draft: WorkflowDraft, kind: "escrito" | "aprendido", repeated: 
 
 /** Starts runs, shows the timeline and owns the workflow conversation. */
 export function useAssistantRun(options: UseAssistantRunOptions) {
-  const { provider, api, profileId, profileKind, ruleIds, storage, maxSteps, now, spaces, projects } = options;
+  const { provider, api, profileId, profileKind, ruleIds, storage, maxSteps, now, spaces, projects, limits } = options;
   const profile = profileId || "default";
   const store = useMemo<WorkflowStore>(
     () => createWorkflowStore(storage ?? localStorage, profile),
@@ -142,6 +144,7 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
         provider,
         signal: current.signal,
         ...(now ? { now: () => now().getTime() } : {}),
+        ...(limits ? { limits } : {}),
         onWaiting: (info) =>
           setState((previous) => ({ ...previous, waiting: waitLabel(info) })),
         onResumed: () =>
@@ -326,7 +329,7 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
         finish({ status: "error", error: message, answer: message, artifacts: {} });
       }
     },
-    [api, finish, maxSteps, now, profile, profileKind, projects, provider, ruleIds, spaces, storage, store],
+    [api, finish, limits, maxSteps, now, profile, profileKind, projects, provider, ruleIds, spaces, storage, store],
   );
 
   const cancel = useCallback(() => {

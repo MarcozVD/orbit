@@ -217,6 +217,9 @@ export function HomeView() {
           {assistant.unavailable ? (
             <p className="mt-2 text-[13px] text-danger">{assistant.unavailable}</p>
           ) : null}
+          {!assistant.unavailable && assistant.notice ? (
+            <p className="mt-2 text-[13px] text-muted-foreground">{assistant.notice}</p>
+          ) : null}
           {assistant.voice.error ? (
             <p role="alert" className="mt-2 text-[13px] text-danger">
               {assistant.voice.error}
