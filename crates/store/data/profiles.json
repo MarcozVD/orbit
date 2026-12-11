@@ -43,6 +43,8 @@
       "default_view": "today",
       "available": true
     },
+    "trade_modules": ["judicial-terms", "case-file", "hearing-prep"],
+    "default_menu": ["today", "space:space:procesos", "space:space:audiencias", "calendar"],
     "spaces": [
       {
         "id": "space:procesos",
@@ -157,6 +159,8 @@
       "default_view": "today",
       "available": true
     },
+    "trade_modules": ["study-load", "study-blocks", "required-grade"],
+    "default_menu": ["today", "calendar", "space:space:materias", "space:space:entregas", "agents", "workflows"],
     "spaces": [
       {
         "id": "space:materias",
@@ -258,6 +262,8 @@
       "default_view": "today",
       "available": true
     },
+    "trade_modules": ["dian-calendar", "client-status"],
+    "default_menu": ["today", "space:space:clientes-contables", "space:space:obligaciones", "calendar"],
     "spaces": [
       {
         "id": "space:clientes-contables",
@@ -359,6 +365,8 @@
       "default_view": "today",
       "available": true
     },
+    "trade_modules": ["control-agenda", "patient-followup"],
+    "default_menu": ["today", "space:space:pacientes", "space:space:agenda-medica", "space:space:controles"],
     "spaces": [
       {
         "id": "space:pacientes",

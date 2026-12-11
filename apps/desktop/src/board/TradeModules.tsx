@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { Calculation, Item } from "@orbit/shared";
 import { Badge, Button, Dialog, DialogContent, DialogTrigger, DeadlineExplanation, Input, Select } from "@orbit/ui";
 import { Calculator, ChevronLeft, ChevronRight, Eye, EyeOff } from "lucide-react";
@@ -26,6 +26,15 @@ import {
 import { capitalize, pluralize } from "../lib/vocabulary.ts";
 import { useBoard } from "./BoardContext.tsx";
 
+export function TradeItemLink({ item, children }: { item: Item; children?: ReactNode }) {
+  const { openItem } = useBoard();
+  return (
+    <Button variant="ghost" size="sm" className="h-auto min-w-0 justify-start whitespace-normal text-left" onClick={() => openItem(item)}>
+      {children ?? item.title}
+    </Button>
+  );
+}
+
 const DOT: Record<Tone, string> = { danger: "bg-danger", warn: "bg-warn", ok: "bg-ok", neutral: "bg-muted-foreground" };
 const WORDS: Record<Tone, string> = { danger: "Urgente", warn: "Próximo", ok: "Con margen", neutral: "" };
 
@@ -34,7 +43,7 @@ function Dot({ tone }: { tone: Tone }) {
 }
 
 /** "Ver cálculo": the same explanation the deadline cards show (L8.2). */
-function CalcButton({ itemId, title }: { itemId: string; title: string }) {
+export function CalcButton({ itemId, title }: { itemId: string; title: string }) {
   const { loadCalculation } = useOrbit();
   const [state, setState] = useState<{ kind: "idle" } | { kind: "loading" } | { kind: "error" } | { kind: "ready"; calc: Calculation | null }>({ kind: "idle" });
   const load = () => {
@@ -54,7 +63,10 @@ function CalcButton({ itemId, title }: { itemId: string; title: string }) {
       </DialogTrigger>
       <DialogContent title="Cómo se calculó" description={title}>
         {state.kind === "ready" && state.calc ? (
-          <DeadlineExplanation calc={state.calc} />
+          <div className="space-y-2">
+            <DeadlineExplanation calc={state.calc} />
+            <p className="text-xs text-muted-foreground">Calculado el <time dateTime={state.calc.computed_at}>{dayOf(state.calc.computed_at)}</time>.</p>
+          </div>
         ) : state.kind === "loading" || state.kind === "idle" ? (
           <p className="text-sm text-muted-foreground">Cargando…</p>
         ) : state.kind === "error" ? (
