@@ -71,7 +71,8 @@ export interface ChatVoice {
 }
 
 export interface AnimatedAIChatProps {
-  onClose: () => void;
+  /** Closes the layer (not needed when `embedded`). */
+  onClose?: () => void;
   /** Called with the text when the person sends. Without it (or with `unavailable`) sending is off. */
   onSubmit?: (text: string) => void;
   /** The assistant is working on the last message: shows the "thinking" pill. */
@@ -84,9 +85,11 @@ export interface AnimatedAIChatProps {
   error?: string | null;
   /** Microphone state and actions (T25); without it the mic stays off. */
   voice?: ChatVoice;
+  /** Inside a box of the board: compact title, no quick-action chips and no close button. */
+  embedded?: boolean;
 }
 
-export function AnimatedAIChat({ onClose, onSubmit, thinking = false, unavailable, steps = [], answer, error, voice }: AnimatedAIChatProps) {
+export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking = false, unavailable, steps = [], answer, error, embedded = false, voice }: AnimatedAIChatProps) {
   const [value, setValue] = useState("");
   const [active, setActive] = useState(-1);
   const [palette, setPalette] = useState(false);
@@ -170,9 +173,9 @@ export function AnimatedAIChat({ onClose, onSubmit, thinking = false, unavailabl
 
   return (
     <div className="relative mx-auto w-full max-w-2xl">
-      <motion.div className="relative z-10 space-y-8" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: "easeOut" }}>
+      <motion.div className={cn("relative z-10", embedded ? "space-y-3" : "space-y-8")} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: "easeOut" }}>
         <div className="space-y-2 text-center">
-          <h1 id="assistant-title" className="text-2xl font-medium tracking-tight text-foreground">
+          <h1 id="assistant-title" className={cn("font-medium tracking-tight text-foreground", embedded ? "text-base" : "text-2xl")}>
             ¿En qué te ayudo hoy?
           </h1>
           <p className="text-sm text-muted-foreground">{unavailable ?? "Escribe una orden o haz una pregunta"}</p>
@@ -312,7 +315,7 @@ export function AnimatedAIChat({ onClose, onSubmit, thinking = false, unavailabl
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className={cn("flex flex-wrap items-center justify-center gap-2", embedded && "hidden")}>
           {COMMANDS.map((c, i) => (
             <motion.button key={c.prefix} type="button" onClick={() => pick(i)} className="flex cursor-pointer items-center gap-2 rounded-control border border-border bg-card px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
               {c.icon}
@@ -324,7 +327,7 @@ export function AnimatedAIChat({ onClose, onSubmit, thinking = false, unavailabl
 
       <AnimatePresence>
         {thinking && (
-          <motion.div role="status" className="fixed bottom-8 left-1/2 -translate-x-1/2 rounded-control border border-border bg-card px-4 py-2" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}>
+          <motion.div role="status" className={cn("rounded-control border border-border bg-card px-4 py-2", embedded ? "absolute bottom-0 left-1/2 -translate-x-1/2" : "fixed bottom-8 left-1/2 -translate-x-1/2")} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}>
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
               <span>Pensando</span>
               <TypingDots />
@@ -333,9 +336,11 @@ export function AnimatedAIChat({ onClose, onSubmit, thinking = false, unavailabl
         )}
       </AnimatePresence>
 
-      <button type="button" onClick={onClose} aria-label="Cerrar asistente" className="absolute -top-2 right-0 cursor-pointer rounded-control p-2 text-muted-foreground hover:bg-muted hover:text-foreground">
-        <XIcon className="size-4" />
-      </button>
+      {embedded ? null : (
+        <button type="button" onClick={onClose} aria-label="Cerrar asistente" className="absolute -top-2 right-0 cursor-pointer rounded-control p-2 text-muted-foreground hover:bg-muted hover:text-foreground">
+          <XIcon className="size-4" />
+        </button>
+      )}
     </div>
   );
 }

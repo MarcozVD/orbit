@@ -12,6 +12,8 @@ import { t } from "../i18n.ts";
 
 interface Props {
   spaceId: string | null;
+  /** Only this project's items. */
+  projectId?: string | null;
   onOpenItem: (item: Item | null, defaults?: { spaceId?: string | null }) => void;
 }
 
@@ -47,7 +49,7 @@ function Lane({ status, title, count, children }: { status: ItemStatus; title: s
   );
 }
 
-export function KanbanView({ spaceId, onOpenItem }: Props) {
+export function KanbanView({ spaceId, projectId = null, onOpenItem }: Props) {
   const { spaces, items, projects, today, moveItem } = useOrbit();
   const toast = useToast();
   const { selectedId } = useBoard();
@@ -60,8 +62,8 @@ export function KanbanView({ spaceId, onOpenItem }: Props) {
   const space = spaces.find((s) => s.id === selected) ?? spaces[0] ?? null;
   const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
   const lanes = useMemo(
-    () => (space ? groupByColumn(space.columns, items.filter((i) => i.space_id === space.id)) : []),
-    [space, items],
+    () => (space ? groupByColumn(space.columns, items.filter((i) => i.space_id === space.id && (!projectId || i.project_id === projectId))) : []),
+    [space, items, projectId],
   );
 
   if (!space) return <EmptyBlock title={t("board.nospace")} body={t("state.empty.items.body")} />;

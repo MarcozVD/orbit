@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type { Item } from "@orbit/shared";
-import type { ModuleKey, PanelParams } from "./layouts.ts";
+import type { ModuleKey, PanelParams } from "./sections.ts";
 
 export interface NewItemDefaults {
   spaceId?: string | null;
@@ -16,6 +16,8 @@ export interface BoardApi {
   openItem: (item: Item | null, defaults?: NewItemDefaults) => void;
   /** Focus the module if it is open, otherwise add it. */
   openModule: (module: ModuleKey, params?: Partial<PanelParams>) => void;
+  /** Agents: question to bring into view when the section opens from a notification (T22). */
+  focusQuestionId?: string;
 }
 
 export const BoardContext = createContext<BoardApi | null>(null);
