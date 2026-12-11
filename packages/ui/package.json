@@ -25,6 +25,7 @@
     "geist": "^1.10.0",
     "lucide-react": "^1.89.0",
     "motion": "^15.0.2",
+    "react-day-picker": "^10.0.2",
     "tailwind-merge": "^3.7.3",
     "thinking-orbs": "^0.3.2"
   },

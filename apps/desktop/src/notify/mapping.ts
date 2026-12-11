@@ -112,7 +112,7 @@ export function noticeFor(event: OrbitEvent, view: ViewContext, copy: NoticeText
         kind: urgent ? "error" : needsAnswer ? "action" : "info",
         title: copy.noticeSent,
         description: text(notice.message),
-        target: kind === "pending_question" ? "inbox" : "today",
+        target: needsAnswer ? "inbox" : "today",
         actionLabel: needsAnswer ? copy.answer : copy.view,
         persistent: needsAnswer,
       };
