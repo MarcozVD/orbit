@@ -15,14 +15,14 @@ const NAME_KEY = "orbit.name";
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="orbit-scroll h-full px-6 pb-6 pt-1" aria-label={title}>
-      <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">{children}</div>
+      <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-2 2xl:grid-cols-3">{children}</div>
     </div>
   );
 }
 
 function Card({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
   return (
-    <section className={`rounded-card border border-border bg-surface p-4 ${wide ? "lg:col-span-2 2xl:col-span-3" : ""}`}>
+    <section data-reveal className={`border-t border-border pt-4 ${wide ? "lg:col-span-2 2xl:col-span-3" : ""}`}>
       <h2 className="label-mono mb-3">{title}</h2>
       {children}
     </section>
