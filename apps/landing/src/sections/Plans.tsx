@@ -42,9 +42,16 @@ export function Plans() {
               </p>
               <ul className="mt-5 flex flex-1 flex-col gap-2 text-[15px] text-ink">
                 {plan.features.map((feature) => (
-                  <li key={feature} className="flex gap-2">
+                  <li key={feature.text} className="flex gap-2">
                     <CheckIcon className="mt-0.5 size-4 shrink-0 text-accent" />
-                    <span>{feature}</span>
+                    <span>
+                      {feature.text}
+                      {"soon" in feature && feature.soon ? (
+                        <span className="ml-2 whitespace-nowrap rounded-[6px] border border-line bg-surface px-1.5 py-0.5 align-[1px] font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
+                          Próximamente
+                        </span>
+                      ) : null}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -62,8 +69,8 @@ export function Plans() {
         <div id="beta" className="mt-8 rounded-[14px] border border-line bg-canvas p-5 text-[14px] leading-relaxed text-muted">
           <strong className="font-semibold text-ink">Equipos, en números claros:</strong> Pro cuesta
           10 USD por persona/mes; Equipos aplica un 30 % menos: 7 USD por persona/mes. Un equipo de 10
-          personas paga 70 USD/mes. Esta página no recoge datos ni cobra: la beta se abre después de
-          la hackatón.
+          personas paga 70 USD/mes. Lo marcado «Próximamente» se habilita con la beta de pago. Esta
+          página no recoge datos ni cobra: la beta se abre después de la hackatón.
         </div>
       </div>
     </section>
