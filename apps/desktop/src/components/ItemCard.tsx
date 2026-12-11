@@ -14,10 +14,10 @@ export function ItemCard({ item, today, projectName, className, selected }: { it
       {projectName ? <p className="mt-0.5 truncate text-sm text-muted-foreground">{projectName}</p> : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {item.priority === "high" || item.priority === "urgent" ? (
-          <Badge tone={PRIORITY_TONE[item.priority]}>{tDynamic("priority", item.priority)}</Badge>
+          <Badge variant={PRIORITY_TONE[item.priority]}>{tDynamic("priority", item.priority)}</Badge>
         ) : null}
         {item.due_date && urgency ? (
-          <Badge tone={urgency === "today" ? "danger" : urgency === "soon" ? "warn" : "neutral"}>
+          <Badge variant={urgency === "today" ? "danger" : urgency === "soon" ? "warn" : "neutral"}>
             <CalendarClock className="size-3" /> {dueLabel(item.due_date, today)}
           </Badge>
         ) : null}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { Calculation, Item, ItemKind, ItemPriority, ItemStatus } from "@orbit/shared";
-import { Button, Dialog, DialogContent, DeadlineExplanation, Input, Select, Textarea, useToast } from "@orbit/ui";
+import { Button, DeadlineExplanation, Input, Select, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Textarea, useToast } from "@orbit/ui";
 import { Calculator } from "lucide-react";
 import type { CreateItem } from "../api/types.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
@@ -261,10 +261,15 @@ export interface ItemSheetProps {
 export function ItemSheet({ open, onOpenChange, item, defaults }: ItemSheetProps) {
   const { profile } = useOrbit();
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={item ? t("item.edit") : t("item.new")} description={profile?.vocabulary.item}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="w-[min(480px,100vw)] sm:max-w-none">
+<SheetHeader>
+<SheetTitle>{item ? t("item.edit") : t("item.new")}</SheetTitle>
+<SheetDescription>{profile?.vocabulary.item}</SheetDescription>
+</SheetHeader>
+<div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {open ? <ItemForm item={item} defaults={defaults} onDone={() => onOpenChange(false)} /> : null}
-      </DialogContent>
-    </Dialog>
+      </div></SheetContent>
+    </Sheet>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
+import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
 import { Bot, CalendarDays, CreditCard, FolderKanban, House, Inbox, LayoutGrid, Moon, MoreHorizontal, Plus, RotateCcw, Settings, Sun, Sunrise, User, Workflow } from "lucide-react";
 import type { Item } from "@orbit/shared";
 import { subscribeNavigation } from "./assistant/navigation.ts";
@@ -297,22 +297,25 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
             </div>
             {!blocked && isBoard ? (
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label={t("view.menu")}>
-                    <MoreHorizontal />
-                  </Button>
+                <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={t("view.menu")} />}>
+                  <MoreHorizontal />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>{t("board.add").toUpperCase()}</DropdownMenuLabel>
-                  {ADDABLE.map((key) => (
-                    <DropdownMenuItem key={key} onSelect={() => board.current?.addModule(key)}>
-                      {MODULE_TITLES[key]}
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("board.add").toUpperCase()}</DropdownMenuLabel>
+                    {ADDABLE.map((key) => (
+                      <DropdownMenuItem key={key} onClick={() => board.current?.addModule(key)}>
+                        {MODULE_TITLES[key]}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("palette.actions").toUpperCase()}</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => board.current?.reset()}>
+                      <RotateCcw className="size-4" /> {t("board.reset")}
                     </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuLabel>{t("palette.actions").toUpperCase()}</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={() => board.current?.reset()}>
-                    <RotateCcw className="size-4" /> {t("board.reset")}
-                  </DropdownMenuItem>
+                  </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}

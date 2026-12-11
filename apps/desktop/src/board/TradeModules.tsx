@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Calculation, Item } from "@orbit/shared";
-import { Badge, Button, Dialog, DialogContent, DialogTrigger, DeadlineExplanation, Input, Select } from "@orbit/ui";
+import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DeadlineExplanation, Input, Select } from "@orbit/ui";
 import { Calculator, ChevronLeft, ChevronRight, Eye, EyeOff } from "lucide-react";
 import { EmptyBlock } from "../components/States.tsx";
 import tradeFormulas from "../data/trade-formulas.json";
@@ -46,13 +46,15 @@ function CalcButton({ itemId, title }: { itemId: string; title: string }) {
     );
   };
   return (
-    <Dialog onOpenChange={(open) => open && load()}>
-      <DialogTrigger asChild>
-        <Button variant="soft" size="sm" onClick={(e) => e.stopPropagation()}>
-          <Calculator /> Ver cálculo
-        </Button>
+    <Dialog onOpenChange={(open: boolean) => open && load()}>
+      <DialogTrigger render={<Button variant="soft" size="sm" onClick={(e) => e.stopPropagation()} />}>
+        <Calculator /> Ver cálculo
       </DialogTrigger>
-      <DialogContent title="Cómo se calculó" description={title}>
+      <DialogContent>
+<DialogHeader>
+<DialogTitle>Cómo se calculó</DialogTitle>
+<DialogDescription>{title}</DialogDescription>
+</DialogHeader>
         {state.kind === "ready" && state.calc ? (
           <DeadlineExplanation calc={state.calc} />
         ) : state.kind === "loading" || state.kind === "idle" ? (
@@ -88,7 +90,7 @@ export function SemaphoreModule() {
               {r.openCount > 1 ? ` · ${r.openCount} abiertos` : ""}
             </span>
           </button>
-          <Badge tone={r.tone} className="shrink-0">
+          <Badge variant={r.tone} className="shrink-0">
             {daysLabel(r.days)}
           </Badge>
           {r.hasCalculation ? <CalcButton itemId={r.itemId} title={`${r.title} · ${r.projectName}`} /> : null}
@@ -269,7 +271,7 @@ export function WeekModule() {
                   </p>
                 </div>
                 {p.nextDue ? (
-                  <Badge tone={toneForDays(p.nextDue.days)} className="shrink-0">
+                  <Badge variant={toneForDays(p.nextDue.days)} className="shrink-0">
                     {p.nextDue.title}: {daysLabel(p.nextDue.days)}
                   </Badge>
                 ) : null}

@@ -1,6 +1,6 @@
 import { Check, MoveRight, X } from "lucide-react";
-import { Badge } from "../components/badge";
-import { Button } from "../components/button";
+import { Badge } from "@/ui/badge";
+import { Button } from "@/ui/button";
 import { cn } from "../lib/utils";
 import type { PlanBlock } from "../types";
 
@@ -27,7 +27,7 @@ export function DayPlan({ blocks, onAccept, onMove, onDismiss }: DayPlanProps) {
             <span className="font-mono text-[13px] font-medium">
               {b.start}–{b.end}
             </span>
-            {b.status === "accepted" ? <Badge tone="ok">Aceptado</Badge> : <Badge tone="accent">Sugerido</Badge>}
+            {b.status === "accepted" ? <Badge variant="ok">Aceptado</Badge> : <Badge variant="accent">Sugerido</Badge>}
           </div>
           <p className="mt-1.5 text-[15px] font-medium">{b.title}</p>
           <p className="text-sm text-muted-foreground">{b.context}</p>

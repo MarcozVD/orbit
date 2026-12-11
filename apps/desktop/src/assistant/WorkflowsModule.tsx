@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Dialog, DialogContent, Input } from "@orbit/ui";
+import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@orbit/ui";
 import { gsap } from "gsap";
 import { Check, Circle, Play, Plus, Sparkles, Workflow as WorkflowIcon, X } from "lucide-react";
 import { resolveApiConfig } from "../api/config.ts";
@@ -130,7 +130,10 @@ function WorkflowCard({ workflow, store, onEdit }: { workflow: Workflow; store: 
         {phase.kind === "error" && <p className="mt-2 break-words text-xs text-danger">{phase.message}</p>}
       </div>
       <Dialog open={confirmRemove} onOpenChange={setConfirmRemove}>
-        <DialogContent side="center" title={`${t("workflows.delete")} «${workflow.name}»`}>
+        <DialogContent>
+<DialogHeader>
+<DialogTitle>{`${t("workflows.delete")} «${workflow.name}»`}</DialogTitle>
+</DialogHeader>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setConfirmRemove(false)}>{t("workflows.cancel")}</Button>
             <Button variant="outline" onClick={() => store.remove(workflow.id)}>{t("workflows.delete")}</Button>
@@ -196,13 +199,18 @@ export function WorkflowsModule({ page = false }: { page?: boolean } = {}) {
           {workflows.map((workflow) => <WorkflowCard key={`${workflow.id}:${JSON.stringify(workflow.steps)}`} workflow={workflow} store={store} onEdit={(selected) => setEditor({ kind: "manual", workflow: selected })} />)}
         </ul>
       )}
-      <Dialog open={editor !== null} onOpenChange={(open) => { if (!open) setEditor(null); }}>
+      <Sheet open={editor !== null} onOpenChange={(open) => { if (!open) setEditor(null); }}>
         {editor && (
-          <DialogContent title={manual ? t(manual.workflow ? "workflows.edit" : "workflows.new") : t("workflows.assistant")} description={!manual ? t("workflows.assistantHelp") : undefined}>
+          <SheetContent className="w-[min(480px,100vw)] sm:max-w-none">
+<SheetHeader>
+<SheetTitle>{manual ? t(manual.workflow ? "workflows.edit" : "workflows.new") : t("workflows.assistant")}</SheetTitle>
+<SheetDescription>{!manual ? t("workflows.assistantHelp") : null}</SheetDescription>
+</SheetHeader>
+<div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
             {manual ? <WorkflowEditor initial={manual.workflow} onSave={save} onCancel={() => setEditor(null)} /> : <ChatModule />}
-          </DialogContent>
+          </div></SheetContent>
         )}
-      </Dialog>
+      </Sheet>
     </div>
   );
 }

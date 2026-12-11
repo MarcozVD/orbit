@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Dialog, DialogContent, Input, useToast } from "@orbit/ui";
+import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, useToast } from "@orbit/ui";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
 
@@ -29,7 +29,10 @@ export function NewProjectDialog({ spaceId, onClose, onCreated }: { spaceId: str
 
   return (
     <Dialog open={spaceId !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent title={`${t("projects.new")} ${profile?.vocabulary.project ?? ""}`.trim()} side="center">
+      <DialogContent>
+<DialogHeader>
+<DialogTitle>{`${t("projects.new")} ${profile?.vocabulary.project ?? ""}`.trim()}</DialogTitle>
+</DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="label-mono">{t("projects.name")}</span>

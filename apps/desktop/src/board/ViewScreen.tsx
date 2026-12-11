@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Item, Profile, Project, Space } from "@orbit/shared";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, GetStartedButton } from "@orbit/ui";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, GetStartedButton } from "@orbit/ui";
 import { ArrowDown, ArrowUp, MoreHorizontal, Trash2 } from "lucide-react";
 import { ItemSheet } from "../components/ItemSheet.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
@@ -63,30 +63,31 @@ const lastTab = new Map<string, TabId>();
 function ModuleMenu({ title, size, canUp, canDown, onSize, onMove, onRemove }: { title: string; size: ModuleSize; canUp: boolean; canDown: boolean; onSize: (s: ModuleSize) => void; onMove: (d: "up" | "down") => void; onRemove: () => void }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={`Opciones de ${title}`} className="flex size-7 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground">
-          <MoreHorizontal className="size-4" />
-        </button>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Opciones de ${title}`} />}>
+        <MoreHorizontal />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>TAMAÑO</DropdownMenuLabel>
-        {(["S", "M", "L"] as const).map((s) => (
-          <DropdownMenuItem key={s} onSelect={() => onSize(s)}>
-            {SIZE_LABEL[s]}
-            {s === size ? " ✓" : ""}
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>TAMAÑO</DropdownMenuLabel>
+          {(["S", "M", "L"] as const).map((s) => (
+            <DropdownMenuItem key={s} onClick={() => onSize(s)}>
+              {SIZE_LABEL[s]}
+              {s === size ? " ✓" : ""}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         {canUp ? (
-          <DropdownMenuItem onSelect={() => onMove("up")}>
+          <DropdownMenuItem onClick={() => onMove("up")}>
             <ArrowUp className="size-4" /> Subir
           </DropdownMenuItem>
         ) : null}
         {canDown ? (
-          <DropdownMenuItem onSelect={() => onMove("down")}>
+          <DropdownMenuItem onClick={() => onMove("down")}>
             <ArrowDown className="size-4" /> Bajar
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem onSelect={onRemove}>
+        <DropdownMenuItem onClick={onRemove}>
           <Trash2 className="size-4" /> Quitar
         </DropdownMenuItem>
       </DropdownMenuContent>

@@ -1,13 +1,14 @@
+import * as React from "react";
 import { ChevronRight } from "lucide-react";
-import { Button, type ButtonProps } from "./button";
-import { cn } from "../lib/utils";
+import { Button } from "@/ui/button";
+import { cn } from "@/lib/utils";
 
 /**
  * "Get Started" button: a solid button whose chevron box grows over the label on hover.
  * From 21st.dev, by SHSF UI / Ozan (MIT); see `CREDITS.md`. Only the colour tokens (the box takes the
  * button's own text colour at 15 %) and the sizes follow Orbit; the structure is the original.
  */
-export function GetStartedButton({ className, children, size = "lg", ...props }: ButtonProps) {
+export function GetStartedButton({ className, children, size = "lg", ...props }: React.ComponentProps<typeof Button>) {
   return (
     <Button className={cn("group relative overflow-hidden", className)} size={size} {...props}>
       <span className={cn("transition-opacity duration-500 group-hover:opacity-0", size === "sm" ? "mr-7" : "mr-8")}>{children}</span>

@@ -1,6 +1,6 @@
 import { useState, type ElementType } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "../components/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/ui/dropdown-menu";
 import { cn } from "../lib/utils";
 
 /**
@@ -121,26 +121,26 @@ function Entry({ item, activeId, onSelect, depth }: { item: NavItemData; activeI
 function ProfileSwitcher({ workspace }: { workspace: WorkspaceData }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={`Perfil activo: ${workspace.name}. Cambiar perfil`} className="mb-3 flex w-full cursor-pointer items-center gap-2.5 rounded-card border border-border bg-surface-2 p-2 text-left hover:bg-muted data-[state=open]:bg-muted">
+      <DropdownMenuTrigger render={<button type="button" aria-label={`Perfil activo: ${workspace.name}. Cambiar perfil`} className="mb-3 flex w-full cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-surface-2 p-2 text-left outline-none hover:bg-muted aria-expanded:bg-muted" />}>
           <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-foreground text-[13px] font-semibold text-background">{workspace.name.charAt(0)}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-medium leading-tight">{workspace.name}</span>
             <span className="block truncate text-xs text-muted-foreground">{workspace.subtitle}</span>
           </span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[236px]">
-        <DropdownMenuLabel>CAMBIAR PERFIL</DropdownMenuLabel>
-        {workspace.options.map((o) => (
-          <DropdownMenuItem key={o.id} disabled={o.disabled} onSelect={() => workspace.onSelect(o.id)}>
-            <span className="flex-1">{o.name}</span>
-            {o.hint ? <span className="text-xs text-muted-foreground">{o.hint}</span> : null}
-            {o.name === workspace.name ? <Check /> : null}
-          </DropdownMenuItem>
-        ))}
-        {workspace.footer ? <DropdownMenuItem onSelect={workspace.footer.onClick}>{workspace.footer.label}</DropdownMenuItem> : null}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>CAMBIAR PERFIL</DropdownMenuLabel>
+          {workspace.options.map((o) => (
+            <DropdownMenuItem key={o.id} disabled={o.disabled} onClick={() => workspace.onSelect(o.id)}>
+              <span className="flex-1">{o.name}</span>
+              {o.hint ? <span className="text-xs text-muted-foreground">{o.hint}</span> : null}
+              {o.name === workspace.name ? <Check /> : null}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+        {workspace.footer ? <DropdownMenuItem onClick={workspace.footer.onClick}>{workspace.footer.label}</DropdownMenuItem> : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
