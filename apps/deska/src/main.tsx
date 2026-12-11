@@ -85,7 +85,12 @@ function DeadlineCalculator() {
   );
 }
 
-function TodayList() {
+interface TodayProps {
+  actions?: NonNullable<typeof panel>["actions"];
+  unavailable?: string;
+}
+
+function TodayList({ actions, unavailable = "Abre el panel en Deska para guardar pendientes." }: TodayProps) {
   const [day, setDay] = useState(today);
   const [items, setItems] = useState<TodayItem[]>();
   const [title, setTitle] = useState("");
@@ -94,13 +99,13 @@ function TodayList() {
   const [writeError, setWriteError] = useState("");
 
   useEffect(() => {
-    if (!panel) return;
+    if (!actions) return;
     let active = true;
     let request = 0;
     let displayedDay = today();
     const update = () => {
       const current = ++request;
-      void panel.actions.listToday().then(({ date, items }) => {
+      void actions.listToday().then(({ date, items }) => {
         if (active && current === request) {
           displayedDay = date;
           setDay(date);
@@ -121,15 +126,15 @@ function TodayList() {
       window.clearInterval(clock);
       updates.removeEventListener("today", update);
     };
-  }, []);
+  }, [actions]);
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!panel || saving) return;
+    if (!actions || saving) return;
     setSaving(true);
     setWriteError("");
     try {
-      await panel.actions.addItem({ title });
+      await actions.addItem({ title });
       setTitle("");
       refresh();
     } catch (error) {
@@ -149,15 +154,15 @@ function TodayList() {
         <label htmlFor="item-title">Nuevo pendiente</label>
         <div className="today-fields">
           <Input id="item-title" placeholder="Ej. Revisar un auto" maxLength={maxTitleLength} required
-            value={title} disabled={!panel || saving} onChange={(event) => setTitle(event.target.value)} />
-          <Button type="submit" variant="outline" disabled={!panel || saving || !title.trim()}>
+            value={title} disabled={!actions || saving} onChange={(event) => setTitle(event.target.value)} />
+          <Button type="submit" variant="outline" disabled={!actions || saving || !title.trim()}>
             {saving ? "Guardando…" : "Agregar"}
           </Button>
         </div>
       </form>
       {writeError && <p className="error" role="alert">{writeError}</p>}
       <div className="today-content" aria-live="polite">
-        {!panel ? <p>Abre el panel en Deska para guardar pendientes.</p>
+        {!actions ? <p>{unavailable}</p>
           : readError ? <p className="error">{readError}</p>
           : !items ? <p>Cargando pendientes…</p>
           : items.length === 0 ? <p>No hay pendientes para hoy.</p>
@@ -167,11 +172,11 @@ function TodayList() {
   );
 }
 
-function App() {
+function App({ actions, unavailable }: TodayProps) {
   return (
     <main className="panel">
       <header className="panel-heading"><span className="orbit-mark" aria-hidden="true" /><h1>Orbit Lite</h1></header>
-      <div className="workspace"><DeadlineCalculator /><TodayList /></div>
+      <div className="workspace"><DeadlineCalculator /><TodayList actions={actions} unavailable={unavailable} /></div>
     </main>
   );
 }
@@ -180,8 +185,8 @@ function applyTheme({ mode }: { mode: "light" | "dark" }) {
   document.documentElement.classList.toggle("dark", mode === "dark");
 }
 
-function render() {
-  createRoot(document.getElementById("root")!).render(<App />);
+function render(props: TodayProps = {}) {
+  createRoot(document.getElementById("root")!).render(<App {...props} />);
 }
 
 if (panel && deska) {
@@ -189,9 +194,9 @@ if (panel && deska) {
   void panel.ready.then(({ place, theme }) => {
     if (place !== "connector") {
       applyTheme(theme);
-      render();
+      render({ actions: panel.actions });
     }
-  }).catch(() => console.warn("Deska could not initialize the panel"));
+  }, () => render({ unavailable: "Deska no pudo iniciar el almacenamiento. Vuelve a abrir el panel para guardar pendientes." }));
 } else {
   render();
 }

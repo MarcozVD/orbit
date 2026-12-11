@@ -96,6 +96,8 @@ Orbit Lite calcula vencimientos del calendario judicial colombiano y guarda pend
 
 `compute_deadline` y `list_today` leen datos. `add_item` guarda un pendiente de hoy y recibe `{ "title": "Revisar el expediente" }`. Si tu versión de Deska conecta paneles por tarea, primero usa **Conectar a una tarea**. [Guía de Deska para cargar un panel](https://www.deska.dev/docs/panel-debugging) · [MCP para paneles](https://deska.dev/es/docs/panel-mcp).
 
+Para archivar o compartir el paquete, ejecuta `pnpm --filter orbit-deska run package`. Compila el panel y deja `apps/deska/orbit-lite.zip` con `panel.json` en la raíz. Usa el `tar.exe` integrado en Windows o el comando `zip` en macOS y Linux. Para cargarlo en Deska, selecciona `apps/deska/dist/` o la carpeta donde extraigas el ZIP. [Formato del paquete Deska](https://www.deska.dev/docs/panel-manifest).
+
 ## License
 
 `<TBD>`

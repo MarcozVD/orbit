@@ -135,6 +135,8 @@ test("SDK events dispatch all three manifest actions with accepted response shap
   checkSchema(manifest.agent.actions[0].output, invalid);
   assert.equal(invalid.ok, false);
   assert.deepEqual(await ask("add_item", { title: "  " }), { ok: false, error: "invalid" });
+  assert.equal((await ask("list_today", undefined)).total, 1);
+  assert.equal((await ask("list_today", null)).ok, false);
   assert.equal(changed, 1);
 });
 
