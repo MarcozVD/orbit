@@ -94,7 +94,13 @@ export function useVoiceInput(options: { transcriber: Transcriber; enabled: bool
       const active = await startLiveVoice({
         transcribe: (audio) => options.transcriber.transcribe(audio),
         onPartial: (text) => {
-          if (alive.current) setPartial(text);
+          if (alive.current) {
+            setPartial(text);
+            setError(null);
+          }
+        },
+        onChunkError: () => {
+          if (alive.current) setError(assistantText.chunkFailed);
         },
       });
       if (!alive.current) {
