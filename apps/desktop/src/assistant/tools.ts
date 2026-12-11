@@ -5,7 +5,7 @@
  *
  * The step-3 demo chain is: `find_project` → `compute_deadline` → `create_item` (carrying the
  * computed date) → `schedule_block` → `schedule_reminder` (an item that `crates/notify`
- * delivers over Telegram at its time).
+ * delivers as an Orbit desktop notice at its time).
  */
 
 import type { DeadlineRequest } from "@orbit/shared";
@@ -312,7 +312,7 @@ const scheduleReminder: AssistantTool = {
   name: "schedule_reminder",
   label: "Programando el recordatorio",
   description:
-    "Programa un recordatorio que llega al celular por Telegram y queda como ítem en Orbit. Usa 'in_minutes' cuando la persona diga «en 2 minutos» o 'at' con la hora exacta en ISO 8601 con zona.",
+    "Programa un recordatorio que llega como aviso de escritorio de Orbit y queda como ítem en la app. Usa 'in_minutes' cuando la persona diga «en 2 minutos» o 'at' con la hora exacta en ISO 8601 con zona.",
   parameters: {
     type: "object",
     properties: {
@@ -371,7 +371,7 @@ const scheduleReminder: AssistantTool = {
     return {
       reminder_id: item.id,
       at: startsAt,
-      message: `Te aviso a las ${formatLocalTime(at)} por Telegram.`,
+      message: `Te aviso a las ${formatLocalTime(at)} con el aviso de escritorio de Orbit.`,
     };
   },
 };
