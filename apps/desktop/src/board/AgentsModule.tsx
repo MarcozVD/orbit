@@ -185,15 +185,8 @@ export function AgentsView({
     </ul>
   );
 
-  return (
-    <div className={page ? "flex h-full min-h-0 flex-col gap-4 p-4 md:px-6 md:py-5" : "flex flex-col gap-4"}>
-      {page && (
-        <header className="shrink-0">
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Bot className="size-3.5" aria-hidden="true" />Orbit</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t("section.agents")}</h1>
-        </header>
-      )}
-      <div className={page ? "flex shrink-0 flex-wrap items-center gap-2" : "flex flex-wrap items-center gap-2"}>
+  const filters = (
+    <div className="flex flex-wrap items-center gap-2">
         <div className="flex gap-1 rounded-card border border-border bg-muted p-1" role="group" aria-label={t("agents.scope")}>
           {SCOPES.map((key) => (
             <Button key={key} size="sm" variant={scope === key ? "outline" : "ghost"} aria-pressed={scope === key} onClick={() => setScope(key)}>
@@ -211,7 +204,21 @@ export function AgentsView({
             {(scope === "project" ? options.projects : options.agents).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </Select>
         )}
-      </div>
+    </div>
+  );
+
+  return (
+    <div className={page ? "flex h-full min-h-0 flex-col gap-4 p-4 md:px-6 md:py-5" : "flex flex-col gap-4"}>
+      {page && (
+        <header className="flex shrink-0 flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Bot className="size-3.5" aria-hidden="true" />Orbit</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t("section.agents")}</h1>
+          </div>
+          {filters}
+        </header>
+      )}
+      {!page && filters}
       {page ? (
         <div className="grid shrink-0 grid-cols-3 gap-2" role="group" aria-label={t("section.agents")}>
           {PANELS.map((key) => {

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Dialog, DialogContent, Input } from "@orbit/ui";
+import { gsap } from "gsap";
 import { Check, Circle, Play, Plus, Sparkles, Workflow as WorkflowIcon, X } from "lucide-react";
 import { resolveApiConfig } from "../api/config.ts";
 import { ChatModule } from "../components/AssistantHost.tsx";
@@ -20,12 +21,25 @@ type Phase =
 
 const NODES = {
   ready: { icon: Circle, style: "border-border bg-surface text-muted-foreground" },
-  running: { icon: Play, style: "border-accent bg-accent-soft text-accent motion-safe:animate-pulse" },
+  running: { icon: Play, style: "border-accent bg-accent-soft text-accent" },
   done: { icon: Check, style: "border-ok bg-surface text-ok" },
   failed: { icon: X, style: "border-danger bg-surface text-danger" },
 };
 
 function WorkflowGraph({ workflow, phase }: { workflow: Workflow; phase: Phase }) {
+  const activeNode = useRef<HTMLSpanElement>(null);
+  const activeStep = phase.kind === "busy" ? phase.step : -1;
+
+  useEffect(() => {
+    const node = activeNode.current;
+    if (!node) return;
+    const motion = gsap.matchMedia();
+    motion.add("(prefers-reduced-motion: no-preference)", () => {
+      gsap.to(node, { scale: 1.12, duration: 0.18, ease: "sine.inOut", repeat: 1, yoyo: true });
+    });
+    return () => { motion.revert(); };
+  }, [activeStep]);
+
   return (
     <ol className="flex overflow-x-auto pb-2" aria-label={t("workflows.steps")}>
       {workflow.steps.map((step, index) => {
@@ -36,9 +50,11 @@ function WorkflowGraph({ workflow, phase }: { workflow: Workflow; phase: Phase }
             : phase.kind === "error" && index === phase.step ? "failed" : "ready";
         const { icon: Icon, style } = NODES[state];
         return (
-          <li key={index} data-step-state={state} className="relative flex min-w-28 flex-1 basis-28 flex-col items-center px-2 text-center">
+          <li key={index} data-step-state={state} aria-current={state === "running" ? "step" : undefined} className="relative flex min-w-28 flex-1 basis-28 flex-col items-center px-2 text-center">
             {index > 0 && <span className="absolute right-1/2 top-4 h-px w-full bg-border" aria-hidden="true" />}
-            <span className={`relative z-10 flex size-8 items-center justify-center rounded-full border ${style}`} aria-hidden="true"><Icon className="size-3.5" /></span>
+            <span ref={state === "running" ? activeNode : undefined} className={`relative z-10 flex size-8 items-center justify-center rounded-full border ${style}`} aria-hidden="true">
+              <Icon className="size-3.5" />
+            </span>
             <span className="mt-2 text-xs font-medium">{stepName(step.tool)}</span>
             <span className="text-[11px] text-muted-foreground">{t(`workflows.step.${state}`)}</span>
           </li>
@@ -129,13 +145,16 @@ export function WorkflowsModule({ page = false }: { page?: boolean } = {}) {
   const { profile } = useOrbit();
   const profileId = profile?.id ?? "default";
   const store = useMemo(() => createWorkflowStore(localStorage, profileId), [profileId]);
-  const [workflows, setWorkflows] = useState(() => store.list());
+  const [version, setVersion] = useState(0);
+  const workflows = useMemo(() => {
+    void version;
+    return store.list();
+  }, [store, version]);
   const [editor, setEditor] = useState<Editor | null>(null);
 
   useEffect(() => {
-    const refresh = () => setWorkflows(store.list());
+    const refresh = () => setVersion((value) => value + 1);
     const onStorage = (event: StorageEvent) => { if (!event.key || event.key === workflowsKey(profileId)) refresh(); };
-    refresh();
     window.addEventListener("orbit:workflows", refresh);
     window.addEventListener("storage", onStorage);
     return () => {
