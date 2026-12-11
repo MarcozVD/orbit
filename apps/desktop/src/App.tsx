@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
-import { Bot, CalendarDays, CreditCard, FolderKanban, Inbox, Layers, Moon, MoreHorizontal, Plus, RotateCcw, Settings, Sun, Sunrise, User } from "lucide-react";
+import { Bot, CalendarDays, CreditCard, FolderKanban, Inbox, LayoutGrid, Moon, MoreHorizontal, Plus, RotateCcw, Settings, Sun, Sunrise, User } from "lucide-react";
 import { NoticeBridge } from "./board/NoticeBridge.tsx";
 import { SectionBoard, type SectionBoardHandle } from "./board/SectionBoard.tsx";
 import { CATALOG, MODULE_TITLES, isBoardSection, projectOf, spaceOf } from "./board/sections.ts";
@@ -21,6 +21,7 @@ import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
 
 const DARK_KEY = "orbit.dark";
 const noop = () => undefined;
+const DOTS = ["accent", "warn", "ok", "danger"] as const;
 
 function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boolean) => void }) {
   const { phase, offline, profile, profiles, spaces, projects, items, reload, selectProfile } = useOrbit();
@@ -65,10 +66,10 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
     },
     {
       heading: t("section.spaces"),
-      items: orderedSpaces.map<NavItemData>((s) => ({
+      items: orderedSpaces.map<NavItemData>((s, i) => ({
         id: `space:${s.id}`,
         title: s.name,
-        icon: Layers,
+        dot: DOTS[i % DOTS.length],
         selectable: true,
         children: [
           ...projects.filter((p) => p.space_id === s.id).map<NavItemData>((p) => ({ id: `project:${p.id}`, title: p.name, icon: FolderKanban })),
@@ -195,6 +196,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
               groups={groups}
               bottomItems={bottomItems}
               activeId={section}
+              footerCard={{ title: t("nav.planTitle"), body: t("nav.planBody"), action: t("nav.planAction"), onAction: () => go({ section: "account" }) }}
               onSelect={onSelect}
               workspace={{
                 name: profile?.name ?? "Orbit",
@@ -208,8 +210,14 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
         }
       >
         <div className="flex h-full flex-col">
-          <div className="flex h-14 shrink-0 items-center gap-3 px-6">
-            <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{sectionTitle}</h1>
+          <div className="flex shrink-0 items-end gap-3 px-6 pb-3 pt-4">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <LayoutGrid className="size-3.5" strokeWidth={1.75} />
+                <span className="truncate">{profile?.name ?? "Orbit"}</span>
+              </p>
+              <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight">{sectionTitle}</h1>
+            </div>
             {!blocked && isBoardSection(section) ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
