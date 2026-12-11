@@ -19,6 +19,7 @@ COMMANDS:
     seed        Write sample data to the local SQLite database
     gen-types   Regenerate packages/shared/types from orbit-core
     demo        Seed and start the desktop app
+    mcp         Serve Orbit tools over MCP stdio
     help        Show this message
 
 OPTIONS (demo):
@@ -32,6 +33,8 @@ async fn main() -> ExitCode {
         "seed" => command_seed().await,
         "gen-types" => command_gen_types(),
         "demo" => command_demo(&args[1..]).await,
+        "mcp" if args.len() == 1 => mcp::serve_stdio().await,
+        "mcp" => Err(anyhow::anyhow!("Expected `orbit mcp` without arguments")),
         "help" | "--help" | "-h" => {
             print!("{USAGE}");
             Ok(())
@@ -96,7 +99,7 @@ async fn command_demo(args: &[String]) -> Result<()> {
         store,
         &rules,
         api::configured_port()?,
-        api::new_token(),
+        api::read_or_create_token(&database.with_file_name("api.token"))?,
         Some(team_dir),
     )
     .await?;

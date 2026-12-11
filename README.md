@@ -57,6 +57,34 @@ Orbit is built by a team of AI agents — a leader, an integrator, builders, QA,
 
 `<coming soon>` — a single command will start the app with sample data.
 
+## Usar Orbit desde tu agente
+
+Abre la app de Orbit y compila la CLI con `cargo build -p cli`. Usa la ruta absoluta de `target/debug/orbit.exe` en Windows o `target/debug/orbit` en macOS y Linux.
+
+En **Claude Code**, registra el servidor local por stdio:
+
+```sh
+claude mcp add --transport stdio orbit -- C:/ruta/a/orbit/target/debug/orbit.exe mcp
+claude mcp list
+```
+
+En **Claude Desktop**, usa **Settings → Developer → Edit Config**, agrega esta entrada a `mcpServers` y reinicia Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "orbit": {
+      "command": "C:/ruta/a/orbit/target/debug/orbit.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+La CLI lee el archivo privado `api.token` de la instalación de escritorio. Si Orbit usa una base personalizada, configura `ORBIT_DB_PATH` con la misma ruta absoluta en el cliente MCP. Para `orbit demo --ui` con la base por defecto, usa la ruta absoluta de `data/orbit.sqlite` del repo. Si cambiaste el puerto de Orbit, pasa el mismo `ORBIT_API_PORT` a la configuración del cliente. En Claude Code estas variables se pueden fijar con `--env NOMBRE=valor` antes de `--`; en Claude Desktop van en `env` dentro de la entrada `orbit`.
+
+Prueba «¿Qué vence esta semana?». El agente puede leer el tablero, crear y mover ítems, consultar Hoy, calcular un término desde `start_date` y `rule_id`, y enviar preguntas a la bandeja Agentes. `preguntar_usuario` con `wait: true` espera hasta 25 segundos. [Claude Code por stdio](https://code.claude.com/docs/en/mcp#option-3-add-a-local-stdio-server) · [Configuración de Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
+
 ## Orbit en Deska
 
 Orbit Lite calcula vencimientos del calendario judicial colombiano y guarda pendientes para Hoy (hora de Bogotá). Funciona sin un servidor Orbit y conserva los pendientes en el almacenamiento local del panel de Deska.

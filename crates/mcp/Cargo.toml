@@ -10,9 +10,12 @@ description = "MCP server (rmcp) exposing the board, items and agent questions."
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
-tracing = { workspace = true }
 anyhow = { workspace = true }
+chrono = { workspace = true }
 orbit-core = { workspace = true }
+api = { workspace = true }
+reqwest = { version = "=0.13.5", default-features = false, features = ["json", "query"] }
+rmcp = { version = "3.13", default-features = false, features = ["macros", "server", "transport-io"] }
 
 [lints]
 workspace = true
