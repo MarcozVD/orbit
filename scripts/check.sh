@@ -56,6 +56,9 @@ pnpm install --frozen-lockfile
 step "pnpm typecheck"
 pnpm typecheck
 
+step "pnpm --filter landing build (static landing)"
+pnpm --filter landing build
+
 step "pnpm lint"
 pnpm lint
 
