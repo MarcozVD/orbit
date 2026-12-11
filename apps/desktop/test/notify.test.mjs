@@ -72,6 +72,7 @@ test("runs are info, notice.sent is mapped, unknown events and malformed payload
   assert.equal(sent.kind, "error");
   assert.equal(sent.persistent, true);
   assert.equal(sent.actionLabel, "Responder");
+  assert.equal(sent.target, "inbox");
   assert.equal(noticeFor(ev("notice.sent", { notice: { id: "n2", kind: "daily_digest", message: "x", answer: "yes" } }), { navs: ["list"] }, copy), null);
   assert.equal(noticeFor(ev("item.moved", { item }), { navs: ["today"] }, copy), null);
   assert.equal(noticeFor(ev("item.created", { item: null }), { navs: ["today"] }, copy), null);

@@ -26,6 +26,7 @@ export async function executeWorkflow(
   variables: Record<string, string>,
   context: ToolContext,
   tools: AssistantTool[],
+  onStep?: (index: number) => void,
 ): Promise<WorkflowRunResult> {
   // ids that earlier steps produced (find_project, create_item…) resolve automatically, so the
   // person never has to type a database id.
@@ -39,7 +40,8 @@ export async function executeWorkflow(
   };
 
   const done: WorkflowStepResult[] = [];
-  for (const step of workflow.steps) {
+  for (const [index, step] of workflow.steps.entries()) {
+    onStep?.(index);
     const tool = tools.find((candidate) => candidate.name === step.tool);
     if (!tool || tool.name === "run_workflow") {
       return { ok: false, steps: done, error: `Paso no permitido: ${step.tool}.` };

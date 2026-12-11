@@ -17,6 +17,7 @@ const copy = {
 };
 
 test("a question target opens the agents section on that question", () => {
+  assert.deepEqual(sectionForTarget("agents"), { section: "agents" });
   assert.deepEqual(sectionForTarget("agents:q-42"), { section: "agents", questionId: "q-42" });
 });
 

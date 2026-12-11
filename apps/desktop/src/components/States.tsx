@@ -51,7 +51,7 @@ export function EmptyBlock({ title, body, action }: { title: string; body: strin
 export function ViewHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
     <header className={subtitle || actions ? "mb-2 flex flex-wrap items-center justify-between gap-2" : undefined}>
-      <h1 className="sr-only">{title}</h1>
+      <h2 className="sr-only">{title}</h2>
       {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : <span />}
       {actions ? <div className="flex items-center gap-1.5">{actions}</div> : null}
     </header>

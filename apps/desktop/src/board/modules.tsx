@@ -32,7 +32,7 @@ function useTodayModel(scope?: { spaceId?: string; projectId?: string }) {
   }, [items, projects, today, profile, scope?.spaceId, scope?.projectId]);
 }
 
-function DueModule({ spaceId, projectId }: { spaceId?: string; projectId?: string }) {
+export function DueModule({ spaceId, projectId }: { spaceId?: string; projectId?: string }) {
   const model = useTodayModel({ spaceId, projectId });
   const { loadCalculation } = useOrbit();
   const { selectedId, openItem } = useBoard();
@@ -53,7 +53,7 @@ function DueModule({ spaceId, projectId }: { spaceId?: string; projectId?: strin
   );
 }
 
-function PlanModule() {
+export function PlanModule() {
   const model = useTodayModel();
   const { moveItem } = useOrbit();
   const toast = useToast();

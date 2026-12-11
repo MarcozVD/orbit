@@ -7,7 +7,7 @@ import { addPendingNotice } from "../notify/pending.ts";
 import { deferredNotices, desktopAction, isQuietHour } from "../notify/quiet.ts";
 import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
 import type { OrbitEvent } from "../api/types.ts";
-import type { SectionBoardHandle } from "./SectionBoard.tsx";
+import type { ViewHandle } from "./ViewScreen.tsx";
 import { sectionForTarget, viewingKeys, type TargetSection } from "./sections.ts";
 
 const COPY: NoticeText = {
@@ -50,7 +50,7 @@ async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date(
     const notice = record(payload.notice);
     body = text(notice?.message) ?? "";
     key = text(notice?.id) ?? event.id;
-    target = text(notice?.kind) === "pending_question" ? "inbox" : "today";
+    target = record(notice?.proposed_block) || ["pending_question", "pending_approval"].includes(text(notice?.kind) ?? "") ? "inbox" : "today";
   } else if (event.name === "question.received" || event.name === "question.created") {
     const question = record(payload.question);
     body = text(question?.text) ?? "";
@@ -90,11 +90,12 @@ async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date(
 }
 
 /** Feeds bus events to the notifications, using the boxes of the section on screen as "what the person is looking at". */
-export function NoticeBridge({ boardRef, navigate }: { boardRef: { current: SectionBoardHandle | null }; navigate: Open }) {
+export function NoticeBridge({ boardRef, navigate, section }: { boardRef: { current: ViewHandle | null }; navigate: Open; section: string }) {
   const open = navigate;
   const position = useNoticePosition();
   useOrbitEvents((event) => {
     const navs = viewingKeys(boardRef.current?.params() ?? []);
+    if (section === "agents") navs.push("agents");
     const notice = noticeFor(event, { navs }, COPY);
     if (notice) notify.show(notice, { position, onAction: (target) => openTarget(target, open) });
 

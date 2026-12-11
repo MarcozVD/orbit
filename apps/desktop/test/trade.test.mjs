@@ -196,40 +196,30 @@ test("matrix without obligations is empty: nothing is filled in for the person",
   assert.equal(shiftMonth("2026-01", -1), "2025-12");
 });
 
-// ── tableros por oficio ─────────────────────────────────────────────────────
+// ── módulos por oficio ──────────────────────────────────────────────────────
 
-import { CATALOG, MODULE_TITLES, defaultBoxes } from "../src/board/sections.ts";
+import { ADDABLE, defaultViewModules, slotOf } from "../src/board/view-layout.ts";
+import { CATALOG, MODULE_TITLES } from "../src/board/sections.ts";
 
-const mods = (boxes) => boxes.map((b) => b.params.module);
+const mods = (list) => list.map((m) => m.params.module);
 
-test("each trade gets its own Hoy board (D52)", () => {
-  const board = (id, kind) => mods(defaultBoxes("today", [], [], { id, kind }));
-  assert.deepEqual(board("profile:accountant", "accountant"), ["matrix", "entity", "semaphore", "plan", "kanban", "workflows"]);
-  assert.deepEqual(board("profile:doctor", "custom"), ["entity", "semaphore", "agenda", "plan", "workflows"]);
-  assert.ok(board("profile:student", "student").includes("week"));
-  const lawyer = board("profile:lawyer", "lawyer");
-  assert.ok(lawyer.includes("entity") && lawyer.includes("semaphore") && lawyer.includes("due") && lawyer.includes("workflows"));
-  assert.deepEqual(mods(defaultBoxes("today")), ["plan", "due", "agenda", "chat"], "without a profile the generic board");
-  assert.deepEqual(board("profile:other", "custom"), ["plan", "due", "agenda", "chat"]);
+test("each trade brings its own modules to Hoy (D52)", () => {
+  const view = (id, kind) => mods(defaultViewModules("today", { id, kind }));
+  assert.deepEqual(view("profile:accountant", "accountant"), ["agenda", "chat", "matrix", "entity", "semaphore", "workflows"]);
+  assert.deepEqual(view("profile:doctor", "custom"), ["agenda", "chat", "entity", "semaphore", "workflows"]);
+  assert.deepEqual(view("profile:student", "student"), ["agenda", "chat", "week"]);
+  const lawyer = view("profile:lawyer", "lawyer");
+  assert.ok(lawyer.includes("entity") && lawyer.includes("semaphore") && lawyer.includes("workflows"));
+  assert.deepEqual(mods(defaultViewModules("today")), ["agenda", "chat"], "without a profile the common ones");
+  assert.deepEqual(view("profile:other", "custom"), ["agenda", "chat"]);
 });
 
-test("trade boards do not overlap and fit 12 columns", () => {
-  for (const [id, kind] of [["profile:lawyer", "lawyer"], ["profile:student", "student"], ["profile:accountant", "accountant"], ["profile:doctor", "custom"]]) {
-    const boxes = defaultBoxes("today", [], [], { id, kind });
-    for (const b of boxes) assert.ok(b.x >= 0 && b.x + b.w <= 12, `${id} ${b.id} within columns`);
-    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i], c = boxes[j];
-      const overlap = a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h;
-      assert.equal(overlap, false, `${id}: ${a.id} overlaps ${c.id}`);
-    }
-  }
-});
-
-test("the five trade modules are in the catalogue with a title", () => {
+test("the five trade modules are addable, with a title and a slot", () => {
   for (const m of ["entity", "semaphore", "week", "matrix", "tradecalc", "workflows"]) {
-    assert.ok(CATALOG.includes(m), m);
+    assert.ok(CATALOG.includes(m) && ADDABLE.includes(m), m);
     assert.ok(MODULE_TITLES[m], m);
   }
+  assert.equal(slotOf("matrix"), "bottom");
 });
 
 test("patient names are masked to initials in every derived view (L4.10)", async () => {
