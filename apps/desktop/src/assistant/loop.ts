@@ -9,7 +9,7 @@
 
 import type { AssistantApi } from "./api.ts";
 import { buildSystemPrompt } from "./prompts.ts";
-import { formatLocalDate } from "./tools.ts";
+import { formatLocalDate, formatLocalTime } from "./tools.ts";
 import type { AssistantTool } from "./tools.ts";
 import type {
   AssistantArtifacts,
@@ -76,8 +76,15 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
   };
 
   const context = { api: options.api, artifacts, now };
+  const startedAt = now();
   const messages: ChatMessage[] = [
-    { role: "system", content: buildSystemPrompt({ today: formatLocalDate(now()) }) },
+    {
+      role: "system",
+      content: buildSystemPrompt({
+        today: formatLocalDate(startedAt),
+        now: formatLocalTime(startedAt),
+      }),
+    },
     { role: "user", content: options.prompt },
   ];
   const definitions = tools.map((tool) => ({

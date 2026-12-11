@@ -71,6 +71,24 @@ pub(super) fn digest(
     )
 }
 
+pub(super) fn reminder(
+    item: &Item,
+    at: DateTime<FixedOffset>,
+    local: DateTime<FixedOffset>,
+) -> Notice {
+    new_notice(
+        NoticeKind::Reminder,
+        local,
+        format!("[Orbit] Recordatorio: {}", item.title),
+        [
+            ("item_id", json!(item.id)),
+            ("title", json!(item.title)),
+            ("at", json!(at.to_rfc3339())),
+        ],
+        None,
+    )
+}
+
 fn new_notice<const N: usize>(
     kind: NoticeKind,
     local: DateTime<FixedOffset>,

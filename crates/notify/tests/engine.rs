@@ -51,6 +51,72 @@ async fn fixture(clock: Arc<TestClock>, digest: &str) -> (Engine, Store, Actor) 
     (engine, store, actor)
 }
 
+#[tokio::test]
+async fn delivers_a_reminder_once_at_its_time() {
+    let clock = Arc::new(TestClock::new("2026-09-10T09:59:00-05:00"));
+    let (engine, store, actor) = fixture(clock.clone(), "08:00").await;
+    reminder(&store, &actor, "2026-09-10T10:00:00-05:00").await;
+
+    assert!(
+        engine
+            .tick()
+            .await
+            .unwrap()
+            .iter()
+            .all(|notice| notice.message.contains("Resumen")),
+        "only the digest before the reminder time"
+    );
+
+    clock.set("2026-09-10T10:00:20-05:00");
+    let sent = engine.tick().await.unwrap();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].kind, NoticeKind::Reminder);
+    assert!(sent[0].message.contains("Recordatorio: Llamar al juzgado"));
+    assert_eq!(sent[0].payload["item_id"], "reminder:1");
+    assert_eq!(sent[0].payload["at"], "2026-09-10T10:00:00-05:00");
+
+    assert!(engine.tick().await.unwrap().is_empty(), "delivered only once");
+}
+
+#[tokio::test]
+async fn reminders_respect_quiet_hours() {
+    let clock = Arc::new(TestClock::new("2026-09-10T23:00:00-05:00"));
+    let (engine, store, actor) = fixture(clock.clone(), "08:00").await;
+    reminder(&store, &actor, "2026-09-10T23:00:00-05:00").await;
+    assert!(engine.tick().await.unwrap().is_empty());
+}
+
+async fn reminder(store: &Store, actor: &Actor, at: &str) {
+    let now = store::now();
+    store
+        .insert_item(&Item {
+            id: "reminder:1".into(),
+            title: "Llamar al juzgado".into(),
+            kind: ItemKind::Reminder,
+            source: ItemSource::Assistant,
+            description: None,
+            status: ItemStatus::Todo,
+            space_id: "space:procesos".into(),
+            project_id: None,
+            assignee: None,
+            starts_at: Some(at.into()),
+            ends_at: None,
+            due_date: None,
+            calculation_id: None,
+            estimated_minutes: None,
+            priority: ItemPriority::Medium,
+            tags: vec![],
+            depends_on: vec![],
+            recurrence: None,
+            created_by: actor.clone(),
+            updated_by: actor.clone(),
+            created_at: now.clone(),
+            updated_at: now,
+        })
+        .await
+        .unwrap();
+}
+
 async fn deadline(store: &Store, actor: &Actor, id: usize, due: &str) {
     let now = store::now();
     store

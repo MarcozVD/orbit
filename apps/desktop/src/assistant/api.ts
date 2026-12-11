@@ -14,6 +14,7 @@ import {
   itemEnvelopeSchema,
   itemsResponseSchema,
   projectsResponseSchema,
+  spacesResponseSchema,
 } from "./schemas.ts";
 import type { ChatMessage, ToolDefinition } from "./types.ts";
 
@@ -33,6 +34,12 @@ export interface ItemSummary {
   starts_at?: string | null;
   due_date?: string | null;
   project_id?: string | null;
+}
+
+/** One space, reduced to what the assistant needs to place a reminder. */
+export interface SpaceSummary {
+  id: string;
+  name: string;
 }
 
 /** Body of `POST /api/items` (`CreateItem`, generated from Rust in `@orbit/shared`, §3). */
@@ -65,6 +72,8 @@ export interface AssistantApi {
   /** Persists the calculation on an existing item; optional so a fake can omit it. */
   calculateItemDeadline?(itemId: string, request: DeadlineRequest): Promise<PersistedCalculation>;
   listItems(params: ListItemsParams): Promise<ItemSummary[]>;
+  /** Spaces, to place a reminder when no project was found first. */
+  listSpaces?(): Promise<SpaceSummary[]>;
 }
 
 /** Thrown when the local API answers with a non-success status. */
@@ -172,6 +181,12 @@ export class OrbitApiClient implements AssistantApi {
     const suffix = query.size > 0 ? `?${query.toString()}` : "";
     return this.requestJson(`/api/items${suffix}`, { method: "GET" }, (data) =>
       itemsResponseSchema.parse(data).items,
+    );
+  }
+
+  async listSpaces(): Promise<SpaceSummary[]> {
+    return this.requestJson("/api/spaces", { method: "GET" }, (data) =>
+      spacesResponseSchema.parse(data).spaces,
     );
   }
 

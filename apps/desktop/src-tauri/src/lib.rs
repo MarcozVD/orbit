@@ -99,6 +99,7 @@ fn show_window_after_fallback(app: &mut tauri::App) {
 
 pub fn run() {
     let result = tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             show_window_after_fallback(app);
             start_api(app)
