@@ -16,7 +16,11 @@ export interface ChatTransport {
 
 /** Talks to the model through the core bridge, so the key never reaches the webview. */
 export class OrbitChatProvider implements ChatProvider {
-  constructor(private readonly transport: ChatTransport) {}
+  private readonly transport: ChatTransport;
+
+  constructor(transport: ChatTransport) {
+    this.transport = transport;
+  }
 
   async chat(input: {
     messages: ChatMessage[];
