@@ -22,6 +22,9 @@ pub enum LlmError {
     /// The provider answered with a non-success status.
     #[error("provider returned status {0}")]
     Upstream(u16),
+    /// The provider's daily allowance is used up (Groq's TPD, T47): retrying today is useless.
+    #[error("daily model quota exhausted")]
+    DailyQuota,
     /// The caller sent a malformed or incomplete body (validated, safe to echo).
     #[error("invalid request: {0}")]
     BadRequest(String),
@@ -51,6 +54,10 @@ impl IntoResponse for LlmError {
             LlmError::Upstream(429) => (
                 StatusCode::TOO_MANY_REQUESTS,
                 "El proveedor del modelo está limitando las solicitudes. Espera unos segundos e inténtalo de nuevo.",
+            ),
+            LlmError::DailyQuota => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "Se acabó el cupo de hoy del modelo. Cambia de modelo en Configuración o vuelve mañana.",
             ),
             LlmError::Upstream(401) | LlmError::Upstream(403) => (
                 StatusCode::BAD_GATEWAY,

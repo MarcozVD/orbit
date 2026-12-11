@@ -302,6 +302,32 @@ fn retry_delay_ms(response: &reqwest::Response, attempt: usize) -> u64 {
         .unwrap_or(RETRY_DELAYS_MS[attempt.min(RETRY_DELAYS_MS.len() - 1)])
 }
 
+/// Whether a 429 body says the **daily** allowance ran out (Groq's TPD, T47). Retrying it today
+/// never helps, so it gets its own error and the app shows an honest message.
+pub(crate) fn is_daily_quota(body: &str) -> bool {
+    let lower = body.to_ascii_lowercase();
+    lower.contains("per day") || lower.contains("(tpd)")
+}
+
+/// The provider's rate-limit response headers (`x-ratelimit-*`, `anthropic-ratelimit-*`) as a
+/// JSON object the app can read. `null` when the provider sent none.
+pub(crate) fn rate_limit_headers(response: &reqwest::Response) -> Value {
+    let mut map = serde_json::Map::new();
+    for (name, value) in response.headers() {
+        let name = name.as_str();
+        if name.contains("ratelimit") {
+            if let Ok(value) = value.to_str() {
+                map.insert(name.to_string(), json!(value));
+            }
+        }
+    }
+    if map.is_empty() {
+        Value::Null
+    } else {
+        Value::Object(map)
+    }
+}
+
 impl LlmProvider for GroqProvider {
     fn chat<'a>(&'a self, request: ChatRequest) -> BoxFuture<'a, Result<Value, LlmError>> {
         Box::pin(async move {
@@ -345,28 +371,39 @@ impl LlmProvider for GroqProvider {
                         .send()
                         .await
                         .map_err(|_| LlmError::Http)?;
-                    if response.status() == StatusCode::TOO_MANY_REQUESTS
-                        && attempt < RETRY_DELAYS_MS.len()
-                    {
+                    if response.status() == StatusCode::TOO_MANY_REQUESTS {
+                        // Groq's free plan is also capped per day (TPD, T47). The body explains
+                        // which quota ran out; retrying a day quota is pointless.
                         let wait = retry_delay_ms(&response, attempt);
-                        attempt += 1;
-                        tracing::warn!(
-                            attempt,
-                            wait_ms = wait,
-                            "model provider rate limited; retrying"
-                        );
-                        tokio::time::sleep(Duration::from_millis(wait)).await;
-                        continue;
+                        let body = response.text().await.unwrap_or_default();
+                        if is_daily_quota(&body) {
+                            return Err(LlmError::DailyQuota);
+                        }
+                        if attempt < RETRY_DELAYS_MS.len() {
+                            attempt += 1;
+                            tracing::warn!(
+                                attempt,
+                                wait_ms = wait,
+                                "model provider rate limited; retrying"
+                            );
+                            tokio::time::sleep(Duration::from_millis(wait)).await;
+                            continue;
+                        }
+                        return Err(LlmError::Upstream(429));
                     }
                     break response;
                 };
 
                 let status = response.status();
                 if status.is_success() {
+                    let rate_limit = rate_limit_headers(&response);
                     let mut body = response
                         .json::<Value>()
                         .await
                         .map_err(|_| LlmError::BadResponse)?;
+                    if !rate_limit.is_null() {
+                        body["orbit_rate_limit"] = rate_limit;
+                    }
                     if index > 0 {
                         // Tell the app which model answered, so it can say so in plain Spanish.
                         body["orbit_fallback"] = json!(model);
@@ -421,18 +458,23 @@ impl LlmProvider for GroqProvider {
                     .send()
                     .await
                     .map_err(|_| LlmError::Http)?;
-                if response.status() == StatusCode::TOO_MANY_REQUESTS
-                    && attempt < RETRY_DELAYS_MS.len()
-                {
+                if response.status() == StatusCode::TOO_MANY_REQUESTS {
                     let wait = retry_delay_ms(&response, attempt);
-                    attempt += 1;
-                    tracing::warn!(
-                        attempt,
-                        wait_ms = wait,
-                        "transcription rate limited; retrying"
-                    );
-                    tokio::time::sleep(Duration::from_millis(wait)).await;
-                    continue;
+                    let body = response.text().await.unwrap_or_default();
+                    if is_daily_quota(&body) {
+                        return Err(LlmError::DailyQuota);
+                    }
+                    if attempt < RETRY_DELAYS_MS.len() {
+                        attempt += 1;
+                        tracing::warn!(
+                            attempt,
+                            wait_ms = wait,
+                            "transcription rate limited; retrying"
+                        );
+                        tokio::time::sleep(Duration::from_millis(wait)).await;
+                        continue;
+                    }
+                    return Err(LlmError::Upstream(429));
                 }
                 break response;
             };
@@ -561,6 +603,16 @@ mod tests {
             DEFAULT_GROQ_BASE_URL
         );
         assert_eq!(safe_base_url(None), DEFAULT_GROQ_BASE_URL);
+    }
+
+    #[test]
+    fn a_daily_quota_429_is_recognised() {
+        assert!(is_daily_quota(
+            r#"{"error":{"message":"Rate limit reached for openai/gpt-oss-120b on tokens per day (TPD): Limit 200000, Used 199551. Please try again in 3m"}}"#
+        ));
+        assert!(!is_daily_quota(
+            r#"{"error":{"message":"Rate limit reached on tokens per minute (TPM): Limit 8000"}}"#
+        ));
     }
 
     /// A provider that points at a redirector must not follow it: the redirect target never sees

@@ -35,7 +35,11 @@ export function buildSystemPrompt(options: SystemPromptOptions): string {
     // Static first: the cacheable prefix.
     "Asistente de Orbit. Español claro, sin jerga; responde en una o dos frases.",
     `Orden: si nombran un ${projectWord}, find_project; con término o plazo, compute_deadline y luego create_item para crear la ${itemWord}; antes del vencimiento, schedule_block; para varias fechas u horas de preparación, plan_blocks; para avisos, schedule_reminder; para abrir una vista, navigate.`,
-    "Si falta el espacio, list_spaces. Si falta un dato imprescindible, pregunta en vez de inventarlo. Nunca inventes ids ni digas que hiciste algo que una herramienta no confirmó.",
+    // The demo's two phrases must finish without a question (T47). Worked examples, not new rules.
+    "Sin preguntar, encadena: usa el find_project y el espacio de la lista; sin horas, 2; «me notificaron» sin fecha es hoy; un día de la semana es el próximo, hoy incluido.",
+    "Auto notificado: create_item, compute_deadline con la regla de reposición del auto desde hoy, schedule_block 1–2 h antes y schedule_reminder.",
+    "Parcial y entrega: resuelve «viernes» y «lunes» desde hoy y haz una sola llamada a plan_blocks con las dos fechas y el espacio de entregas.",
+    "Si falta el espacio, list_spaces. Si falta un dato imprescindible, pregunta antes de crear nada; para lo demás, cierra con lo hecho y sin preguntas. Nunca inventes ids ni digas que hiciste algo que una herramienta no confirmó.",
     ...(spaces.length > 0
       ? [`Espacios (id · nombre): ${spaces.map((space) => `${space.id} · ${space.name}`).join(" | ")}.`]
       : []),

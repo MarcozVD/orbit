@@ -471,3 +471,44 @@ async fn chat_without_a_model_is_unavailable_but_safe() {
     let body = json_body(response).await;
     assert!(body["error"].as_str().expect("error").contains("modelo"));
 }
+
+/// Provider that answers like a used-up daily allowance, to prove the honest 429 (T47).
+struct QuotaProvider;
+
+impl LlmProvider for QuotaProvider {
+    fn chat<'a>(&'a self, _request: ChatRequest) -> BoxFuture<'a, Result<Value, LlmError>> {
+        Box::pin(async { Err(LlmError::DailyQuota) })
+    }
+
+    fn transcribe<'a>(&'a self, _audio: AudioInput) -> BoxFuture<'a, Result<String, LlmError>> {
+        Box::pin(async { Err(LlmError::DailyQuota) })
+    }
+
+    fn probe<'a>(&'a self) -> BoxFuture<'a, Result<(), LlmError>> {
+        Box::pin(async { Err(LlmError::DailyQuota) })
+    }
+
+    fn has_key(&self) -> bool {
+        true
+    }
+}
+
+#[tokio::test]
+async fn a_used_up_daily_quota_answers_once_with_an_honest_message() {
+    let state = LlmState::new(TOKEN, "openai/gpt-oss-120b", Arc::new(QuotaProvider))
+        .expect("valid test token");
+    let response = router(state)
+        .oneshot(post(
+            "/api/assistant/chat",
+            Some(TOKEN),
+            Body::from(json!({ "messages": [{ "role": "user", "content": "hola" }] }).to_string()),
+        ))
+        .await
+        .expect("response");
+
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    let body = json_body(response).await;
+    let message = body["error"].as_str().expect("error");
+    assert!(message.contains("cupo de hoy"), "{message}");
+    assert!(message.contains("Configuración"), "{message}");
+}

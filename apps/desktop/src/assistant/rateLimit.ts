@@ -17,6 +17,7 @@
  */
 
 import { estimateTokens, messagesTokens, requestTokens, toolsTokens } from "./budget.ts";
+import { assistantText } from "./messages.ts";
 import type { AssistantMessage } from "./schemas.ts";
 import type { ChatMessage, ChatProvider, ToolDefinition } from "./types.ts";
 
@@ -24,6 +25,28 @@ import type { ChatMessage, ChatProvider, ToolDefinition } from "./types.ts";
 export interface RateLimits {
   requestsPerMinute: number;
   tokensPerMinute: number;
+  /** Tokens allowed per day; omitted when the provider has no daily cap the app knows (T47). */
+  tokensPerDay?: number;
+}
+
+/** Where the day's token count lives; in memory when omitted (T47). */
+export interface DailyUsage {
+  read(): number;
+  write(tokens: number): void;
+}
+
+/** A daily counter backed by `storage`, reset by the local date in the key (T47). */
+export function dailyUsageIn(storage: Storage, day: string): DailyUsage {
+  const key = `orbit.assistant.tokens.${day}`;
+  return {
+    read() {
+      const value = Number(storage.getItem(key) ?? 0);
+      return Number.isFinite(value) && value > 0 ? value : 0;
+    },
+    write(tokens) {
+      storage.setItem(key, String(Math.max(0, Math.round(tokens))));
+    },
+  };
 }
 
 /** Verified limits of the free plan (`console.groq.com/docs/rate-limits`, 2026-12-11). */
@@ -61,6 +84,8 @@ export interface RateLimitOptions {
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /** Overridable for tests and for a paid plan with higher limits. */
   limits?: Partial<RateLimits>;
+  /** Where the day's token count lives; in memory when omitted (T47). */
+  dailyUsage?: DailyUsage;
   retryDelaysMs?: number[];
   maxAttempts?: number;
   onWaiting?: (info: RateLimitInfo) => void;
@@ -103,12 +128,38 @@ function statusOf(error: unknown): number | undefined {
   return undefined;
 }
 
+/** The message of an error, whether it is an `Error` or the plain object the API client throws. */
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object") {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
+  return String(error ?? "");
+}
+
 /** Whether retrying the same call can help: rate limits and temporary provider failures. */
 export function isRetryable(error: unknown): boolean {
+  const text = messageOf(error);
+  // A used-up daily quota never recovers by waiting a few seconds (T47). This is checked before
+  // the status: the local bridge answers 429 for it too, with its own honest message.
+  if (/cupo de hoy|per day|\(tpd\)/i.test(text)) return false;
   const status = statusOf(error);
   if (status !== undefined) return status === 429 || (status >= 500 && status <= 504);
-  const text = error instanceof Error ? error.message : String(error ?? "");
   return /429|rate limit|l[ií]mite|too many requests|failed to fetch|network|conexi[oó]n/i.test(text);
+}
+
+/** Remaining tokens of the day, when the provider sent a `*remaining*day*` header (T47). */
+export function remainingTokensDay(headers?: Record<string, string>): number | undefined {
+  if (!headers) return undefined;
+  for (const [name, value] of Object.entries(headers)) {
+    const key = name.toLowerCase();
+    if (key.includes("day") && key.includes("remaining")) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+  return undefined;
 }
 
 /** How long to wait before retry `attempt` (0-based); aborting the run stops it. */
@@ -154,6 +205,10 @@ export function createRateLimitedProvider(options: RateLimitOptions): ChatProvid
   let lastSendAt = Number.NEGATIVE_INFINITY;
   let previous: Snapshot | null = null;
   let queue: Promise<unknown> = Promise.resolve();
+  /** Tokens of the day when there is no shared store (tests, a single run). */
+  let dayTokens = 0;
+  /** Last daily balance the provider reported, if any. */
+  let dayRemaining: number | undefined;
 
   const prune = (at: number) => {
     while (window.length > 0 && (window[0]?.at ?? 0) <= at - WINDOW_MS) window.shift();
@@ -203,6 +258,12 @@ export function createRateLimitedProvider(options: RateLimitOptions): ChatProvid
 
   const attempt = async (input: { messages: ChatMessage[]; tools: ToolDefinition[] }): Promise<AssistantMessage> => {
     const fresh = freshTokens(input, previous);
+    // Daily allowance: the provider header wins, then the count of the day.
+    if (limits.tokensPerDay !== undefined || dayRemaining !== undefined) {
+      const spentToday = options.dailyUsage?.read() ?? dayTokens;
+      const remaining = dayRemaining ?? Math.max(0, (limits.tokensPerDay ?? 0) - spentToday);
+      if (fresh > remaining) throw new Error(assistantText.dailyLimit);
+    }
     await pace(fresh);
     window.push({ at: now(), tokens: fresh });
     lastSendAt = now();
@@ -213,6 +274,18 @@ export function createRateLimitedProvider(options: RateLimitOptions): ChatProvid
       try {
         const message = await provider.chat(input);
         recordOutput(message, now());
+        if (limits.tokensPerDay !== undefined) {
+          const spentToday = options.dailyUsage?.read() ?? dayTokens;
+          const consumed = spentToday + fresh + estimateTokens(message.content ?? "");
+          if (options.dailyUsage) options.dailyUsage.write(consumed);
+          else dayTokens = consumed;
+        }
+        const reported = remainingTokensDay(message.orbit_rate_limit);
+        if (reported !== undefined) dayRemaining = reported;
+        else if (dayRemaining !== undefined) {
+          // No header this time: keep the local balance honest for the next call of the chain.
+          dayRemaining = Math.max(0, dayRemaining - fresh - estimateTokens(message.content ?? ""));
+        }
         previous = snapshotOf(input);
         options.onResumed?.();
         return message;

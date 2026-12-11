@@ -25,6 +25,9 @@ export const assistantText = {
   waitingRate: "El servicio va lento; espero un momento y sigo…",
   /** Shown while the queue spaces two calls or a temporary failure is retried. */
   waitingPace: "Un momento; organizo las llamadas para no pasarme del límite…",
+  /** The daily allowance is gone: retrying today never helps (T47). */
+  dailyLimit:
+    "Se acabó el cupo de hoy del modelo. Cambia de modelo en Configuración o vuelve mañana: lo que ya hice quedó guardado.",
 } as const;
 
 export type AssistantTextKey = keyof typeof assistantText;

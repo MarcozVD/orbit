@@ -173,6 +173,8 @@ export const assistantMessageSchema = z.object({
   tool_calls: z.array(toolCallSchema).optional(),
   /** Set by the local bridge when a second model answered after the primary was limited (T41). */
   orbit_fallback: z.string().min(1).optional(),
+  /** Provider rate-limit headers, forwarded by the bridge (`x-ratelimit-*`, T47). */
+  orbit_rate_limit: z.record(z.string(), z.string()).optional(),
 });
 
 /** The chat-completions envelope the backend proxies unchanged. */
@@ -182,6 +184,8 @@ export const chatCompletionSchema = z.object({
     .min(1, "El modelo no devolvió ninguna respuesta."),
   /** Model that answered when the primary was rate limited (added by `crates/llm`). */
   orbit_fallback: z.string().min(1).optional(),
+  /** Rate-limit headers sent by the provider (added by `crates/llm`, T47). */
+  orbit_rate_limit: z.record(z.string(), z.string()).optional(),
 });
 
 /** Minimal shape of a project we trust from `GET /api/projects`. */
