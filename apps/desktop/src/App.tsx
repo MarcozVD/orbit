@@ -78,7 +78,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
       window.clearTimeout(timer);
       if (settle) window.clearTimeout(settle);
     };
-  }, [highlight, section]);
+  }, [highlight, section, items]);
   const [newProjectSpace, setNewProjectSpace] = useState<string | null>(null);
   // `choosing`: the onboarding is open on purpose (re-choosing a trade); `fresh`: the board was just chosen, so it builds in view.
   const [choosing, setChoosing] = useState(false);

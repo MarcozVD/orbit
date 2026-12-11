@@ -56,10 +56,12 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
     };
   }, [run.error]);
 
-  // The assistant may have created or changed things: refresh the views when a run ends.
+  // The assistant may have created or changed things: refresh the views when a run ends, even
+  // when the model fails after successful actions (T36: the blocks must show up).
+  const okSteps = run.steps.filter((step) => step.status === "ok").length;
   useEffect(() => {
-    if (run.status === "done") void reload();
-  }, [run.status, reload]);
+    if (run.status === "done" || (run.status === "error" && okSteps > 0)) void reload();
+  }, [run.status, okSteps, reload]);
 
   const view = useMemo<AssistantView>(
     () => ({

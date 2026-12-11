@@ -116,6 +116,31 @@ export const navigateArgs = z
     path: ["project_id"],
   });
 
+/** `plan_blocks` arguments (T36): commitments with a date and a number of hours. */
+export const planBlocksArgs = z
+  .strictObject({
+    commitments: z
+      .array(
+        z.strictObject({
+          title: z.string().min(1, "Dime qué hay que preparar.").max(200),
+          due_date: dateOnly,
+          hours: z.number().min(1, "Al menos una hora.").max(24),
+          space_id: z.string().min(1).optional(),
+          project_id: z.string().min(1).nullable().optional(),
+          item_id: z.string().min(1).nullable().optional(),
+        }),
+      )
+      .min(1)
+      .max(6),
+    daily_max_hours: z.number().min(1).max(8).optional(),
+    start_hour: z.number().int().min(5).max(12).optional(),
+    end_hour: z.number().int().min(14).max(23).optional(),
+  })
+  .refine(
+    (args) => args.start_hour === undefined || args.end_hour === undefined || args.start_hour < args.end_hour,
+    "La jornada debe terminar después de empezar.",
+  );
+
 /** `run_workflow` arguments (T24): a saved workflow plus the values its variables need. */
 export const runWorkflowArgs = z.strictObject({
   workflow_id: z.string().min(1),
@@ -191,6 +216,7 @@ export const itemsResponseSchema = z.object({
       status: z.string(),
       due_date: z.string().nullable().optional(),
       starts_at: z.string().nullable().optional(),
+      ends_at: z.string().nullable().optional(),
       project_id: z.string().nullable().optional(),
     }),
   ),

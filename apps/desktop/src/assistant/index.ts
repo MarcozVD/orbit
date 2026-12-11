@@ -60,6 +60,8 @@ export type { VoiceInput } from "./useVoiceInput.ts";
 
 export { lastNavigation, requestNavigation, subscribeNavigation } from "./navigation.ts";
 export type { AssistantNavigation } from "./navigation.ts";
+export { allowedWindows, dayKey, localDay, nextChunk, planWork } from "./planning.ts";
+export type { BusyInterval, PlanCommitment, PlanInput, PlanResult, PlannedBlock, QuietHours, UnscheduledCommitment } from "./planning.ts";
 export { encodeWav, mergeSamples, startLiveVoice } from "./voiceLive.ts";
 export type { LiveVoice, LiveVoiceOptions } from "./voiceLive.ts";
 
