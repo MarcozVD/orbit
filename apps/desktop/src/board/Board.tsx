@@ -8,12 +8,13 @@ import { ItemSheet } from "../components/ItemSheet.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { pluralize } from "../lib/vocabulary.ts";
 import { BoardContext, type BoardApi, type NewItemDefaults } from "./BoardContext.tsx";
-import { CATALOG, MODULE_TITLES, ROOT, defaultBoard, loadLayout, nextPanelId, resetLayout, saveLayout, type ModuleKey, type PanelParams } from "./layouts.ts";
+import { CATALOG, MODULE_TITLES, ROOT, defaultBoard, loadLayout, nextPanelId, resetLayout, saveLayout, type ModuleKey, type PanelParams, type PanelSpec } from "./layouts.ts";
 import { ModuleBody } from "./modules.tsx";
 import { NoticeBridge } from "./NoticeBridge.tsx";
 
 const NARROW = "(max-width: 1023px)";
 const COMPONENT = "module";
+const BUILD_STEP_MS = 220;
 
 /** Tab title of a module, with the profile's own words (proceso, materia…). */
 export function titleFor(params: PanelParams, spaces: Space[], profile: Profile | null): string {
@@ -90,7 +91,7 @@ export interface BoardHandle {
 }
 
 /** The one board (D34): dockview with every module as a panel. Keyed by profile id by its parent. */
-export function Board({ handleRef }: { handleRef: { current: BoardHandle | null } }) {
+export function Board({ handleRef, animateBuild = false }: { handleRef: { current: BoardHandle | null }; animateBuild?: boolean }) {
   const { profile, spaces } = useOrbit();
   const [api, setApi] = useState<DockviewApi | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -102,10 +103,17 @@ export function Board({ handleRef }: { handleRef: { current: BoardHandle | null 
 
   const titleOf = useCallback((params: PanelParams) => titleFor(params, spaces, profile), [spaces, profile]);
 
-  const applyDefaults = useCallback(
-    (a: DockviewApi) => {
-      a.clear();
-      for (const spec of defaultBoard(profile?.kind, spaces)) {
+  // Step timers check `mounted` instead of being cleared: React's dev double-mount would cancel them.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const addSpec = useCallback(
+    (a: DockviewApi, spec: PanelSpec) => {
         a.addPanel({
           id: spec.id,
           component: COMPONENT,
@@ -117,9 +125,35 @@ export function Board({ handleRef }: { handleRef: { current: BoardHandle | null 
           ...(spec.size?.width ? { initialWidth: spec.size.width } : {}),
           ...(spec.size?.height ? { initialHeight: spec.size.height } : {}),
         });
-      }
     },
-    [profile?.kind, spaces, titleOf],
+    [titleOf],
+  );
+
+  const applyDefaults = useCallback(
+    (a: DockviewApi) => {
+      a.clear();
+      for (const spec of defaultBoard(profile?.kind, spaces)) addSpec(a, spec);
+    },
+    [addSpec, profile?.kind, spaces],
+  );
+
+  /** The modules of the home board appear one by one (200 ms apart; all at once if motion is reduced). */
+  const buildInView = useCallback(
+    (a: DockviewApi) => {
+      a.clear();
+      const specs = defaultBoard(profile?.kind, spaces);
+      specs.forEach((spec, i) => {
+        window.setTimeout(() => {
+          if (!mounted.current) return;
+          addSpec(a, spec);
+          if (i === specs.length - 1) {
+            loading.current = false;
+            saveLayout(window.localStorage, profileId, a.toJSON());
+          }
+        }, i * BUILD_STEP_MS);
+      });
+    },
+    [addSpec, profile?.kind, profileId, spaces],
   );
 
   const mergeIntoTabs = useCallback((a: DockviewApi) => {
@@ -144,15 +178,18 @@ export function Board({ handleRef }: { handleRef: { current: BoardHandle | null 
           restored = false;
         }
       }
-      if (!restored) applyDefaults(a);
-      loading.current = false;
+      if (!restored && animateBuild && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) buildInView(a);
+      else {
+        if (!restored) applyDefaults(a);
+        loading.current = false;
+      }
       a.onDidLayoutChange(() => {
         if (!loading.current && !narrow.current) saveLayout(window.localStorage, profileId, a.toJSON());
       });
       if (window.matchMedia(NARROW).matches) mergeIntoTabs(a);
       setApi(a);
     },
-    [applyDefaults, mergeIntoTabs, profileId],
+    [animateBuild, applyDefaults, buildInView, mergeIntoTabs, profileId],
   );
 
   // Under 1024 px the modules become tabs; going back to wide restores the arrangement.

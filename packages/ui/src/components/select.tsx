@@ -6,7 +6,7 @@ export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttrib
   ({ className, ...props }, ref) => (
     <select
       ref={ref}
-      className={cn("h-10 w-full cursor-pointer rounded-control border border-border bg-surface px-3 text-sm", className)}
+      className={cn("h-10 w-full cursor-pointer rounded-field border border-border bg-surface px-3 text-sm", className)}
       {...props}
     />
   ),
@@ -18,7 +18,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
     <textarea
       ref={ref}
       className={cn(
-        "min-h-20 w-full rounded-control border border-border bg-surface px-3 py-2 text-sm placeholder:text-muted-foreground",
+        "min-h-20 w-full rounded-field border border-border bg-surface px-3 py-2 text-sm placeholder:text-muted-foreground",
         className,
       )}
       {...props}

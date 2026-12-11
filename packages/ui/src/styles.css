@@ -38,9 +38,10 @@
   --sky-from: #2a5ce6;
   --sky-via: #8eaaf0;
   --sky-to: #ffffff;
-  --radius-frame: 3px;
-  --radius-card: 3px;
-  --radius-control: 2px;
+  --radius-frame: 8px;
+  --radius-card: 8px;
+  --radius-control: 8px;
+  --radius-field: 6px;
 }
 .dark {
   --background: #141416;
@@ -88,6 +89,7 @@
   --radius-frame: var(--radius-frame);
   --radius-card: var(--radius-card);
   --radius-control: var(--radius-control);
+  --radius-field: var(--radius-field);
 }
 
 @layer base {
@@ -115,7 +117,7 @@
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
 
-/* Solid style (D34/D35): flat surfaces, 1 px low-contrast borders, 3 px modules, 2 px controls. */
+/* Solid style (D34/D35, corners per D37): flat surfaces, 1 px borders, 8 px buttons/modules/cards, 6 px fields and chips. */
 .dockview-theme-orbit {
   --dv-group-view-background-color: var(--surface);
   --dv-tabs-and-actions-container-background-color: var(--surface-2);
@@ -138,7 +140,7 @@
   --dv-edge-dock-indicator-color: var(--accent);
   --dv-sash-color: var(--background);
   --dv-active-sash-color: var(--accent);
-  --dv-border-radius: 3px;
+  --dv-border-radius: 8px;
   --dv-tab-border-radius: 0px;
   --dv-spacing-padding: 2px;
   --dv-floating-box-shadow: none;

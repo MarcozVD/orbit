@@ -79,11 +79,26 @@ body,
   outline-offset: 1px;
 }
 .orbit-calendar .fc-button {
-  border-radius: 2px;
+  border-radius: 6px;
 }
 /* The Orbit theme draws its own focus ring on tabs and menu buttons. */
 .dockview-theme-orbit .dv-tab:focus-visible,
 .dockview-theme-orbit button:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
+}
+
+/* A module arriving on the board: a short, sober fade (switched off by prefers-reduced-motion). */
+@keyframes orbit-module-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.orbit-panel {
+  animation: orbit-module-in 180ms ease-out;
 }
