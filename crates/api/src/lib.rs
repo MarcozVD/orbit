@@ -3,7 +3,7 @@ mod routes;
 mod security;
 mod token;
 
-pub use token::{new_token, read_or_create_token, write_private_file};
+pub use token::{new_token, read_or_create_token, read_token, write_private_file};
 
 use std::{
     net::Ipv4Addr,
