@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { AppShell, AssistantLauncher, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
+import { AppShell, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
 import { Bot, Hash, Inbox, LayoutDashboard, Moon, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Sun, Sunrise } from "lucide-react";
 import { insideTauri } from "./api/config.ts";
+import { AssistantHost } from "./components/AssistantHost.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
 import { Board, type BoardHandle } from "./board/Board.tsx";
 import { CATALOG, MODULE_TITLES } from "./board/layouts.ts";
@@ -98,7 +99,7 @@ function Workspace({ dark, onToggleDark }: { dark: boolean; onToggleDark: () => 
           </div>
         </div>
       </AppShell>
-      <AssistantLauncher dark={dark} unavailable={t("assistant.none")} />
+      <AssistantHost dark={dark} />
       <NoticeHost dark={dark} position={position} titleBar={insideTauri()} />
     </>
   );
