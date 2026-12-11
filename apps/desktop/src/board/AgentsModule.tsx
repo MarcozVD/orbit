@@ -21,7 +21,7 @@ type Phase = { kind: "loading" } | { kind: "error"; offline: boolean } | { kind:
 
 const RUN_TONE = { done: "ok", failed: "danger", cancelled: "neutral", running: "accent", queued: "neutral", waiting_approval: "warn", waiting_answer: "warn" } as const;
 
-function QuestionCard({ question, onAnswered }: { question: Question; onAnswered: (q: Question) => void }) {
+function QuestionCard({ question, onAnswered, focus }: { question: Question; onAnswered: (q: Question) => void; focus?: boolean }) {
   const toast = useToast();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,7 +47,7 @@ function QuestionCard({ question, onAnswered }: { question: Question; onAnswered
   };
 
   return (
-    <li className="rounded-card border border-border bg-surface p-3" data-question-state={question.state}>
+    <li className={focus ? "rounded-card border border-accent bg-surface p-3 ring-1 ring-accent" : "rounded-card border border-border bg-surface p-3"} data-question-state={question.state} data-question-id={question.id}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-[13px] font-medium leading-snug">{question.text}</p>
         <Badge tone={pending ? "warn" : question.state === "answered" ? "ok" : "neutral"}>{tDynamic("question.state", question.state)}</Badge>
@@ -79,7 +79,7 @@ function QuestionCard({ question, onAnswered }: { question: Question; onAnswered
 }
 
 /** Agents module: the team's tasks by state and agent, recent runs per agent, and their questions. */
-export function AgentsModule() {
+export function AgentsModule({ questionId }: { questionId?: string } = {}) {
   const { selectedId, openItem } = useBoard();
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
 
@@ -106,6 +106,15 @@ export function AgentsModule() {
   const agents = useMemo(() => runsByAgent(data?.runs ?? []), [data]);
   const questions = useMemo(() => sortQuestions(data?.questions ?? []), [data]);
 
+  // Opened from a desktop notification: bring the question into view once it is on screen.
+  useEffect(() => {
+    if (!questionId) return;
+    const target = [...document.querySelectorAll<HTMLElement>("[data-question-id]")].find(
+      (element) => element.dataset.questionId === questionId,
+    );
+    target?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [questionId, phase]);
+
   if (phase.kind === "loading") return <LoadingBlock />;
   if (phase.kind === "error") return <ErrorBlock offline={phase.offline} onRetry={() => void load(false)} />;
   if (!data || (data.items.length === 0 && data.runs.length === 0 && data.questions.length === 0)) {
@@ -122,7 +131,7 @@ export function AgentsModule() {
           <h2 className="label-mono mb-2">{t("agents.questions")}</h2>
           <ul className="flex flex-col gap-2">
             {questions.map((q) => (
-              <QuestionCard key={q.id} question={q} onAnswered={replace} />
+              <QuestionCard key={q.id} question={q} onAnswered={replace} focus={q.id === questionId} />
             ))}
           </ul>
         </section>
@@ -190,3 +199,4 @@ export function AgentsModule() {
     </div>
   );
 }
+

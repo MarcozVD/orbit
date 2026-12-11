@@ -78,11 +78,17 @@ export const scheduleBlockArgs = z
     "El bloque debe terminar después de empezar.",
   );
 
-/** `schedule_reminder` arguments (tool returns "not available yet" until T9). */
-export const scheduleReminderArgs = z.strictObject({
-  title: z.string().min(1).max(300).optional(),
-  due_date: dateOnly.optional(),
-});
+/** `schedule_reminder` arguments: a reminder at a concrete time or within N minutes. */
+export const scheduleReminderArgs = z
+  .strictObject({
+    title: z.string().min(1, "Dime de qué te aviso.").max(200),
+    at: timestamp.optional(),
+    in_minutes: z.number().int().min(1).max(24 * 60).optional(),
+  })
+  .refine(
+    (args) => (args.at === undefined) !== (args.in_minutes === undefined),
+    "Indica la hora del recordatorio o dentro de cuántos minutos.",
+  );
 
 /** `list_today` arguments: nothing to ask, the server decides what "today" means. */
 export const listTodayArgs = z.strictObject({});
@@ -119,6 +125,18 @@ export const projectsResponseSchema = z.object({
       space_id: z.string().min(1),
     }),
   ),
+});
+
+/** Minimal shape of a space we trust from `GET /api/spaces`. */
+export const spacesResponseSchema = z.object({
+  spaces: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        name: z.string(),
+      }),
+    )
+    .min(1, "No hay espacios donde guardar el recordatorio."),
 });
 
 /** Minimal shape of an item we trust from `POST /api/items`. */

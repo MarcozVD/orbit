@@ -196,7 +196,7 @@ export function ModuleBody({ params }: { params: PanelParams }) {
     case "calculator":
       return <CalculatorModule />;
     case "agents":
-      return <AgentsModule />;
+      return <AgentsModule questionId={params.questionId} />;
     default:
       return <ViewHeader title="" />;
   }

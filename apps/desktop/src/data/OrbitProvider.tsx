@@ -101,10 +101,14 @@ export function OrbitProvider({ children }: { children: ReactNode }) {
     void reload();
     const timer = window.setInterval(() => void reload(), REFRESH_MS);
     const onFocus = () => void reload();
+    const onRefresh = () => void reload();
     window.addEventListener("focus", onFocus);
+    // Notices responded from the answer card ask for an immediate refresh (T22).
+    window.addEventListener("orbit:refresh", onRefresh);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("orbit:refresh", onRefresh);
     };
   }, [reload]);
 

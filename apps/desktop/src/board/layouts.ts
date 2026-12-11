@@ -20,6 +20,8 @@ export interface PanelParams {
   spaceId?: string;
   /** List: filter by project. */
   projectId?: string;
+  /** Agents: question to bring into view when the module opens from a notification. */
+  questionId?: string;
 }
 
 export interface PanelSpec {
@@ -115,6 +117,22 @@ export function loadLayout(store: KeyValueStore, profileId: string): unknown | n
 
 export function resetLayout(store: KeyValueStore, profileId: string): void {
   store.removeItem(storageKey(profileId));
+}
+
+export interface TargetModule {
+  module: ModuleKey;
+  params?: Partial<PanelParams>;
+}
+
+/**
+ * Where a notice target opens: `space:<id>` → kanban, `agents:<questionId>` → the agents module
+ * focused on that question, `inbox` → the inbox (the old default was the day plan).
+ */
+export function moduleForTarget(target: string): TargetModule {
+  if (target.startsWith("space:")) return { module: "kanban", params: { spaceId: target.slice(6) } };
+  if (target.startsWith("agents:")) return { module: "agents", params: { questionId: target.slice(7) } };
+  if (target === "inbox") return { module: "inbox" };
+  return { module: "plan" };
 }
 
 /**

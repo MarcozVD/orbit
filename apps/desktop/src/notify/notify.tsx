@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { sileo, Toaster } from "sileo";
 import "sileo/styles.css";
+import { AnswerCards } from "./AnswerCards.tsx";
 import type { Notice } from "./mapping.ts";
 import { positionForWidth, type NoticePosition } from "./position.ts";
 
@@ -91,6 +92,7 @@ export function NoticeHost({ dark, position, titleBar }: { dark: boolean; positi
         theme={dark ? "dark" : "light"}
         offset={{ top: titleBar ? 44 : 12, bottom: 60, right: 16, left: 64 }}
       />
+      <AnswerCards />
       <LiveRegion />
     </>
   );

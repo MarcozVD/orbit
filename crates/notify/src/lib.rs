@@ -8,7 +8,7 @@ pub use channel::{Delivery, InApp, NoticeChannel};
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveTime, Timelike, Utc};
-use orbit_core::{Actor, ActorKind, Item, ItemKind, Notice, NoticeAnswer, ProposedBlock};
+use orbit_core::{Actor, ActorKind, Item, ItemKind, ItemStatus, Notice, NoticeAnswer, ProposedBlock};
 use plan::{deadlines, Board, Planner};
 use rules::Calendar;
 use serde_json::Value;
@@ -165,7 +165,48 @@ impl<C: NoticeChannel> Engine<C> {
                 }
             }
         }
+        if !quiet {
+            self.reminders(&mut sent, local, manual).await?;
+        }
         Ok(sent)
+    }
+
+    /// Reminders are items of kind `reminder` with a `starts_at`; the engine delivers each one
+    /// once when its time arrives (within a short grace window) and respects quiet hours.
+    async fn reminders(
+        &self,
+        sent: &mut Vec<Notice>,
+        local: DateTime<FixedOffset>,
+        manual: bool,
+    ) -> store::Result<()> {
+        let items = self
+            .store
+            .items(ItemFilter {
+                kind: Some(ItemKind::Reminder),
+                ..ItemFilter::default()
+            })
+            .await?;
+        for item in items {
+            if matches!(item.status, ItemStatus::Done | ItemStatus::Cancelled) {
+                continue;
+            }
+            let Some(at) = item
+                .starts_at
+                .as_deref()
+                .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+            else {
+                continue;
+            };
+            let elapsed = local.signed_duration_since(at);
+            if elapsed.num_seconds() < 0 || elapsed.num_seconds() > REMINDER_GRACE_SECONDS {
+                continue;
+            }
+            let notice = messages::reminder(&item, at.with_timezone(&self.zone), local);
+            let key = format!("reminder:{}", item.id);
+            self.deliver(sent, notice, local.date_naive(), &key, manual)
+                .await?;
+        }
+        Ok(())
     }
 
     async fn deliver(
@@ -327,6 +368,9 @@ impl<C: NoticeChannel> Engine<C> {
         })
     }
 }
+
+/// A reminder missed while the app was closed is still delivered within this window.
+const REMINDER_GRACE_SECONDS: i64 = 10 * 60;
 
 fn minute(time: NaiveTime) -> u32 {
     time.hour() * 60 + time.minute()
