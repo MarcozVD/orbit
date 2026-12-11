@@ -93,11 +93,11 @@ const findProject: AssistantTool = {
   mutates: false,
   label: "Buscando el proceso o proyecto",
   description:
-    "Encuentra un proceso, proyecto o materia por su nombre. Úsalo antes de crear actuaciones cuando la persona mencione un caso concreto (por ejemplo, «el proceso Pérez»). Devuelve id, nombre y espacio.",
+    "Busca un proceso, proyecto o materia por su nombre. Devuelve id, nombre y espacio.",
   parameters: {
     type: "object",
     properties: {
-      query: { type: "string", description: "Nombre o parte del nombre a buscar." },
+      query: { type: "string", description: "Nombre o parte del nombre." },
     },
     required: ["query"],
     additionalProperties: false,
@@ -130,30 +130,15 @@ const createItem: AssistantTool = {
   mutates: true,
   label: "Creando la actuación",
   description:
-    "Crea un ítem (actuación, entrega, tarea). Si ya se calculó un vencimiento en esta conversación, la fecha se adjunta sola; también puedes pasarla en 'due_date'.",
+    "Crea una actuación, entrega o tarea. Si ya calculaste un vencimiento, la fecha se adjunta sola.",
   parameters: {
     type: "object",
     properties: {
-      title: { type: "string", description: "Título breve del ítem." },
-      space_id: { type: "string", description: "Espacio donde vive el ítem." },
-      kind: {
-        type: "string",
-        enum: ["task", "event", "deadline", "note", "milestone", "reminder", "time_block"],
-        description: "Tipo de ítem; por defecto 'task'.",
-      },
-      project_id: { type: ["string", "null"], description: "Proyecto o proceso al que pertenece." },
-      due_date: { type: ["string", "null"], description: "Fecha de vencimiento AAAA-MM-DD." },
-      description: { type: ["string", "null"], description: "Detalle o nota." },
-      estimated_minutes: {
-        type: ["integer", "null"],
-        description: "Duración estimada en minutos.",
-      },
-      priority: {
-        type: "string",
-        enum: ["low", "medium", "high", "urgent"],
-        description: "Prioridad; por defecto 'medium'.",
-      },
-      tags: { type: "array", items: { type: "string" }, description: "Etiquetas." },
+      title: { type: "string" },
+      space_id: { type: "string", description: "Espacio donde vive." },
+      kind: { type: "string", enum: ["task", "event", "deadline", "note", "milestone", "reminder", "time_block"] },
+      project_id: { type: ["string", "null"] },
+      due_date: { type: ["string", "null"], description: "AAAA-MM-DD." },
     },
     required: ["title", "space_id"],
     additionalProperties: false,
@@ -203,25 +188,14 @@ const computeDeadline: AssistantTool = {
   mutates: true,
   label: "Calculando el vencimiento",
   description:
-    "Calcula un vencimiento con el motor de reglas de la profesión (por ejemplo, reposición del art. 318 CGP). Devuelve la fecha y la explicación para mostrar a la persona.",
+    "Calcula un vencimiento con las reglas de la profesión (p. ej. reposición art. 318 CGP). Devuelve fecha y explicación.",
   parameters: {
     type: "object",
     properties: {
-      start_date: {
-        type: "string",
-        description: "Día desde el que corre el término, AAAA-MM-DD.",
-      },
-      rule_id: {
-        type: "string",
-        description: "Regla a aplicar, por ejemplo 'co.cgp.318.reposicion'.",
-      },
-      amount: { type: "integer", description: "Cantidad de unidades (opcional si hay regla)." },
-      unit: {
-        type: "string",
-        enum: ["business_days", "calendar_days", "months"],
-        description: "Unidad del conteo.",
-      },
-      calendar: { type: "string", description: "Calendario de festivos, p. ej. 'co-judicial'." },
+      start_date: { type: "string", description: "AAAA-MM-DD." },
+      rule_id: { type: "string", description: "p. ej. co.cgp.318.reposicion" },
+      amount: { type: "integer" },
+      unit: { type: "string", enum: ["business_days", "calendar_days", "months"] },
     },
     required: ["start_date"],
     additionalProperties: false,
@@ -275,16 +249,14 @@ const scheduleBlock: AssistantTool = {
   mutates: true,
   label: "Reservando el bloque de trabajo",
   description:
-    "Reserva un bloque de tiempo (time_block) para trabajar antes del vencimiento. Indica inicio y fin en ISO 8601 con zona.",
+    "Reserva un bloque (time_block) para trabajar antes del vencimiento. Inicio y fin en ISO 8601 con zona.",
   parameters: {
     type: "object",
     properties: {
-      starts_at: { type: "string", description: "Inicio en ISO 8601, p. ej. 2026-12-10T09:00:00-05:00." },
-      ends_at: { type: "string", description: "Fin en ISO 8601." },
-      title: { type: "string", description: "Título del bloque; opcional." },
-      space_id: { type: "string", description: "Espacio; por defecto el del proyecto encontrado." },
-      project_id: { type: ["string", "null"], description: "Proyecto o proceso relacionado." },
-      source_item_id: { type: ["string", "null"], description: "Ítem que origina el bloque." },
+      starts_at: { type: "string", description: "ISO 8601, p. ej. 2026-12-10T09:00:00-05:00." },
+      ends_at: { type: "string", description: "ISO 8601." },
+      title: { type: "string" },
+      space_id: { type: "string", description: "Por defecto, el del proyecto." },
     },
     required: ["starts_at", "ends_at"],
     additionalProperties: false,
@@ -337,19 +309,13 @@ const scheduleReminder: AssistantTool = {
   mutates: true,
   label: "Programando el recordatorio",
   description:
-    "Programa un recordatorio que llega como aviso de escritorio de Orbit y queda como ítem en la app. Usa 'in_minutes' cuando la persona diga «en 2 minutos» o 'at' con la hora exacta en ISO 8601 con zona.",
+    "Programa un recordatorio (aviso de escritorio). Usa in_minutes («en 2 minutos») o at (ISO 8601 con zona).",
   parameters: {
     type: "object",
     properties: {
-      title: { type: "string", description: "De qué avisar, en una frase." },
-      at: {
-        type: "string",
-        description: "Hora exacta del recordatorio, ISO 8601 con zona, p. ej. 2026-12-11T09:00:00-05:00.",
-      },
-      in_minutes: {
-        type: "integer",
-        description: "Dentro de cuántos minutos (1–1440).",
-      },
+      title: { type: "string", description: "De qué avisar." },
+      at: { type: "string", description: "ISO 8601 con zona." },
+      in_minutes: { type: "integer", description: "Minutos (1–1440)." },
     },
     required: ["title"],
     additionalProperties: false,
@@ -418,8 +384,7 @@ const listSpaces: AssistantTool = {
   name: "list_spaces",
   mutates: false,
   label: "Buscando el espacio",
-  description:
-    "Lista los espacios de Orbit (id y nombre). Úsalo cuando falte el espacio para crear un ítem o un bloque; elige el que corresponda al pedido.",
+  description: "Lista los espacios (id y nombre) cuando falte el espacio.",
   parameters: { type: "object", properties: {}, additionalProperties: false },
   schema: z.strictObject({}),
   async run(_rawArgs, context) {
@@ -434,15 +399,12 @@ const runWorkflow: AssistantTool = {
   mutates: false,
   label: "Proponiendo el flujo",
   description:
-    "Propone un flujo guardado para que la persona lo ejecute. No ejecuta pasos: llama a esta herramienta con las variables y la app muestra una tarjeta con «Ejecutar»; solo ese clic ejecuta. No pidas confirmación por texto ni vuelvas a llamar a la herramienta para confirmar.",
+    "Propone un flujo guardado; la app muestra «Ejecutar» y solo ese clic lo ejecuta. No ejecutes pasos tú.",
   parameters: {
     type: "object",
     properties: {
-      workflow_id: { type: "string", description: "Id (o nombre) del flujo guardado." },
-      variables: {
-        type: "object",
-        description: "Valores para {{titulo}}, {{fecha}}, {{proceso}}…",
-      },
+      workflow_id: { type: "string", description: "Id o nombre del flujo." },
+      variables: { type: "object", description: "Valores de {{titulo}}, {{fecha}}…" },
     },
     required: ["workflow_id"],
     additionalProperties: false,
@@ -480,22 +442,17 @@ const navigate: AssistantTool = {
   mutates: false,
   label: "Cambiando de vista",
   description:
-    "Lleva a la persona a otra parte de Orbit mientras trabajas. Usa calendario para enseñar la agenda; espacio (con space_id) para su tablero, que es donde viven el kanban, los proyectos y los flujos; proyecto (con project_id) para uno concreto; bandeja, agentes, configuracion o inicio. Añade item_id solo si quieres resaltar algo que acabas de crear o encontrar.",
+    "Abre otra parte de Orbit: calendario, espacio (con space_id), proyecto (con project_id), bandeja, agentes, configuracion o inicio. Añade item_id para resaltar algo.",
   parameters: {
     type: "object",
     properties: {
       view: {
         type: "string",
         enum: ["inicio", "calendario", "bandeja", "agentes", "espacio", "proyecto", "configuracion"],
-        description: "Parte de Orbit que se abre.",
       },
-      space_id: { type: "string", description: "Espacio, cuando view es 'espacio'." },
-      project_id: { type: "string", description: "Proyecto, cuando view es 'proyecto'." },
-      item_id: { type: "string", description: "Ítem que se resalta al llegar." },
-      spoken: {
-        type: "string",
-        description: "Frase corta y llana para la persona, p. ej. «Abrí tu calendario».",
-      },
+      space_id: { type: "string", description: "Con 'espacio'." },
+      project_id: { type: "string", description: "Con 'proyecto'." },
+      item_id: { type: "string", description: "Para resaltar." },
     },
     required: ["view"],
     additionalProperties: false,
@@ -545,30 +502,27 @@ const planBlocks: AssistantTool = {
   mutates: true,
   label: "Armando el plan",
   description:
-    "Reparte varios bloques de trabajo de 1–2 h antes de una o más fechas (examen, entrega, audiencia, vencimiento), sin chocar con clases, eventos ni bloques que ya existan, fuera de las horas de silencio (22:00–07:00) y con un tope diario. Crea el pendiente de cada fecha si no existe. Úsala cuando pidan preparar algo que necesita varias horas o cuando haya dos fechas; no crees esos bloques uno a uno. Si no cabe, lo dice y propone lo que sí cabe.",
+    "Reparte bloques de 1–2 h antes de una o más fechas, sin chocar con clases, eventos ni bloques, fuera de 22:00–07:00 y con tope diario. Úsala cuando haya varias horas de preparación o dos fechas; no crees esos bloques uno a uno.",
   parameters: {
     type: "object",
     properties: {
       commitments: {
         type: "array",
-        description: "Fechas a preparar, con las horas de trabajo que necesita cada una.",
+        description: "Fechas a preparar con sus horas.",
         items: {
           type: "object",
           properties: {
-            title: { type: "string", description: "Qué hay que preparar (parcial, entrega, audiencia…)." },
+            title: { type: "string", description: "Qué preparar (parcial, entrega, audiencia…)." },
             due_date: { type: "string", description: "Fecha límite AAAA-MM-DD." },
-            hours: { type: "number", description: "Horas de trabajo, de 1 a 24." },
-            space_id: { type: "string", description: "Espacio; si falta se usa el del contexto." },
-            project_id: { type: ["string", "null"], description: "Proyecto o materia." },
-            item_id: { type: ["string", "null"], description: "Pendiente existente, si ya está creado." },
+            hours: { type: "number", description: "Horas, de 1 a 24." },
+            space_id: { type: "string", description: "Espacio; si falta, el del contexto." },
+            project_id: { type: ["string", "null"] },
           },
           required: ["title", "due_date", "hours"],
           additionalProperties: false,
         },
       },
-      daily_max_hours: { type: "number", description: "Tope de horas nuevas por día; 4 como máximo." },
-      start_hour: { type: "integer", description: "Hora en que empieza la jornada; por defecto 8." },
-      end_hour: { type: "integer", description: "Hora en que termina la jornada; por defecto 22." },
+      daily_max_hours: { type: "number", description: "Tope de horas nuevas por día; 4 máx." },
     },
     required: ["commitments"],
     additionalProperties: false,
@@ -750,18 +704,26 @@ const planBlocks: AssistantTool = {
       ...(createdDeadlines.length > 0 ? [`Pendientes creados: ${createdDeadlines.map((title) => `«${title}»`).join(", ")}.`] : []),
     ].join("\n");
 
+    // `spoken` and `message` go first so a compact history keeps the human summary even if the
+    // rest of the payload is trimmed for the next round-trip (T37).
     return {
+      spoken,
+      message,
+      blocks: blocks.map((block) => ({
+        item_id: block.item_id,
+        title: block.title,
+        start: block.start,
+        end: block.end,
+        minutes: block.minutes,
+      })),
       commitments: checked.map((entry) => ({
         item_id: entry.itemId,
         title: entry.input.title,
         due_date: entry.input.due_date,
         created: createdDeadlines.includes(entry.input.title),
       })),
-      blocks,
       unscheduled: plan.unscheduled,
       ignored_duplicates: args.commitments.length - inputs.length,
-      spoken,
-      message,
     };
   },
 };
@@ -770,7 +732,7 @@ const listToday: AssistantTool = {
   name: "list_today",
   mutates: false,
   label: "Revisando lo de hoy",
-  description: "Lista los ítems que vencen o empiezan hoy.",
+  description: "Lista lo que vence o empieza hoy.",
   parameters: { type: "object", properties: {}, additionalProperties: false },
   schema: listTodayArgs,
   async run(rawArgs, context) {
@@ -813,5 +775,74 @@ export function toolDefinitions(tools: AssistantTool[] = ASSISTANT_TOOLS): ToolD
       parameters: tool.parameters,
     },
   }));
+}
+
+/** What the app knows before a run, so the model only sees the tools the context needs (T37). */
+export interface ToolSelectionOptions {
+  /** `ProfileKind` of the active profile (lawyer, student, accountant…). */
+  profileKind?: string | null;
+  /** Rules of the profile; a lawyer has them, so the deadline tools always make sense. */
+  ruleIds?: string[] | null;
+  /** Whether the profile already has saved workflows (`run_workflow`). */
+  hasWorkflows?: boolean;
+  /** Whether the spaces are already listed in the system prompt (`list_spaces` then adds nothing). */
+  hasSpaces?: boolean;
+  /** What the person asked, to notice "planea", "vence", "hoy"… */
+  prompt?: string;
+}
+
+/** Words that call for the deadline/block tools even outside a profile with rules. */
+const DEADLINE_INTENT =
+  /(venc|plazo|t[eé]rmino|reposici|recurso|auto|notific|audiencia|demanda|contestaci|traslado|d[ií]as?)/i;
+/** Words that call for the multi-date planner. */
+const PLAN_INTENT = /(plan|prepar|parcial|examen|entrega|estudi|repas|proyecto|dos fechas|varias fechas)/i;
+/** Words that make `list_today` useful. */
+const TODAY_INTENT = /\bhoy\b|\bmañana\b/i;
+/** Words that still justify a single working block. */
+const BLOCK_INTENT = /(bloque|calendario|agenda|reserva)/i;
+
+/**
+ * The subset of tools the model sees, by active profile and prompt (T37).
+ *
+ * Sending all ten verbose schemas on every round-trip pushed the demo over Groq's tokens per
+ * minute. A lawyer's chain needs the deadline tools; a student's needs the planner; the generic
+ * tools travel always. A tool that is not offered can never be called, so the selection is
+ * conservative: it only drops a tool when neither the profile nor the words point at it.
+ *
+ * HUECO: the "which tools does this prompt need" step is keyword based, not a model decision. An
+ * unusual phrasing outside the vocabulary of `DEADLINE_INTENT` / `PLAN_INTENT` could leave the
+ * model without a tool it wanted. Falling back to `ASSISTANT_TOOLS` the first time a run cannot
+ * finish is the way to close it; not needed for the demo's two chains (covered by tests).
+ */
+export function selectTools(options: ToolSelectionOptions = {}): AssistantTool[] {
+  const prompt = options.prompt ?? "";
+  const rules = options.ruleIds ?? [];
+  const kind = options.profileKind ?? "";
+  const deadlineDomain = rules.length > 0 || kind === "lawyer";
+  const wantsDeadline = deadlineDomain || DEADLINE_INTENT.test(prompt);
+  const wantsPlan = kind === "student" || PLAN_INTENT.test(prompt);
+  const wantsToday = TODAY_INTENT.test(prompt);
+  const wantsBlock = wantsDeadline || BLOCK_INTENT.test(prompt);
+
+  return ASSISTANT_TOOLS.filter((tool) => {
+    switch (tool.name) {
+      case "find_project":
+      case "compute_deadline":
+        return wantsDeadline;
+      case "schedule_block":
+        return wantsBlock;
+      case "plan_blocks":
+        return wantsPlan;
+      case "list_today":
+        return wantsToday;
+      case "list_spaces":
+        // With the spaces already in the system prompt, asking for them is a wasted round-trip.
+        return !options.hasSpaces;
+      case "run_workflow":
+        return Boolean(options.hasWorkflows);
+      default:
+        return true;
+    }
+  });
 }
 

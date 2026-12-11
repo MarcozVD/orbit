@@ -11,7 +11,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { AssistantApi } from "./api.ts";
 import { runAssistant } from "./loop.ts";
-import { ASSISTANT_TOOLS } from "./tools.ts";
+import { ASSISTANT_TOOLS, selectTools } from "./tools.ts";
 import type { AssistantArtifacts, AssistantStep, ChatProvider } from "./types.ts";
 import { planWorkflow, createIntent } from "./workflows/plan.ts";
 import { clearChainAttempt, chainSignature, draftFromChain, recordChainAttempt } from "./workflows/learn.ts";
@@ -59,6 +59,10 @@ export interface UseAssistantRunOptions {
   api: AssistantApi;
   /** Profile whose workflows are used (`orbit.workflows.<id>`). */
   profileId?: string;
+  /** Kind of the active profile: the model only gets the tools that context needs (T37). */
+  profileKind?: string | null;
+  /** Rules of the active profile; a lawyer's deadline tools always make sense (T37). */
+  ruleIds?: string[] | null;
   /** Storage override for tests. */
   storage?: Storage;
   /** Spaces of the profile, so the model can pick a `space_id`. */
@@ -88,7 +92,7 @@ function preview(draft: WorkflowDraft, kind: "escrito" | "aprendido", repeated: 
 
 /** Starts runs, shows the timeline and owns the workflow conversation. */
 export function useAssistantRun(options: UseAssistantRunOptions) {
-  const { provider, api, profileId, storage, maxSteps, now, spaces } = options;
+  const { provider, api, profileId, profileKind, ruleIds, storage, maxSteps, now, spaces } = options;
   const profile = profileId || "default";
   const store = useMemo<WorkflowStore>(
     () => createWorkflowStore(storage ?? localStorage, profile),
@@ -186,10 +190,20 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
 
       // 4. A normal run; afterwards, offer to learn the chain.
       try {
+        // Only the tools this profile and this prompt need (T37): every schema is re-sent on
+        // every round-trip, so the unused ones cost quota for nothing.
+        const tools = selectTools({
+          profileKind,
+          ruleIds,
+          hasWorkflows: store.list().length > 0,
+          hasSpaces: (spaces?.length ?? 0) > 0,
+          prompt,
+        });
         const result = await runAssistant({
           prompt,
           provider,
           api,
+          tools,
           maxSteps,
           now,
           signal: current.signal,
@@ -271,7 +285,7 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
         finish({ status: "error", error: message, answer: message, artifacts: {} });
       }
     },
-    [api, finish, maxSteps, now, profile, provider, spaces, storage, store],
+    [api, finish, maxSteps, now, profile, profileKind, provider, ruleIds, spaces, storage, store],
   );
 
   const cancel = useCallback(() => {

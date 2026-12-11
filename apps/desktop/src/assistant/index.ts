@@ -29,8 +29,22 @@ export type {
   UseAssistantRunOptions,
 } from "./useAssistantRun.ts";
 
-export { ASSISTANT_TOOLS, findTool, toolDefinitions, formatLocalDate } from "./tools.ts";
-export type { AssistantTool, ToolContext } from "./tools.ts";
+export {
+  ASSISTANT_TOOLS,
+  findTool,
+  selectTools,
+  toolDefinitions,
+  formatLocalDate,
+} from "./tools.ts";
+export type { AssistantTool, ToolContext, ToolSelectionOptions } from "./tools.ts";
+export {
+  estimateTokens,
+  messagesTokens,
+  requestTokens,
+  toolsTokens,
+  MAX_STEP3_RUN_TOKENS,
+  MAX_STEP3_TURN_TOKENS,
+} from "./budget.ts";
 
 export { WorkflowsModule } from "./WorkflowsModule.tsx";
 export { createWorkflowStore, workflowsKey } from "./workflows/store.ts";
