@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
-import { Bot, CalendarDays, CreditCard, FolderKanban, House, Inbox, LayoutGrid, Moon, MoreHorizontal, Plus, RotateCcw, Settings, Sun, Sunrise, User, Workflow } from "lucide-react";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, SidebarInset, SidebarProvider, ToastProvider, TooltipProvider, useToast } from "@orbit/ui";
+import { MoreHorizontal, RotateCcw } from "lucide-react";
 import type { Item } from "@orbit/shared";
 import { subscribeNavigation } from "./assistant/navigation.ts";
 import { WorkflowsModule } from "./assistant/WorkflowsModule.tsx";
@@ -9,14 +9,15 @@ import { NoticeBridge } from "./board/NoticeBridge.tsx";
 import { ViewScreen, type ViewHandle } from "./board/ViewScreen.tsx";
 import { addableModules } from "./board/view-layout.ts";
 import { MODULE_TITLES, isBoardSection, projectOf, spaceOf, type ModuleKey } from "./board/sections.ts";
-import { AssistantActivity, AssistantOrb, AssistantProvider } from "./components/AssistantHost.tsx";
+import { AssistantProvider, useAssistant } from "./components/AssistantHost.tsx";
 import { ItemSheet } from "./components/ItemSheet.tsx";
 import { NewProjectDialog } from "./components/NewProjectDialog.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
 import { LoadingBlock, gate } from "./components/States.tsx";
 import { OrbitProvider, useOrbit } from "./data/OrbitProvider.tsx";
 import { t } from "./i18n.ts";
-import { back, canBack, canForward, currentEntry, forward, prune, pushEntry, startHistory, type NavEntry } from "./lib/nav-history.ts";
+import { currentEntry, prune, pushEntry, startHistory, type NavEntry } from "./lib/nav-history.ts";
+import { loadMenu, saveMenu, type MenuView } from "./lib/menu.ts";
 import type { Command } from "./lib/palette.ts";
 import { NoticePopover, type NoticePopoverHandle } from "./notify/NoticePopover.tsx";
 import { NoticeHost, useNoticePosition } from "./notify/notify.tsx";
@@ -24,13 +25,15 @@ import { CommandPalette } from "./shell/CommandPalette.tsx";
 import { Kiosk } from "./shell/Kiosk.tsx";
 import { arrive, fadeTheme, slideWidth } from "./motion/index.ts";
 import { ViewTransition } from "./motion/ViewTransition.tsx";
-import { TopBar } from "./shell/TopBar.tsx";
+import { AppSidebar } from "./shell/AppSidebar.tsx";
+import { AssistantPanel } from "./shell/AssistantPanel.tsx";
+import { HeaderStrip } from "./shell/HeaderStrip.tsx";
 import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
 import { HomeView } from "./views/HomeView.tsx";
 
 const DARK_KEY = "orbit.dark";
-const noop = () => undefined;
-const DOTS = ["accent", "warn", "ok", "danger"] as const;
+const ASSISTANT_KEY = "orbit.assistant.open";
+const PANEL_WIDTH = 380;
 
 function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boolean) => void }) {
   const { phase, offline, profile, profiles, spaces, projects, items, reload, selectProfile } = useOrbit();
@@ -40,20 +43,25 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const notices = useRef<NoticePopoverHandle | null>(null);
   const [itemSheet, setItemSheet] = useState<{ item: Item | null } | null>(null);
   const openItem = (item: Item | null) => setItemSheet({ item });
-  const [collapsed, setCollapsed] = useState(false);
   const [history, setHistory] = useState(() => startHistory({ section: "home" }));
   const { section, questionId } = currentEntry(history);
   const [highlight, setHighlight] = useState<string | null>(null);
-  const go = useCallback((target: NavEntry) => {
-    if (target.section === "inbox") {
-      notices.current?.show();
-      return;
-    }
-    setHistory((h) => pushEntry(h, target));
-  }, []);
+  const go = useCallback((target: NavEntry) => setHistory((h) => pushEntry(h, target)), []);
+  // Notices about approvals land on the bell, where they are answered (T42 Q7).
+  const goFromNotice = useCallback((target: NavEntry) => (target.section === "inbox" ? notices.current?.show() : go(target)), [go]);
   const setSection = useCallback((id: string) => go({ section: id }), [go]);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const sidebar = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [assistantOpen, setAssistantOpen] = useState(() => window.localStorage.getItem(ASSISTANT_KEY) === "1");
+  const assistant = useAssistant();
+  const [menu, setMenuState] = useState<MenuView[]>([]);
+  useEffect(() => {
+    if (profile) setMenuState(loadMenu(window.localStorage, profile.id, profile.kind));
+  }, [profile]);
+  const setMenu = (views: MenuView[]) => {
+    setMenuState(views);
+    if (profile) saveMenu(window.localStorage, profile.id, views);
+  };
   const [newProjectSpace, setNewProjectSpace] = useState<string | null>(null);
   // `choosing`: the onboarding is open on purpose (re-choosing a trade).
   const [choosing, setChoosing] = useState(false);
@@ -106,46 +114,6 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   }, [highlight, section, items]);
 
   const inbox = items.filter((i) => i.status === "backlog" && i.kind !== "time_block").length;
-  const orderedSpaces = [...spaces].sort((a, b) => a.order - b.order);
-
-  const groups: NavGroupData[] = [
-    {
-      items: [
-        { id: "home", title: t("section.home"), icon: House },
-        { id: "today", title: t("section.today"), icon: Sunrise },
-        { id: "inbox", title: t("section.inbox"), icon: Inbox, badge: inbox || undefined },
-        { id: "workflows", title: t("section.workflows"), icon: Workflow },
-        { id: "calendar", title: t("section.calendar"), icon: CalendarDays },
-        { id: "agents", title: t("section.agents"), icon: Bot },
-      ],
-    },
-    {
-      heading: t("section.spaces"),
-      items: orderedSpaces.map<NavItemData>((s, i) => ({
-        id: `space:${s.id}`,
-        title: s.name,
-        dot: DOTS[i % DOTS.length],
-        selectable: true,
-        children: [
-          ...projects.filter((p) => p.space_id === s.id).map<NavItemData>((p) => ({ id: `project:${p.id}`, title: p.name, icon: FolderKanban })),
-          { id: `newproject:${s.id}`, title: t("section.newProject"), icon: Plus },
-        ],
-      })),
-    },
-  ];
-  const bottomItems: NavItemData[] = [
-    { id: "settings", title: t("section.settings"), icon: Settings },
-    { id: "about", title: t("section.about"), icon: User },
-    { id: "account", title: t("section.account"), icon: CreditCard },
-    { id: "theme", title: dark ? t("nav.light") : t("nav.dark"), icon: dark ? Sun : Moon },
-  ];
-
-  const onSelect = (id: string) => {
-    if (id === "theme") onSetDark(!dark);
-    else if (id.startsWith("newproject:")) setNewProjectSpace(id.slice(11));
-    else go({ section: id });
-  };
-
   const sectionTitle = (() => {
     const space = spaceOf(section);
     const project = projectOf(section);
@@ -170,13 +138,21 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
     setHistory((h) => prune(h, sectionExists));
   }, [spaces, projects, sectionExists]);
 
-  useEffect(() => slideWidth(sidebar.current, collapsed ? 0 : 260), [collapsed]);
+  // The assistant panel slides open on the right; its state survives a restart.
+  useEffect(() => {
+    slideWidth(panel.current, assistantOpen ? PANEL_WIDTH : 0);
+    window.localStorage.setItem(ASSISTANT_KEY, assistantOpen ? "1" : "0");
+  }, [assistantOpen]);
+  // When the assistant starts working (voice included), its panel shows what it does.
+  useEffect(() => {
+    if (assistant.thinking) setAssistantOpen(true);
+  }, [assistant.thinking]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
-        setPaletteOpen((v) => !v);
+        setAssistantOpen((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -222,15 +198,15 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   if (!blocked && (choosing || (phase === "ready" && !profile))) {
     return (
       <div className="flex h-full flex-col bg-background">
-        <TopBar minimal canBack={false} canForward={false} onBack={noop} onForward={noop} onHome={noop} onSearch={noop} sidebarCollapsed={false} onToggleSidebar={noop} />
+        <HeaderStrip minimal title="" assistantOpen={false} onToggleAssistant={() => undefined} notices={null} />
         <Onboarding profiles={profiles} onChoose={(id) => void choose(id)} />
       </div>
     );
   }
 
   let body: React.ReactNode = null;
-  if (blocked) body = <div className="h-full overflow-auto p-4">{blocked}</div>;
-  else if (section === "home") body = <HomeView />;
+  if (blocked) body = <div className="h-full overflow-auto p-6">{blocked}</div>;
+  else if (section === "home") body = <HomeView onGo={(id) => go({ section: id })} onOpenItem={openItem} onAsk={() => setAssistantOpen(true)} />;
   else if (profile && section === "agents") body = <AgentsView page questionId={questionId} selectedId={itemSheet?.item?.id} openItem={openItem} />;
   else if (profile && section === "workflows") body = <WorkflowsModule page />;
   else if (profile && isBoardSection(section)) body = <ViewScreen key={`${profile.id}:${section}`} section={section} handleRef={board} onNavigate={(id) => go({ section: id })} />;
@@ -238,76 +214,74 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   else if (section === "about") body = <AboutView onChangeTrade={() => setChoosing(true)} />;
   else if (section === "account") body = <AccountView />;
 
+  const space = spaceOf(section);
+  const project = projectOf(section);
+  const trail = project ? spaces.find((s) => s.id === projects.find((p) => p.id === project)?.space_id)?.name : space ? (profile?.name ?? undefined) : (profile?.name ?? undefined);
+
+  const viewMenu =
+    !blocked && isBoard ? (
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("view.menu")} className="text-muted-foreground" />}>
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t("board.add")}</DropdownMenuLabel>
+            {addableModules(profile?.id).map((key) => (
+              <DropdownMenuItem key={key} onClick={() => board.current?.addModule(key)}>
+                {MODULE_TITLES[key]}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t("palette.actions")}</DropdownMenuLabel>
+            <DropdownMenuItem onClick={() => board.current?.reset()}>
+              <RotateCcw className="size-4" /> {t("board.reset")}
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : null;
+
   return (
-    <>
-      <AppShell
-        titleBar={<TopBar
-            canBack={canBack(history)}
-            canForward={canForward(history)}
-            onBack={() => setHistory(back)}
-            onForward={() => setHistory(forward)}
-            onHome={() => go({ section: "home" })}
-            onSearch={() => setPaletteOpen(true)}
-            sidebarCollapsed={collapsed}
-            onToggleSidebar={() => setCollapsed((v) => !v)}
-            notices={<NoticePopover handleRef={notices} onOpenItem={openItem} />}
-          />}
-        sidebar={
-          <div ref={sidebar} className="h-full shrink-0 overflow-hidden" style={{ width: 260 }} inert={collapsed}>
-            <SidebarNav
-              groups={groups}
-              bottomItems={bottomItems}
-              activeId={section}
-              footerCard={{ title: t("nav.planTitle"), body: t("nav.planBody"), action: t("nav.planAction"), onAction: () => go({ section: "account" }) }}
-              onSelect={onSelect}
-              workspace={{
-                name: profile?.name ?? "Orbit",
-                subtitle: t("nav.activeProfile"),
-                options: profiles.map((p) => ({ id: p.id, name: p.name, disabled: !p.available, hint: p.available ? undefined : t("nav.soon") })),
-                onSelect: (id) => void choose(id),
-                footer: { label: t("profile.choose"), onClick: () => setChoosing(true) },
-              }}
-            />
-          </div>
-        }
-      >
-        <div className="flex h-full flex-col">
-          <div className="flex shrink-0 items-end gap-3 px-6 pb-3 pt-4">
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <LayoutGrid className="size-3.5" strokeWidth={1.75} />
-                <span className="truncate">{profile?.name ?? "Orbit"}</span>
-              </p>
-              <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight">{sectionTitle}</h1>
+    <TooltipProvider>
+      <SidebarProvider className="h-full min-h-0">
+        <AppSidebar
+          profile={profile}
+          profiles={profiles}
+          menu={menu}
+          spaces={spaces}
+          projects={projects}
+          items={items}
+          active={section}
+          dark={dark}
+          inboxCount={inbox}
+          onGo={(id) => go({ section: id })}
+          onSearch={() => setPaletteOpen(true)}
+          onChooseProfile={(id) => void choose(id)}
+          onChooseTrade={() => setChoosing(true)}
+          onNewProject={setNewProjectSpace}
+          onToggleTheme={() => onSetDark(!dark)}
+          onMenuChange={setMenu}
+        />
+        <SidebarInset className="min-h-0 min-w-0 overflow-hidden border border-border bg-surface relief">
+          <HeaderStrip
+            trail={trail}
+            title={sectionTitle}
+            actions={viewMenu}
+            assistantOpen={assistantOpen}
+            onToggleAssistant={() => setAssistantOpen((v) => !v)}
+            notices={<NoticePopover handleRef={notices} onOpenItem={openItem} onSeeAll={() => go({ section: "inbox" })} />}
+          />
+          <div className="flex min-h-0 flex-1">
+            <ViewTransition id={`${section}:${profile?.id ?? ""}`} className="min-h-0 min-w-0 flex-1">{body}</ViewTransition>
+            <div ref={panel} className="h-full shrink-0 overflow-hidden border-l border-border" style={{ width: assistantOpen ? PANEL_WIDTH : 0 }} inert={!assistantOpen}>
+              <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} dark={dark} />
             </div>
-            {!blocked && isBoard ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={t("view.menu")} />}>
-                  <MoreHorizontal />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel>{t("board.add").toUpperCase()}</DropdownMenuLabel>
-                    {addableModules(profile?.id).map((key) => (
-                      <DropdownMenuItem key={key} onClick={() => board.current?.addModule(key)}>
-                        {MODULE_TITLES[key]}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel>{t("palette.actions").toUpperCase()}</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => board.current?.reset()}>
-                      <RotateCcw className="size-4" /> {t("board.reset")}
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
           </div>
-          <ViewTransition id={`${section}:${profile?.id ?? ""}`} className="min-h-0 flex-1">{body}</ViewTransition>
-        </div>
-      </AppShell>
+        </SidebarInset>
+      </SidebarProvider>
       <NewProjectDialog
         spaceId={newProjectSpace}
         onClose={() => setNewProjectSpace(null)}
@@ -316,19 +290,18 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
           setSection(`project:${id}`);
         }}
       />
-      {section !== "home" ? <AssistantActivity /> : null}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} onRun={runCommand} />
       <Kiosk />
       <ItemSheet item={itemSheet?.item ?? null} open={itemSheet !== null} onOpenChange={(open) => { if (!open) setItemSheet(null); }} />
-      <AssistantOrb dark={dark} />
-      <NoticeBridge boardRef={board} navigate={go} section={section} />
+      <NoticeBridge boardRef={board} navigate={goFromNotice} section={section} />
       <NoticeHost dark={dark} position={position} titleBar />
-    </>
+    </TooltipProvider>
   );
 }
 
 export default function App() {
-  const [dark, setDark] = useState(() => window.localStorage.getItem(DARK_KEY) === "1");
+  // Dark is the default (T42 Q15); light stays one click away.
+  const [dark, setDark] = useState(() => window.localStorage.getItem(DARK_KEY) !== "0");
   useEffect(() => {
     fadeTheme();
     document.documentElement.classList.toggle("dark", dark);

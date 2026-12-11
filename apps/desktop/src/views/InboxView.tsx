@@ -5,6 +5,9 @@ import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { ItemCard } from "../components/ItemCard.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
+import { AnswerCards } from "../notify/AnswerCards.tsx";
+import { usePendingNotices, useWorkflowOffers } from "../notify/pending.ts";
+import { WorkflowOffers } from "../notify/WorkflowOffers.tsx";
 
 /** Inbox = everything that arrived and is still in `backlog`, waiting to be planned. */
 export function InboxView({ onOpenItem, compact = false }: { onOpenItem: (item: Item | null) => void; compact?: boolean }) {
@@ -13,6 +16,7 @@ export function InboxView({ onOpenItem, compact = false }: { onOpenItem: (item: 
   const pending = items.filter((i) => i.status === "backlog" && i.kind !== "time_block");
   const projectName = new Map(projects.map((p) => [p.id, p.name]));
   const spaceName = new Map(spaces.map((s) => [s.id, s.name]));
+  const approvals = usePendingNotices().length + useWorkflowOffers().length;
 
   return (
     <div>
@@ -30,6 +34,13 @@ export function InboxView({ onOpenItem, compact = false }: { onOpenItem: (item: 
           </GetStartedButton>
         }
       />}
+      {!compact && approvals > 0 ? (
+        <section className="mb-5 max-w-3xl space-y-2" aria-label={t("alerts.approvals")}>
+          <h3 className="text-[13px] font-medium">{t("alerts.approvals")}</h3>
+          <WorkflowOffers />
+          <AnswerCards />
+        </section>
+      ) : null}
       {pending.length === 0 ? (
         compact ? <p className="text-xs text-muted-foreground">{t("inbox.empty.title")}</p> : <EmptyBlock title={t("inbox.empty.title")} body={t("inbox.empty.body")} />
       ) : (

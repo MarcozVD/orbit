@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AnimatedAIChat, AssistantLauncher, type OrbState } from "@orbit/ui";
+import { AnimatedAIChat, type OrbState } from "@orbit/ui";
 import { createClient, ASSISTANT_CONFIG_EVENT, type AssistantStatus } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { OrbitApiClient, OrbitChatProvider, useAssistantRun, useVoiceInput } from "../assistant/index.ts";
@@ -176,7 +176,7 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
 }
 
 /**
- * One assistant for the whole app: the floating orb and the Chat module share this run (T5's
+ * One assistant for the whole app: the side panel and the Chat module share this run (T5's
  * `useAssistantRun`), so a question asked in one place shows its answer in the other.
  */
 export function AssistantProvider({ children }: { children: ReactNode }) {
@@ -201,11 +201,6 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The floating orb that opens the chat as a layer. */
-export function AssistantOrb({ dark }: { dark: boolean }) {
-  return <AssistantLauncher dark={dark} {...useContext(Ctx)} />;
-}
-
 /** The chat as a box of a board. */
 export function ChatModule() {
   return <AnimatedAIChat embedded {...useContext(Ctx)} />;
@@ -214,49 +209,4 @@ export function ChatModule() {
 /** Read the shared assistant from any view (Inicio, T34). */
 export function useAssistant(): AssistantView {
   return useContext(Ctx);
-}
-
-/**
- * The minimized timeline (T34): the last steps next to the orb, in plain language, while the
- * assistant works after leaving Inicio. No ids, tool names or payloads reach the screen.
- */
-export function AssistantActivity() {
-  const { thinking, steps, waiting } = useContext(Ctx);
-  if (!thinking && steps.length === 0) return null;
-  const latest = steps.slice(-3);
-  return (
-    <div
-      aria-live="polite"
-      className="fixed bottom-24 right-5 z-[1900] w-[19rem] rounded-card border border-border bg-card p-3 text-foreground"
-    >
-      <p className="label-mono mb-2 flex items-center gap-2 text-muted-foreground">
-        <span
-          className={thinking ? "size-1.5 animate-pulse rounded-full bg-brand" : "size-1.5 rounded-full bg-ok"}
-          aria-hidden
-        />
-        {waiting ? "Un momento" : thinking ? "Trabajando" : "Listo"}
-      </p>
-      {waiting ? (
-        <p className="text-[13px] leading-snug text-muted-foreground">{waiting}</p>
-      ) : (
-        <ol className="space-y-1.5 text-[13px] leading-snug">
-          {latest.map((step) => (
-            <li key={step.id} className="flex items-start gap-2">
-              <span
-                className={
-                  step.status === "error"
-                    ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-danger"
-                    : step.status === "ok"
-                      ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-ok"
-                      : "mt-1.5 size-1.5 shrink-0 animate-pulse rounded-full bg-brand"
-                }
-                aria-hidden
-              />
-              <span>{step.label}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  );
 }

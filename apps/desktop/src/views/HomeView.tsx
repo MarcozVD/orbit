@@ -1,294 +1,209 @@
 /**
- * Inicio (T34, D56): the assistant in the centre.
- *
- * The greeting comes from the store (`home.ts`): what was worked on yesterday, what is due
- * tomorrow and 2–3 one-click actions. The person speaks or writes; while a run is active the
- * steps and the answer stay here, and as soon as the assistant navigates the view switches and
- * the floating orb keeps the short timeline (AssistantActivity).
+ * Inicio (T42 Q11), shaped after R-app-objetivo: greeting, four figures, the weekly "done vs due"
+ * chart next to the latest items, and the projects at the foot. Everything comes from the store;
+ * the assistant lives in its own panel (Q6), one click away from the suggestions here.
  */
 
-import { useEffect, useRef, useState, type ComponentType } from "react";
-import { ArrowUp, CalendarClock, CircleDot, House, Mic, Sparkles, Square, Sunrise } from "lucide-react";
-import { AssistantTalkPanel, Card } from "@orbit/ui";
-import { useAssistant } from "../components/AssistantHost.tsx";
+import type { ComponentType } from "react";
+import { CalendarClock, CircleDot, FolderKanban, Inbox, Plus, Sparkles, Sunrise } from "lucide-react";
+import type { Item } from "@orbit/shared";
+import { Area, AreaChart, Button, CartesianGrid, ChartContainer, ChartTooltip, ChartTooltipContent, XAxis, YAxis, cn, type ChartConfig } from "@orbit/ui";
 import { useOrbit } from "../data/OrbitProvider.tsx";
-import { clockOf, dueLabel, isoDay } from "../lib/dates.ts";
-import { assistantText } from "../assistant/messages.ts";
+import { t, tDynamic } from "../i18n.ts";
+import { dueLabel, isoDay } from "../lib/dates.ts";
+import { SPACE_DOT } from "../shell/AppSidebar.tsx";
+import { dashboardStats, projectProgress, recentItems, weeklySeries } from "./dashboard.ts";
 import { buildHomeBrief } from "./home.ts";
 
 const NAME_KEY = "orbit.name";
 
-function StatCard({ label, value, icon: Icon }: { label: string; value: number; icon: ComponentType<{ className?: string }> }) {
+function Stat({ label, value, hint, icon: Icon, tone, onClick }: { label: string; value: number; hint: string; icon: ComponentType<{ className?: string; strokeWidth?: number }>; tone?: "danger" | "warn"; onClick: () => void }) {
   return (
-    <Card data-reveal className="flex-row items-center justify-between gap-3 px-4 py-3">
-      <div>
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground">{value}</p>
+    <button type="button" onClick={onClick} data-reveal className="panel group flex cursor-pointer items-stretch overflow-hidden text-left transition-shadow hover:relief-hover">
+      <div className="min-w-0 flex-1 px-4 py-3.5">
+        <p className="text-[13px] text-muted-foreground">{label}</p>
+        <p className={cn("mt-1.5 text-[28px] font-semibold leading-none tracking-tight tabular-nums", value > 0 && tone === "danger" && "text-danger", value > 0 && tone === "warn" && "text-warn")}>{value}</p>
+        <p className="mt-2 truncate text-xs text-muted-foreground">{hint}</p>
       </div>
-      <span className="flex size-9 items-center justify-center rounded-control border border-border bg-surface text-muted-foreground" aria-hidden>
-        <Icon className="size-4" />
-      </span>
-    </Card>
+      <div className="flex w-20 shrink-0 items-center justify-center border-l border-border bg-surface-2">
+        <span className="flex size-10 items-center justify-center rounded-control border border-border bg-surface text-muted-foreground relief transition-colors group-hover:text-foreground">
+          <Icon className="size-[18px]" strokeWidth={1.5} />
+        </span>
+      </div>
+    </button>
   );
 }
 
-export function HomeView() {
-  const { items, projects, spaces, profile } = useOrbit();
-  const assistant = useAssistant();
-  const [value, setValue] = useState("");
-  const textarea = useRef<HTMLTextAreaElement>(null);
-  const [name] = useState(() => window.localStorage.getItem(NAME_KEY));
+const chartConfig = {
+  done: { label: "Hechos", color: "var(--foreground)" },
+  due: { label: "Por vencer", color: "var(--muted-foreground)" },
+} satisfies ChartConfig;
 
-  const brief = buildHomeBrief({
-    name,
-    now: new Date(),
-    items,
-    projects,
-    spaces,
-    vocabulary: profile?.vocabulary,
-  });
+function WeeklyChart({ items }: { items: Item[] }) {
+  const data = weeklySeries(items, new Date());
+  const empty = data.every((p) => p.done === 0 && p.due === 0);
+  return (
+    <section data-reveal className="panel flex min-w-0 flex-col p-4" aria-labelledby="home-chart">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="home-chart" className="text-[14px] font-medium">Hechos y vencimientos</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">Por semana · 5 atrás y 2 por delante</p>
+        </div>
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5"><span className="h-0.5 w-3.5 rounded bg-foreground" aria-hidden />Hechos</span>
+          <span className="flex items-center gap-1.5"><span className="h-0 w-3.5 border-t border-dashed border-muted-foreground" aria-hidden />Por vencer</span>
+        </div>
+      </div>
+      {empty ? (
+        <p className="flex flex-1 items-center justify-center py-16 text-[13px] text-muted-foreground">Cuando termines o agendes cosas, aquí verás su ritmo.</p>
+      ) : (
+        <ChartContainer config={chartConfig} className="mt-3 aspect-auto h-[220px] w-full">
+          <AreaChart data={data} margin={{ left: -18, right: 8, top: 8, bottom: 0 }}>
+            <defs>
+              <pattern id="orbit-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="6" stroke="var(--border)" strokeWidth="2" />
+              </pattern>
+            </defs>
+            <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="2 4" />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
+            <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
+            <ChartTooltip cursor={{ stroke: "var(--border)" }} content={<ChartTooltipContent indicator="line" />} />
+            <Area dataKey="due" type="monotone" stroke="var(--color-due)" strokeDasharray="4 4" strokeWidth={1.5} fill="transparent" isAnimationActive={false} />
+            <Area dataKey="done" type="monotone" stroke="var(--color-done)" strokeWidth={2} fill="url(#orbit-hatch)" isAnimationActive={false} />
+          </AreaChart>
+        </ChartContainer>
+      )}
+    </section>
+  );
+}
 
-  useEffect(() => {
-    textarea.current?.focus();
-  }, []);
-
-  // Dictation writes into the composer and never sends; conversation sends (T41).
-  const nonce = assistant.voice.transcript?.nonce;
-  useEffect(() => {
-    const finished = assistant.voice.transcript;
-    if (!finished) return;
-    if (finished.mode === "dictate") {
-      setValue(finished.text);
-      textarea.current?.focus();
-      return;
-    }
-    if (!assistant.onSubmit) return;
-    assistant.onSubmit(finished.text);
-    setValue("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nonce]);
-
-  const submit = (text: string) => {
-    const clean = text.trim();
-    if (!clean || !assistant.onSubmit) return;
-    assistant.onSubmit(clean);
-    setValue("");
-  };
-
+function Recent({ items, onOpenItem }: { items: Item[]; onOpenItem: (item: Item) => void }) {
+  const { spaces, projects } = useOrbit();
+  const recent = recentItems(items, 6);
   const today = isoDay(new Date());
-  const recording = assistant.voice.state === "recording";
-  const busy = assistant.voice.state === "transcribing";
-  const talking = assistant.voice.mode === "talk";
-  const dictating = recording && assistant.voice.mode === "dictate";
+  return (
+    <section data-reveal className="panel flex min-w-0 flex-col p-4" aria-labelledby="home-recent">
+      <h2 id="home-recent" className="text-[14px] font-medium">Recientes</h2>
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-1 pb-1.5 text-xs text-muted-foreground">
+        <span>Nombre</span>
+        <span>Estado</span>
+      </div>
+      {recent.length === 0 ? (
+        <p className="py-8 text-center text-[13px] text-muted-foreground">Aún no hay movimiento.</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {recent.map((item) => {
+            const where = projects.find((p) => p.id === item.project_id)?.name ?? spaces.find((s) => s.id === item.space_id)?.name;
+            return (
+              <li key={item.id}>
+                <button type="button" onClick={() => onOpenItem(item)} data-item-id={item.id} className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-control border border-transparent bg-surface-2 px-2.5 py-2 text-left transition-colors hover:border-border hover:bg-muted">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px]">{item.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {where}
+                      {item.due_date ? ` · ${dueLabel(item.due_date, today)}` : ""}
+                    </span>
+                  </span>
+                  <span className={cn("rounded-field border border-border px-1.5 py-0.5 text-[11px]", item.status === "done" ? "text-ok" : "text-muted-foreground")}>{tDynamic("status", item.status)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Projects({ onGo }: { onGo: (section: string) => void }) {
+  const { projects, items, spaces, profile } = useOrbit();
+  const rows = projectProgress(projects, items);
+  const today = isoDay(new Date());
+  const ordered = [...spaces].sort((a, b) => a.order - b.order);
+  const word = profile?.vocabulary.project ?? "proyecto";
+  return (
+    <section data-reveal className="panel p-4" aria-labelledby="home-projects">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="home-projects" className="text-[14px] font-medium first-letter:uppercase">{word}s</h2>
+        <span className="text-xs text-muted-foreground tabular-nums">{rows.length}</span>
+      </div>
+      {rows.length === 0 ? (
+        <p className="py-8 text-center text-[13px] text-muted-foreground">Crea tu primer {word} desde un espacio del menú.</p>
+      ) : (
+        <ul className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
+          {rows.map(({ project, done, total, next }) => {
+            const spaceIndex = ordered.findIndex((s) => s.id === project.space_id);
+            const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+            return (
+              <li key={project.id} data-reveal>
+                <button type="button" onClick={() => onGo(`project:${project.id}`)} className="flex h-full w-full cursor-pointer flex-col rounded-card border border-border bg-surface-2 p-3.5 text-left relief transition-shadow hover:relief-hover">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex size-9 items-center justify-center rounded-control border border-border bg-surface text-muted-foreground">
+                      <FolderKanban className="size-4" strokeWidth={1.5} />
+                    </span>
+                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className={cn("size-2 rounded-[2px]", SPACE_DOT[Math.max(spaceIndex, 0) % SPACE_DOT.length])} aria-hidden />
+                      {ordered[spaceIndex]?.name}
+                    </span>
+                  </div>
+                  <p className="mt-3 line-clamp-2 text-[13px] font-medium leading-snug">{project.name}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{next ? dueLabel(next, today) : "Sin vencimientos"}</p>
+                  <div className="mt-auto pt-3">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>{done} de {total}</span>
+                      <span className="tabular-nums">{pct}%</span>
+                    </div>
+                    <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted relief-inset">
+                      <div className="h-full rounded-full bg-foreground/80" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function HomeView({ onGo, onOpenItem, onAsk }: { onGo: (section: string) => void; onOpenItem: (item: Item | null) => void; onAsk: () => void }) {
+  const { items, projects, spaces, profile } = useOrbit();
+  const brief = buildHomeBrief({ name: window.localStorage.getItem(NAME_KEY), now: new Date(), items, projects, spaces, vocabulary: profile?.vocabulary });
+  const stats = dashboardStats(items, new Date());
 
   return (
-    <div className="h-full overflow-auto">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-6">
-        <div>
-          <p className="label-mono flex items-center gap-2 text-muted-foreground">
-            <House className="size-3.5" aria-hidden /> Inicio
-          </p>
-          <h1 className="mt-2 text-[clamp(1.9rem,3.2vw,2.6rem)] font-semibold leading-tight tracking-[-0.02em] text-foreground">
-            {brief.greeting}
-          </h1>
-          <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">{brief.context}</p>
+    <div className="orbit-scroll h-full" data-testid="home">
+      <div className="mx-auto flex max-w-[1400px] flex-col gap-4 px-6 py-6">
+        <div className="flex flex-wrap items-end justify-between gap-3" data-reveal>
+          <div className="min-w-0">
+            <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.015em]">{brief.greeting}</h1>
+            <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{brief.context}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={onAsk}>
+              <Sparkles /> Pedir al asistente
+            </Button>
+            <Button size="sm" onClick={() => onOpenItem(null)}>
+              <Plus /> {t("action.create")}
+            </Button>
+          </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
-          <StatCard label="Vence esta semana" value={brief.stats.dueSoon} icon={CalendarClock} />
-          <StatCard label="En curso" value={brief.stats.active} icon={CircleDot} />
-          <StatCard label="Para hoy" value={brief.stats.today} icon={Sunrise} />
+        <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(210px,1fr))]">
+          <Stat label="Vence hoy o venció" value={stats.dueToday} hint="Lo primero que miras" icon={CalendarClock} tone="danger" onClick={() => onGo("today")} />
+          <Stat label="Vence esta semana" value={stats.dueWeek} hint="Próximos 7 días" icon={Sunrise} tone="warn" onClick={() => onGo("today")} />
+          <Stat label="En curso y por hacer" value={stats.active} hint="Trabajo abierto" icon={CircleDot} onClick={() => onGo("calendar")} />
+          <Stat label="Por planificar" value={stats.inbox} hint="Esperan en la bandeja" icon={Inbox} onClick={() => onGo("inbox")} />
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
-        <section className="rounded-card border border-border bg-card p-5" aria-labelledby="home-assistant">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="home-assistant" className="text-[15px] font-semibold text-foreground">
-              ¿Qué hacemos?
-            </h2>
-            <p className="text-xs text-muted-foreground">Habla o escribe; tú decides lo que se hace.</p>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {brief.suggestions.map((suggestion) => (
-              <button
-                key={suggestion.label}
-                type="button"
-                onClick={() => submit(suggestion.prompt)}
-                disabled={!assistant.onSubmit || Boolean(assistant.unavailable) || assistant.thinking}
-                className="cursor-pointer rounded-control border border-border bg-surface px-3 py-1.5 text-left text-[13px] text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {suggestion.label}
-              </button>
-            ))}
-          </div>
-
-          <form
-            className="mt-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              submit(value);
-            }}
-          >
-            <div className="rounded-card border border-border bg-surface p-3">
-              {talking ? (
-                <AssistantTalkPanel
-                  className="mb-3 border-b border-border pb-3"
-                  orbState={assistant.orbState}
-                  recording={recording}
-                  status={recording ? "Escuchando…" : busy ? "Transcribiendo…" : "Pulsa el orbe para hablar"}
-                  partial={assistant.voice.partial}
-                  waiting={assistant.waiting}
-                  onToggle={() => (recording ? assistant.voice.stop() : assistant.voice.start("talk"))}
-                />
-              ) : null}
-              <textarea
-                ref={textarea}
-                value={talking ? "" : dictating && assistant.voice.partial ? assistant.voice.partial : value}
-                onChange={(event) => setValue(event.target.value)}
-                readOnly={talking}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    submit(value);
-                  }
-                }}
-                rows={2}
-                aria-label="Pídele algo a Orbit"
-                placeholder={assistantText.placeholder}
-                className="w-full resize-none bg-transparent text-[15px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
-              />
-              <div className="mt-2 flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                  {/* Dictar (T41): transcribe into the composer, never sends. */}
-                  <button
-                    type="button"
-                    onClick={() => (dictating ? assistant.voice.stop() : assistant.voice.start("dictate"))}
-                    disabled={!assistant.onSubmit || Boolean(assistant.unavailable) || busy || talking}
-                    aria-pressed={dictating}
-                    aria-label={dictating ? "Detener dictado" : "Dictar"}
-                    title={dictating ? "Detener dictado (no se envía)" : "Dictar: el texto aparece aquí, tú decides cuándo enviar"}
-                    className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {dictating ? <Square className="size-3.5" /> : <Mic className="size-4" />}
-                  </button>
-                  {/* Hablar (T41): conversation mode with the Thinking Orb; same button or Esc exits. */}
-                  <button
-                    type="button"
-                    onClick={() => (talking ? assistant.voice.cancel() : assistant.voice.start("talk"))}
-                    disabled={!assistant.onSubmit || Boolean(assistant.unavailable) || busy || dictating}
-                    aria-pressed={talking}
-                    aria-label={talking ? "Terminar conversación" : "Hablar con el asistente"}
-                    title={talking ? "Terminar conversación (Esc)" : "Hablar con el asistente"}
-                    className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Sparkles className="size-4" />
-                  </button>
-                  <span className="flex min-w-0 items-center gap-1.5 truncate" role="status">
-                    {assistant.waiting ? (
-                      <>
-                        <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden />
-                        <span className="truncate">{assistant.waiting}</span>
-                      </>
-                    ) : talking ? (
-                      recording ? "Escuchando…" : "Hablando con el asistente"
-                    ) : dictating ? (
-                      assistant.voice.partial || assistantText.recording
-                    ) : busy ? (
-                      assistantText.transcribing
-                    ) : (
-                      "Dicta o habla"
-                    )}
-                  </span>
-                </div>
-                <button
-                  type="submit"
-                  disabled={!assistant.onSubmit || Boolean(assistant.unavailable) || assistant.thinking || talking || value.trim().length === 0}
-                  className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-brand text-brand-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label={assistantText.send}
-                >
-                  <ArrowUp className="size-4" />
-                </button>
-              </div>
-            </div>
-          </form>
-
-          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{assistantText.privacyNotice}</p>
-          {assistant.unavailable ? (
-            <p className="mt-2 text-[13px] text-danger">{assistant.unavailable}</p>
-          ) : null}
-          {!assistant.unavailable && assistant.notice ? (
-            <p className="mt-2 text-[13px] text-muted-foreground">{assistant.notice}</p>
-          ) : null}
-          {assistant.voice.error ? (
-            <p role="alert" className="mt-2 text-[13px] text-danger">
-              {assistant.voice.error}
-            </p>
-          ) : null}
-
-          {assistant.steps.length > 0 || assistant.answer || assistant.error || assistant.waiting ? (
-            <div aria-live="polite" className="mt-4 space-y-2 rounded-card border border-border bg-surface p-3 text-sm">
-              {assistant.steps.length > 0 ? (
-                <ol className="space-y-1 text-xs text-muted-foreground">
-                  {assistant.steps.map((step) => (
-                    <li key={step.id} className="flex items-center gap-2">
-                      <span
-                        className={
-                          step.status === "error"
-                            ? "size-1.5 rounded-full bg-danger"
-                            : step.status === "ok"
-                              ? "size-1.5 rounded-full bg-ok"
-                              : "size-1.5 animate-pulse rounded-full bg-brand"
-                        }
-                        aria-hidden
-                      />
-                      {step.label}
-                    </li>
-                  ))}
-                </ol>
-              ) : null}
-              {assistant.waiting ? (
-                <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden />
-                  {assistant.waiting}
-                </p>
-              ) : null}
-              {assistant.error ? (
-                <p role="alert" className="text-danger">
-                  {assistant.error}
-                </p>
-              ) : assistant.answer ? (
-                <p className="whitespace-pre-wrap text-foreground">{assistant.answer}</p>
-              ) : null}
-            </div>
-          ) : null}
-        </section>
-
-        <aside className="rounded-card border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <h2 id="home-day" className="text-[15px] font-semibold text-foreground">
-              Tu día
-            </h2>
-            <span className="text-xs text-muted-foreground">Lo que viene</span>
-          </div>
-          {brief.upcoming.length > 0 ? (
-            <ul className="divide-y divide-border">
-              {brief.upcoming.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                  <span className="min-w-0 truncate text-[14px] text-foreground">{item.title}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {item.due_date ? dueLabel(item.due_date, today) : item.starts_at ? clockOf(item.starts_at) : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="px-4 py-6 text-sm text-muted-foreground">Nada pendiente. Pídele algo al asistente.</p>
-          )}
-        </aside>
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+          <WeeklyChart items={items} />
+          <Recent items={items} onOpenItem={onOpenItem} />
         </div>
+
+        <Projects onGo={onGo} />
       </div>
     </div>
   );
 }
-

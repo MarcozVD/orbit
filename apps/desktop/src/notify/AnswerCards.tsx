@@ -60,7 +60,7 @@ function AnswerCard({ notice }: { notice: PendingNotice }) {
 
   return (
     <section
-      className="pointer-events-auto w-full rounded-card border border-border bg-surface p-3 text-foreground"
+      className="pointer-events-auto w-full rounded-control border border-border bg-surface-2 p-3 text-foreground"
       aria-label={t("notice.answerTitle")}
       data-testid="notice-answer-card"
     >
@@ -81,7 +81,7 @@ function AnswerCard({ notice }: { notice: PendingNotice }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          className="rounded-control bg-brand px-3 py-1.5 text-xs font-medium text-brand-foreground disabled:opacity-50"
+          className="inline-flex h-7 cursor-pointer items-center rounded-control bg-brand px-3 text-xs font-medium text-brand-foreground relief transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           onClick={() => void respond("yes")}
           disabled={busy !== null || answer === "other"}
           data-testid="notice-answer-yes"
@@ -90,7 +90,7 @@ function AnswerCard({ notice }: { notice: PendingNotice }) {
         </button>
         <button
           type="button"
-          className="rounded-control border border-border px-3 py-1.5 text-xs disabled:opacity-50"
+          className="inline-flex h-7 cursor-pointer items-center rounded-control border border-border bg-surface px-3 text-xs relief transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
           onClick={() => void respond("no")}
           disabled={busy !== null || answer === "other"}
           data-testid="notice-answer-no"
@@ -99,7 +99,7 @@ function AnswerCard({ notice }: { notice: PendingNotice }) {
         </button>
         <button
           type="button"
-          className="rounded-control border border-border px-3 py-1.5 text-xs disabled:opacity-50"
+          className="inline-flex h-7 cursor-pointer items-center rounded-control border border-border bg-surface px-3 text-xs relief transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
           onClick={() => void respond("other")}
           disabled={busy !== null || answer === "other"}
           data-testid="notice-answer-other"
@@ -109,7 +109,7 @@ function AnswerCard({ notice }: { notice: PendingNotice }) {
         {answer === "other" ? (
           <button
             type="button"
-            className="rounded-control px-3 py-1.5 text-xs underline"
+            className="inline-flex h-7 cursor-pointer items-center rounded-control px-2 text-xs text-muted-foreground hover:text-foreground"
             onClick={() => removePendingNotice(notice.id)}
           >
             {t("notice.answerClose")}
