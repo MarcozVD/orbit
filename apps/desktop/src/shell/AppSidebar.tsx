@@ -1,4 +1,5 @@
 import { useState, type ElementType } from "react";
+import { CustomSpaces } from "./CustomSpaces.tsx";
 import {
   Bot, CalendarDays, Check, ChevronDown, ChevronRight, ChevronsUpDown, ChevronUp, CreditCard, FolderKanban, House, Inbox, Moon, Plus,
   Search, Settings, Sun, Sunrise, User, Workflow, X,
@@ -273,6 +274,7 @@ export function AppSidebar(props: AppSidebarProps) {
                 {ordered.map((s, i) => (
                   <SpaceEntry key={s.id} space={s} index={i} projects={projects} active={active} onGo={onGo} onNewProject={onNewProject} />
                 ))}
+                {props.profile ? <CustomSpaces profileId={props.profile.id} /> : null}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
