@@ -45,6 +45,8 @@ export interface AssistantTool {
   description: string;
   parameters: Record<string, unknown>;
   schema: z.ZodType;
+  /** True when the tool writes: creates, moves, deletes or schedules (T30). Required on purpose. */
+  mutates: boolean;
   run(rawArgs: unknown, context: ToolContext): Promise<unknown>;
 }
 
@@ -84,6 +86,7 @@ export function formatLocalTimestamp(date: Date): string {
 
 const findProject: AssistantTool = {
   name: "find_project",
+  mutates: false,
   label: "Buscando el proceso o proyecto",
   description:
     "Encuentra un proceso, proyecto o materia por su nombre. Úsalo antes de crear actuaciones cuando la persona mencione un caso concreto (por ejemplo, «el proceso Pérez»). Devuelve id, nombre y espacio.",
@@ -120,6 +123,7 @@ const findProject: AssistantTool = {
 
 const createItem: AssistantTool = {
   name: "create_item",
+  mutates: true,
   label: "Creando la actuación",
   description:
     "Crea un ítem (actuación, entrega, tarea). Si ya se calculó un vencimiento en esta conversación, la fecha se adjunta sola; también puedes pasarla en 'due_date'.",
@@ -187,6 +191,7 @@ const createItem: AssistantTool = {
 
 const computeDeadline: AssistantTool = {
   name: "compute_deadline",
+  mutates: true,
   label: "Calculando el vencimiento",
   description:
     "Calcula un vencimiento con el motor de reglas de la profesión (por ejemplo, reposición del art. 318 CGP). Devuelve la fecha y la explicación para mostrar a la persona.",
@@ -258,6 +263,7 @@ const computeDeadline: AssistantTool = {
 
 const scheduleBlock: AssistantTool = {
   name: "schedule_block",
+  mutates: true,
   label: "Reservando el bloque de trabajo",
   description:
     "Reserva un bloque de tiempo (time_block) para trabajar antes del vencimiento. Indica inicio y fin en ISO 8601 con zona.",
@@ -314,6 +320,7 @@ const scheduleBlock: AssistantTool = {
 
 const scheduleReminder: AssistantTool = {
   name: "schedule_reminder",
+  mutates: true,
   label: "Programando el recordatorio",
   description:
     "Programa un recordatorio que llega como aviso de escritorio de Orbit y queda como ítem en la app. Usa 'in_minutes' cuando la persona diga «en 2 minutos» o 'at' con la hora exacta en ISO 8601 con zona.",
@@ -395,6 +402,7 @@ async function reminderSpace(context: ToolContext): Promise<string> {
 
 const listSpaces: AssistantTool = {
   name: "list_spaces",
+  mutates: false,
   label: "Buscando el espacio",
   description:
     "Lista los espacios de Orbit (id y nombre). Úsalo cuando falte el espacio para crear un ítem o un bloque; elige el que corresponda al pedido.",
@@ -409,6 +417,7 @@ const listSpaces: AssistantTool = {
 
 const runWorkflow: AssistantTool = {
   name: "run_workflow",
+  mutates: false,
   label: "Proponiendo el flujo",
   description:
     "Propone un flujo guardado para que la persona lo ejecute. No ejecuta pasos: llama a esta herramienta con las variables y la app muestra una tarjeta con «Ejecutar»; solo ese clic ejecuta. No pidas confirmación por texto ni vuelvas a llamar a la herramienta para confirmar.",
@@ -454,6 +463,7 @@ const runWorkflow: AssistantTool = {
 
 const listToday: AssistantTool = {
   name: "list_today",
+  mutates: false,
   label: "Revisando lo de hoy",
   description: "Lista los ítems que vencen o empiezan hoy.",
   parameters: { type: "object", properties: {}, additionalProperties: false },
@@ -497,4 +507,3 @@ export function toolDefinitions(tools: AssistantTool[] = ASSISTANT_TOOLS): ToolD
     },
   }));
 }
-
