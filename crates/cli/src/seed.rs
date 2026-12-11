@@ -364,7 +364,7 @@ mod tests {
                 ["Clientes", "Obligaciones", "Documentos"],
                 "space:clientes-contables",
                 "space:obligaciones",
-                3,
+                5,
             ),
             (
                 "profile:doctor",
@@ -436,6 +436,19 @@ mod tests {
                 assert!(items
                     .iter()
                     .all(|item| item.starts_at.is_some() && item.ends_at.is_some()));
+            } else {
+                let dated_obligations: Vec<_> = items
+                    .iter()
+                    .filter_map(|item| {
+                        let reference = item.tags.iter().find(|tag| tag.starts_with("dian:"))?;
+                        Some((reference.as_str(), item.due_date.as_deref()))
+                    })
+                    .collect();
+                assert_eq!(dated_obligations.len(), 2);
+                assert!(dated_obligations
+                    .contains(&("dian:2026:iva-bimestral:11-12:4", Some("2027-01-18"),)));
+                assert!(dated_obligations
+                    .contains(&("dian:2026:rst-anticipo:11-12:0", Some("2027-01-26"),)));
             }
         }
         let controls = request(
