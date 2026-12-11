@@ -32,6 +32,24 @@ export type {
 export { ASSISTANT_TOOLS, findTool, toolDefinitions, formatLocalDate } from "./tools.ts";
 export type { AssistantTool, ToolContext } from "./tools.ts";
 
+export { WorkflowsModule } from "./WorkflowsModule.tsx";
+export { createWorkflowStore, workflowsKey } from "./workflows/store.ts";
+export type { WorkflowStore } from "./workflows/store.ts";
+export { executeWorkflow } from "./workflows/execute.ts";
+export { planWorkflow, createIntent } from "./workflows/plan.ts";
+export {
+  fillVariables,
+  missingVariables,
+  parseDraft,
+  savedSteps,
+  toWorkflow,
+  variablesIn,
+  validateSteps,
+  workflowDraftSchema,
+  workflowSchema,
+} from "./workflows/model.ts";
+export type { Workflow, WorkflowDraft, WorkflowStep } from "./workflows/model.ts";
+
 export { buildSystemPrompt } from "./prompts.ts";
 export { assistantText } from "./messages.ts";
 

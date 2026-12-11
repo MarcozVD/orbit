@@ -17,10 +17,14 @@ import {
   createItemArgs,
   findProjectArgs,
   listTodayArgs,
+  runWorkflowArgs,
   scheduleBlockArgs,
   scheduleReminderArgs,
 } from "./schemas.ts";
 import type { AssistantArtifacts, ToolDefinition } from "./types.ts";
+import { executeWorkflow } from "./workflows/execute.ts";
+import { missingVariables, savedSteps, variablesIn } from "./workflows/model.ts";
+import type { WorkflowStore } from "./workflows/store.ts";
 
 /** What a tool receives. `artifacts` is mutated so the UI can refresh the right views. */
 export interface ToolContext {
@@ -28,6 +32,8 @@ export interface ToolContext {
   artifacts: AssistantArtifacts;
   /** Injectable clock so tests are deterministic. */
   now: () => Date;
+  /** Saved workflows of the active profile (T24); absent in tests that do not need them. */
+  workflows?: WorkflowStore;
 }
 
 /** One tool: JSON schema for the model, zod schema for us, and the action. */
@@ -386,6 +392,68 @@ async function reminderSpace(context: ToolContext): Promise<string> {
   throw new Error("Necesito saber en qué espacio va el recordatorio. Dime el proceso o proyecto.");
 }
 
+const runWorkflow: AssistantTool = {
+  name: "run_workflow",
+  label: "Ejecutando el flujo",
+  description:
+    "Ejecuta un flujo guardado paso a paso. Llámalo primero con confirm:false para mostrar el plan y pedir permiso; cuando la persona confirme, vuelve a llamarlo con confirm:true y las variables. Nunca ejecutes un flujo sin esa confirmación.",
+  parameters: {
+    type: "object",
+    properties: {
+      workflow_id: { type: "string", description: "Id del flujo guardado." },
+      variables: {
+        type: "object",
+        description: "Valores para {{titulo}}, {{fecha}}, {{proceso}}…",
+      },
+      confirm: {
+        type: "boolean",
+        description: "true solo después de que la persona diga que sí; si no, solo muestra el plan.",
+      },
+    },
+    required: ["workflow_id"],
+    additionalProperties: false,
+  },
+  schema: runWorkflowArgs,
+  async run(rawArgs, context) {
+    const args = runWorkflowArgs.parse(rawArgs);
+    const store = context.workflows;
+    if (!store) throw new Error("En este perfil no hay flujos guardados.");
+    const wanted = args.workflow_id.trim().toLowerCase();
+    const workflow = store
+      .find(args.workflow_id)
+      ?? store.list().find((candidate) => candidate.name.toLowerCase() === wanted);
+    if (!workflow) throw new Error("Ese flujo ya no existe. Abre Flujos para ver los guardados.");
+    const variables = args.variables ?? {};
+
+    if (args.confirm !== true) {
+      return {
+        requires_confirmation: true,
+        workflow: { id: workflow.id, name: workflow.name, trigger: workflow.trigger },
+        steps: workflow.steps.map((step) => step.tool),
+        variables: variablesIn(workflow.steps),
+        missing_variables: missingVariables(workflow.steps, variables),
+        message: `Voy a ejecutar «${workflow.name}» con ${workflow.steps.length} pasos. ¿Confirmas?`,
+      };
+    }
+
+    const run = await executeWorkflow(workflow, variables, context, ASSISTANT_TOOLS);
+    if (run.ok) store.incrementRuns(workflow.id);
+    return {
+      workflow: workflow.name,
+      ok: run.ok,
+      error: run.error ?? null,
+      steps: run.steps.map((step) => ({
+        tool: step.tool,
+        label: step.label,
+        status: step.status,
+        result: step.result,
+        error: step.error ?? null,
+      })),
+      saved_steps: savedSteps(store.find(workflow.id) ?? workflow),
+    };
+  },
+};
+
 const listToday: AssistantTool = {
   name: "list_today",
   label: "Revisando lo de hoy",
@@ -411,6 +479,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   scheduleBlock,
   scheduleReminder,
   listToday,
+  runWorkflow,
 ];
 
 /** Finds a tool by name, rejecting anything the model invented. */
