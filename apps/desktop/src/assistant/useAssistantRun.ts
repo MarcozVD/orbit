@@ -59,6 +59,8 @@ export interface UseAssistantRunOptions {
   profileId?: string;
   /** Storage override for tests. */
   storage?: Storage;
+  /** Spaces of the profile, so the model can pick a `space_id`. */
+  spaces?: Array<{ id: string; name: string }>;
   maxSteps?: number;
   now?: () => Date;
 }
@@ -84,7 +86,7 @@ function preview(draft: WorkflowDraft, kind: "escrito" | "aprendido", repeated: 
 
 /** Starts runs, shows the timeline and owns the workflow conversation. */
 export function useAssistantRun(options: UseAssistantRunOptions) {
-  const { provider, api, profileId, storage, maxSteps, now } = options;
+  const { provider, api, profileId, storage, maxSteps, now, spaces } = options;
   const profile = profileId || "default";
   const store = useMemo<WorkflowStore>(
     () => createWorkflowStore(storage ?? localStorage, profile),
@@ -192,6 +194,7 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
           signal: current.signal,
           workflowStore: store,
           confirmed,
+          spaces,
           onStep: (step) =>
             setState((previous) => ({ ...previous, steps: [...previous.steps, step] })),
         });
@@ -228,7 +231,7 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
         finish({ status: "error", error: message, answer: message, artifacts: {} });
       }
     },
-    [api, finish, maxSteps, now, profile, provider, storage, store],
+    [api, finish, maxSteps, now, profile, provider, spaces, storage, store],
   );
 
   const cancel = useCallback(() => {
@@ -263,3 +266,4 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
 
   return { ...state, run, cancel, reset, savePending, forgetChain, store };
 }
+
