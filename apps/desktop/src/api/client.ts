@@ -60,6 +60,7 @@ export function createClient(config: ApiConfig, fetchImpl: Fetch = (...args) => 
     listQuestions: async (state?: string) => (await request<{ questions: Question[] }>("GET", `/api/questions${query({ state })}`)).questions,
     answerQuestion: async (id: string, answer: string) =>
       (await request<{ question: Question }>("POST", `/api/questions/${encodeURIComponent(id)}/answer`, { answer })).question,
+    assistantStatus: () => request<{ connected: boolean; model: string | null }>("GET", "/api/assistant/status"),
     health: () => request<{ status: string; version: string; db: string }>("GET", "/api/health"),
     listItems: async (filter: ItemFilter = {}) => (await request<{ items: Item[] }>("GET", `/api/items${query({ ...filter })}`)).items,
     getItem: (id: string) =>

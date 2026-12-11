@@ -87,6 +87,8 @@ function HeaderActions({ containerApi, group, activePanel }: IDockviewHeaderActi
 
 export interface BoardHandle {
   addModule: (module: ModuleKey) => void;
+  /** Show the module: focus it if it is open, add it if not. */
+  focusModule: (module: ModuleKey) => void;
   reset: () => void;
 }
 
@@ -255,6 +257,7 @@ export function Board({ handleRef, animateBuild = false }: { handleRef: { curren
 
   useEffect(() => {
     handleRef.current = {
+      focusModule: (module) => openModule(module),
       addModule: (module) => {
         if (module === "kanban" && spaces[0]) openModule("kanban", { spaceId: (api?.panels.length ? spaces[Math.min(api.panels.filter((p) => (p.params as PanelParams).module === "kanban").length, spaces.length - 1)] : spaces[0]).id });
         else if (module === "detail" && findPanel("detail")) findPanel("detail")?.api.setActive();

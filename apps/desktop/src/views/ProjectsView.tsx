@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { Item } from "@orbit/shared";
-import { Badge, Button, Dialog, DialogContent, Input, Select, useToast } from "@orbit/ui";
-import { Plus } from "lucide-react";
+import { Badge, Button, Dialog, DialogContent, GetStartedButton, Input, Select, useToast } from "@orbit/ui";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { pluralize, capitalize } from "../lib/vocabulary.ts";
@@ -39,9 +38,9 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (projectId: str
       <ViewHeader
         title={`${t("projects.progressOf")} ${pluralize(word)}`}
         actions={
-          <Button size="sm" onClick={() => setOpen(true)}>
-            <Plus /> {t("projects.new")}
-          </Button>
+          <GetStartedButton variant="accent" size="sm" onClick={() => setOpen(true)}>
+            {t("projects.new")}
+          </GetStartedButton>
         }
       />
       {projects.length === 0 ? (
@@ -96,7 +95,7 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (projectId: str
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                 {t("action.cancel")}
               </Button>
-              <Button type="submit">{t("action.save")}</Button>
+              <Button variant="accent" type="submit">{t("action.save")}</Button>
             </div>
           </form>
         </DialogContent>

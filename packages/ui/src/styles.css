@@ -80,6 +80,10 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-foreground: var(--accent-foreground);
   --color-ring: var(--ring);
+  /* Names the 21st.dev components use (shadcn convention), mapped to Orbit tokens. */
+  --color-card: var(--surface);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-foreground);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-warn: var(--warn);

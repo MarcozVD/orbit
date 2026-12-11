@@ -1,6 +1,6 @@
 import type { Item } from "@orbit/shared";
-import { Button, useToast } from "@orbit/ui";
-import { ListPlus, Plus } from "lucide-react";
+import { Button, GetStartedButton, useToast } from "@orbit/ui";
+import { ListPlus } from "lucide-react";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { ItemCard } from "../components/ItemCard.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
@@ -20,9 +20,9 @@ export function InboxView({ onOpenItem }: { onOpenItem: (item: Item | null) => v
         title={t("inbox.title")}
         subtitle={t("inbox.subtitle")}
         actions={
-          <Button size="sm" onClick={() => onOpenItem(null)}>
-            <Plus /> {t("action.create")}
-          </Button>
+          <GetStartedButton variant="accent" size="sm" onClick={() => onOpenItem(null)}>
+            {t("action.create")}
+          </GetStartedButton>
         }
       />
       {pending.length === 0 ? (

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Item } from "@orbit/shared";
-import { Badge, Button } from "@orbit/ui";
-import { Plus } from "lucide-react";
+import { Badge, GetStartedButton } from "@orbit/ui";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { SpaceChips } from "../components/SpaceChips.tsx";
 import { useBoard } from "../board/BoardContext.tsx";
@@ -38,9 +37,9 @@ export function ListView({ projectId, onClearProject, onOpenItem }: Props) {
       <ViewHeader
         title={project ? project.name : t("list.title")}
         actions={
-          <Button size="sm" onClick={() => onOpenItem(null, { spaceId: spaceId ?? project?.space_id, projectId })}>
-            <Plus /> {t("action.create")}
-          </Button>
+          <GetStartedButton variant="accent" size="sm" onClick={() => onOpenItem(null, { spaceId: spaceId ?? project?.space_id, projectId })}>
+            {t("action.create")}
+          </GetStartedButton>
         }
       />
       {project ? (

@@ -2,6 +2,7 @@
 export * from "./types";
 export { cn } from "./lib/utils";
 export { Button } from "./components/button";
+export { GetStartedButton } from "./components/get-started-button";
 export { Input } from "./components/input";
 export { Select, Textarea } from "./components/select";
 export { Card } from "./components/card";
@@ -13,9 +14,10 @@ export { Dialog, DialogTrigger, DialogClose, DialogContent } from "./components/
 export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from "./components/dropdown-menu";
 export { ToastProvider, useToast } from "./components/toast";
 export { AppShell } from "./shell/AppShell";
-export { Rail, type RailProps, type CatalogEntry, type SidebarProfile } from "./shell/Rail";
+export { SidebarNav, type NavItemData, type NavGroupData, type WorkspaceData, type WorkspaceOption } from "./shell/sidebar-nav";
 export { DayPlan } from "./today/DayPlan";
 export { DeadlineCard, type DeadlineCardProps } from "./today/DeadlineCard";
 export { DeadlineExplanation } from "./today/DeadlineExplanation";
 export { AgendaList } from "./today/AgendaList";
-export { AssistantBar } from "./today/AssistantBar";
+export { AssistantLauncher, type AssistantLauncherProps } from "./assistant/AssistantLauncher";
+export { AnimatedAIChat, type AnimatedAIChatProps } from "./assistant/animated-ai-chat";
