@@ -824,7 +824,7 @@ export function selectTools(options: ToolSelectionOptions = {}): AssistantTool[]
   const wantsToday = TODAY_INTENT.test(prompt);
   const wantsBlock = wantsDeadline || BLOCK_INTENT.test(prompt);
 
-  return ASSISTANT_TOOLS.filter((tool) => {
+  const selected = ASSISTANT_TOOLS.filter((tool) => {
     switch (tool.name) {
       case "find_project":
       case "compute_deadline":
@@ -844,5 +844,34 @@ export function selectTools(options: ToolSelectionOptions = {}): AssistantTool[]
         return true;
     }
   });
+
+  // The model must use the id the calendar knows (`reposicion`), not a guess: an unknown id
+  // answers 422 and a real model then retries it until the step cap (T47). The ids travel in the
+  // tool the model reads, so they only cost tokens when the lawyer chain is offered.
+  return selected.map((tool) =>
+    tool.name === "compute_deadline" && rules.length > 0 ? withRuleIds(tool, rules) : tool,
+  );
+}
+
+/** A copy of `compute_deadline` whose description names the rules the profile actually has. */
+function withRuleIds(tool: AssistantTool, rules: string[]): AssistantTool {
+  const list = rules.join(", ");
+  const parameters = tool.parameters as {
+    properties?: Record<string, { description?: string }>;
+  };
+  return {
+    ...tool,
+    description: `${tool.description} Reglas del perfil: ${list}.`,
+    parameters: {
+      ...parameters,
+      properties: {
+        ...parameters.properties,
+        rule_id: {
+          ...parameters.properties?.rule_id,
+          description: `Id de una de estas reglas: ${list}.`,
+        },
+      },
+    },
+  };
 }
 

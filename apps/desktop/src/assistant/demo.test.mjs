@@ -64,6 +64,24 @@ test("step 3 offers the whole lawyer chain without asking", () => {
   assert.equal(offered.includes("list_spaces"), false);
 });
 
+test("compute_deadline names the rule ids the profile really has", () => {
+  // T47: the calendar knows `reposicion`, not `co.cgp.318.reposicion`. A wrong id answers 422 and
+  // a real model retries it until the step cap, so the ids must be in the tool it reads.
+  const rules = ["reposicion", "apelacion-auto", "ejecutoria"];
+  const tool = selectTools({ profileKind: "lawyer", ruleIds: rules, hasSpaces: true, prompt: STEP_3 })
+    .find((candidate) => candidate.name === "compute_deadline");
+  assert.ok(tool, "the lawyer chain offers compute_deadline");
+  assert.match(tool.description, /reposicion/);
+  assert.match(tool.parameters.properties.rule_id.description, /apelacion-auto/);
+  assert.doesNotMatch(tool.description, /co\.cgp\.\d+\./, "no invented ids");
+  // Without rule ids the tool carries no list, even when the words point at a deadline.
+  const bare = selectTools({ hasSpaces: true, prompt: STEP_3 }).find(
+    (candidate) => candidate.name === "compute_deadline",
+  );
+  assert.ok(bare, "the words still offer the calculator");
+  assert.doesNotMatch(bare.description, /Reglas del perfil/);
+});
+
 test("step 5 offers the planner so the two dates need one call", () => {
   const offered = names(selectTools({ profileKind: "student", hasSpaces: true, prompt: STEP_5 }));
   assert.ok(offered.includes("plan_blocks"), "step 5 must offer plan_blocks");

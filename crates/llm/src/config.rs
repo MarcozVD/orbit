@@ -23,6 +23,16 @@ pub enum ProviderKind {
     /// Groq: OpenAI-compatible chat with tools plus Whisper.
     Groq,
     /// Anything OpenAI-compatible (OpenRouter, TokenRouter, LM Studio, Ollama…).
+    ///
+    /// The canonical spelling is `openai`, the one the app and `as_str` use; `snake_case` would
+    /// write `open_ai`. Both are accepted when the file is read, so a hand-written config never
+    /// silently falls back to Groq (T47).
+    #[serde(
+        rename = "openai",
+        alias = "open_ai",
+        alias = "openai_compatible",
+        alias = "compatible"
+    )]
     OpenAi,
     /// Anthropic's Messages API (no audio transcription).
     Anthropic,
@@ -337,6 +347,24 @@ mod tests {
         assert!(text.contains("\"has_key\":true"));
         assert!(text.contains("·1234"));
         assert!(!text.contains("sk-"));
+    }
+
+    #[test]
+    fn a_hand_written_openai_config_keeps_its_kind() {
+        // T47: the settings file says `"kind": "openai"`. Without the alias serde wanted `open_ai`,
+        // the file failed to parse, and the bridge quietly fell back to Groq.
+        for spelling in ["openai", "open_ai"] {
+            let text = format!(
+                r#"{{"kind":"{spelling}","base_url":"https://tokenharbor.ai/v1","model":"m"}}"#
+            );
+            let config: ProviderConfig = serde_json::from_str(&text).expect("parse");
+            assert_eq!(config.kind, ProviderKind::OpenAi, "{spelling}");
+            assert_eq!(config.base_url, "https://tokenharbor.ai/v1");
+        }
+        // And the file we write uses the canonical spelling.
+        let written = serde_json::to_string(&ProviderConfig::for_kind(ProviderKind::OpenAi))
+            .expect("serialize");
+        assert!(written.contains(r#""kind":"openai""#), "{written}");
     }
 
     #[test]
