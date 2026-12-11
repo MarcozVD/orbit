@@ -19,7 +19,7 @@ import { KanbanView } from "../views/KanbanView.tsx";
 import { ListView } from "../views/ListView.tsx";
 import { ProjectsView } from "../views/ProjectsView.tsx";
 import { AgentsModule } from "./AgentsModule.tsx";
-import { ChatModule } from "../components/AssistantHost.tsx";
+import { AssistantConversation } from "../shell/AssistantPanel.tsx";
 import { WorkflowsModule } from "../assistant/WorkflowsModule.tsx";
 import { useBoard } from "./BoardContext.tsx";
 import { EntityModule, MatrixModule, SemaphoreModule, TradeCalcModule, WeekModule } from "./TradeModules.tsx";
@@ -209,7 +209,7 @@ export function ModuleBody({ params }: { params: PanelParams }) {
     case "agents":
       return <AgentsModule questionId={focusQuestionId} />;
     case "chat":
-      return <ChatModule />;
+      return <AssistantConversation variant="module" dark={false} />;
     case "entity":
       return <EntityModule projectId={params.projectId} />;
     case "semaphore":

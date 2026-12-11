@@ -5,7 +5,7 @@
  */
 
 import type { ComponentType } from "react";
-import { CalendarClock, CircleDot, FolderKanban, Inbox, Plus, Sparkles, Sunrise } from "lucide-react";
+import { CalendarClock, CircleDot, FolderKanban, Inbox, Plus, Sunrise } from "lucide-react";
 import type { Item } from "@orbit/shared";
 import { Area, AreaChart, Button, CartesianGrid, ChartContainer, ChartTooltip, ChartTooltipContent, XAxis, YAxis, cn, type ChartConfig } from "@orbit/ui";
 import { useOrbit } from "../data/OrbitProvider.tsx";
@@ -14,6 +14,8 @@ import { dueLabel, isoDay } from "../lib/dates.ts";
 import { SPACE_DOT } from "../shell/AppSidebar.tsx";
 import { dashboardStats, projectProgress, recentItems, weeklySeries } from "./dashboard.ts";
 import { buildHomeBrief } from "./home.ts";
+import { templatesFor } from "./templates.ts";
+import { AssistantConversation } from "../shell/AssistantPanel.tsx";
 
 const NAME_KEY = "orbit.name";
 
@@ -167,7 +169,7 @@ function Projects({ onGo }: { onGo: (section: string) => void }) {
   );
 }
 
-export function HomeView({ onGo, onOpenItem, onAsk }: { onGo: (section: string) => void; onOpenItem: (item: Item | null) => void; onAsk: () => void }) {
+export function HomeView({ onGo, onOpenItem }: { onGo: (section: string) => void; onOpenItem: (item: Item | null) => void }) {
   const { items, projects, spaces, profile } = useOrbit();
   const brief = buildHomeBrief({ name: window.localStorage.getItem(NAME_KEY), now: new Date(), items, projects, spaces, vocabulary: profile?.vocabulary });
   const stats = dashboardStats(items, new Date());
@@ -175,19 +177,20 @@ export function HomeView({ onGo, onOpenItem, onAsk }: { onGo: (section: string) 
   return (
     <div className="orbit-scroll h-full" data-testid="home">
       <div className="mx-auto flex max-w-[1400px] flex-col gap-4 px-6 py-6">
-        <div className="flex flex-wrap items-end justify-between gap-3" data-reveal>
-          <div className="min-w-0">
-            <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.015em]">{brief.greeting}</h1>
-            <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{brief.context}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={onAsk}>
-              <Sparkles /> Pedir al asistente
-            </Button>
-            <Button size="sm" onClick={() => onOpenItem(null)}>
-              <Plus /> {t("action.create")}
-            </Button>
-          </div>
+        {/* T42 Q21: Inicio turns around the assistant box; the figures follow below. */}
+        <div className="mx-auto w-full max-w-3xl pb-2 pt-6" data-reveal>
+          <AssistantConversation
+            variant="hero"
+            dark={false}
+            greeting={brief.greeting}
+            context={brief.context}
+            aside={
+              <Button variant="outline" size="sm" className="shrink-0" onClick={() => onOpenItem(null)}>
+                <Plus /> {t("action.create")}
+              </Button>
+            }
+            suggestions={templatesFor(profile?.id)}
+          />
         </div>
 
         <div className="@container"><div className="grid gap-3 @md:grid-cols-2 @4xl:grid-cols-4">

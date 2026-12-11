@@ -29,6 +29,7 @@ import { AppSidebar } from "./shell/AppSidebar.tsx";
 import { AssistantPanel } from "./shell/AssistantPanel.tsx";
 import { HeaderStrip } from "./shell/HeaderStrip.tsx";
 import { StageChip, useStage } from "./shell/useStage.tsx";
+import { hasInlineSurface } from "./shell/conversation.ts";
 import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
 import { HomeView } from "./views/HomeView.tsx";
 
@@ -152,7 +153,8 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   }, []);
   // When the assistant starts working (voice included), its panel shows what it does.
   useEffect(() => {
-    if (assistant.thinking) setAssistantOpen(true);
+    // Inicio and the Chat block of Hoy show the conversation in place (T42 Q20/Q21).
+    if (assistant.thinking && !hasInlineSurface()) setAssistantOpen(true);
   }, [assistant.thinking]);
 
   useEffect(() => {
@@ -213,7 +215,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
 
   let body: React.ReactNode = null;
   if (blocked) body = <div className="h-full overflow-auto p-6">{blocked}</div>;
-  else if (section === "home") body = <HomeView onGo={(id) => go({ section: id })} onOpenItem={openItem} onAsk={() => setAssistantOpen(true)} />;
+  else if (section === "home") body = <HomeView onGo={(id) => go({ section: id })} onOpenItem={openItem}/>;
   else if (profile && section === "agents") body = <AgentsView page questionId={questionId} selectedId={itemSheet?.item?.id} openItem={openItem} />;
   else if (profile && section === "workflows") body = <WorkflowsModule page />;
   else if (profile && isBoardSection(section)) body = <ViewScreen key={`${profile.id}:${section}`} section={section} handleRef={board} onNavigate={(id) => go({ section: id })} />;
