@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Textarea } from "@orbit/ui";
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Textarea, useToast } from "@orbit/ui";
 import { gsap } from "gsap";
 import { ArrowRight, Check, Circle, Play, Plus, Sparkles, Workflow as WorkflowIcon, X } from "lucide-react";
 import { resolveApiConfig } from "../api/config.ts";
@@ -71,6 +71,7 @@ function WorkflowCard({ workflow, store, onEdit }: { workflow: Workflow; store: 
   const [values, setValues] = useState<Record<string, string>>({});
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const toast = useToast();
   const variables = variablesIn(workflow.steps);
   const busy = phase.kind === "busy";
   const savings = savedSteps(workflow);
@@ -137,7 +138,18 @@ function WorkflowCard({ workflow, store, onEdit }: { workflow: Workflow; store: 
 </DialogHeader>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setConfirmRemove(false)}>{t("workflows.cancel")}</Button>
-            <Button variant="outline" onClick={() => store.remove(workflow.id)}>{t("workflows.delete")}</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                // T49: the store says whether it could delete; close on success, say so otherwise.
+                if (store.remove(workflow.id)) {
+                  setConfirmRemove(false);
+                  toast(t("toast.deleted"));
+                } else toast(t("toast.failed"), "error");
+              }}
+            >
+              {t("workflows.delete")}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -256,19 +268,20 @@ export function WorkflowsModule({ page = false }: { page?: boolean } = {}) {
           </ul>
         </>
       ) : null}
-      <Sheet open={editor !== null} onOpenChange={(open) => { if (!open) setEditor(null); }}>
+      {/* T50: the editor opens in the middle, over a blurred background, not from a side. */}
+      <Dialog open={editor !== null} onOpenChange={(open) => { if (!open) setEditor(null); }}>
         {editor && (
-          <SheetContent className="w-[min(520px,100vw)] sm:max-w-none">
-            <SheetHeader>
-              <SheetTitle>{t(editor.workflow ? "workflows.edit" : "workflows.new")}</SheetTitle>
-              <SheetDescription>{t("workflows.editorHelp")}</SheetDescription>
-            </SheetHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+          <DialogContent className="flex max-h-[min(760px,calc(100vh-4rem))] flex-col gap-3 p-5 sm:max-w-[640px]" data-testid="workflow-editor-dialog">
+            <DialogHeader>
+              <DialogTitle>{t(editor.workflow ? "workflows.edit" : "workflows.new")}</DialogTitle>
+              <DialogDescription>{t("workflows.editorHelp")}</DialogDescription>
+            </DialogHeader>
+            <div className="orbit-scroll -mx-1 min-h-0 flex-1 px-1">
               <WorkflowEditor initial={editor.workflow ?? editor.draft} onSave={save} onCancel={() => setEditor(null)} />
             </div>
-          </SheetContent>
+          </DialogContent>
         )}
-      </Sheet>
+      </Dialog>
     </div>
   );
 }
