@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpIcon, BookMarked, CalendarPlus, Calculator, Command, ListChecks, LoaderIcon, Mic, Paperclip, Workflow, XIcon } from "lucide-react";
+import { ArrowUpIcon, BookMarked, CalendarPlus, Calculator, Command, ListChecks, LoaderIcon, Mic, Paperclip, Sparkles, Square, Workflow, XIcon } from "lucide-react";
+import type { OrbState } from "thinking-orbs";
 import { cn } from "../lib/utils";
+import { AssistantTalkPanel } from "./AssistantTalkPanel";
 
 /**
  * Animated AI Chat from 21st.dev (jatin-yadav05), MIT; see `CREDITS.md`. Same structure as the original:
  * title, command palette on `/`, quick-action chips, attachments, send button and a "thinking" pill.
  * Adapted to Orbit: Spanish texts, Orbit's shortcuts instead of "Clone UI / Import Figma", flat solid
  * surfaces (no blur, halos, glow or gradients), Orbit tokens, `motion` instead of `framer-motion`, a
- * real file picker and a microphone button, and a controlled shape (`onSubmit`, `thinking`, `unavailable`).
+ * real file picker and a controlled shape (`onSubmit`, `thinking`, `unavailable`).
+ *
+ * T41 splits voice into two buttons: **Dictar** writes into the composer and never sends; **Hablar**
+ * opens conversation mode with the Thinking Orb and sends what the person says.
  */
 
 interface CommandSuggestion {
@@ -60,14 +65,22 @@ function TypingDots() {
   );
 }
 
+export type VoiceButtonMode = "dictate" | "talk";
+
 export interface ChatVoice {
   state: "idle" | "recording" | "transcribing";
   /** 0–1 microphone level while recording. */
   level: number;
   error: string | null;
-  toggle: () => void;
-  /** A finished transcript; the chat puts it in the input and sends it. */
-  transcript: { text: string; nonce: number } | null;
+  /** Live text while the microphone is open (dictation and conversation). */
+  partial: string;
+  /** A finished transcript, with the button that produced it. */
+  transcript: { text: string; nonce: number; mode: VoiceButtonMode } | null;
+  /** The active voice mode, or `null`. */
+  mode: VoiceButtonMode | null;
+  start: (mode: VoiceButtonMode) => void;
+  stop: () => void;
+  cancel: () => void;
 }
 
 export interface AnimatedAIChatProps {
@@ -83,19 +96,26 @@ export interface AnimatedAIChatProps {
   steps?: { id: string; label: string; status: "running" | "ok" | "error" }[];
   answer?: string;
   error?: string | null;
-  /** Microphone state and actions (T25); without it the mic stays off. */
+  /** Why the run is waiting on the provider (T41), in plain Spanish. */
+  waiting?: string | null;
+  /** Which Thinking Orb animation matches the current state (T41). */
+  orbState?: OrbState;
+  /** Microphone state and actions (T25/T41); without it the buttons stay off. */
   voice?: ChatVoice;
   /** Inside a box of the board: compact title, no quick-action chips and no close button. */
   embedded?: boolean;
 }
 
-export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking = false, unavailable, steps = [], answer, error, embedded = false, voice }: AnimatedAIChatProps) {
+export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking = false, unavailable, steps = [], answer, error, waiting = null, orbState = "breathing", embedded = false, voice }: AnimatedAIChatProps) {
   const [value, setValue] = useState("");
   const [active, setActive] = useState(-1);
   const [palette, setPalette] = useState(false);
   const { ref, adjust } = useAutoResizeTextarea(60, 200);
   const paletteRef = useRef<HTMLDivElement>(null);
   const canSend = Boolean(onSubmit) && !unavailable && !thinking && value.trim().length > 0;
+  const talking = voice?.mode === "talk";
+  const recording = voice?.state === "recording";
+  const dictating = recording && voice?.mode === "dictate";
 
   // The layer takes the focus when it opens; a chat box in the board does not (focusing it scrolled the board to it).
   useEffect(() => {
@@ -141,15 +161,41 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
     submitText(value);
   };
 
-  // A finished voice transcript goes into the input and is sent (T25).
+  // Dictation writes into the composer while the person speaks; conversation never touches it.
+  const partial = voice?.partial ?? "";
+  useEffect(() => {
+    if (!dictating || !partial) return;
+    setValue(partial);
+    adjust();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partial, dictating]);
+
+  // A finished transcript is either written (dictate) or sent (talk); the two never mix.
   const transcriptNonce = voice?.transcript?.nonce;
   useEffect(() => {
-    if (!voice?.transcript) return;
-    setValue(voice.transcript.text);
-    adjust();
-    submitText(voice.transcript.text);
+    const finished = voice?.transcript;
+    if (!finished) return;
+    if (finished.mode === "dictate") {
+      setValue(finished.text);
+      adjust();
+      ref.current?.focus();
+    } else {
+      submitText(finished.text);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transcriptNonce]);
+
+  // Esc leaves conversation mode before closing the layer.
+  useEffect(() => {
+    if (!talking) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      voice?.cancel();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [talking, voice]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (palette) {
@@ -171,6 +217,14 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
       send();
     }
   };
+
+  const dictationStatus = voice?.error
+    ? voice.error
+    : dictating
+      ? partial || "Dictando…"
+      : voice?.state === "transcribing"
+        ? "Transcribiendo…"
+        : "Dicta o escribe";
 
   return (
     <div className="relative mx-auto w-full max-w-2xl">
@@ -230,17 +284,30 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
             )}
           </AnimatePresence>
 
+          {talking ? (
+            <AssistantTalkPanel
+              className="border-b border-border p-3"
+              orbState={orbState}
+              recording={recording}
+              status={recording ? "Escuchando…" : voice?.state === "transcribing" ? "Transcribiendo…" : "Pulsa el orbe para hablar"}
+              partial={partial}
+              waiting={waiting}
+              onToggle={() => (recording ? voice?.stop() : voice?.start("talk"))}
+            />
+          ) : null}
+
           <div className="p-4">
             <textarea
               ref={ref}
-              value={value}
+              value={talking ? "" : value}
               onChange={(e) => {
                 setValue(e.target.value);
                 adjust();
               }}
               onKeyDown={onKeyDown}
-              placeholder="Pregúntale algo a Orbit…"
+              placeholder={talking ? "El asistente te escucha: habla cuando quieras" : "Pregúntale algo a Orbit…"}
               aria-label="Mensaje para el asistente"
+              readOnly={talking}
               className="min-h-[60px] w-full resize-none overflow-hidden border-none bg-transparent px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
@@ -264,51 +331,60 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
               >
                 <Command className="size-4" />
               </button>
-              {/* Voz (T25): graba, transcribe con Whisper y envía; el estado y el error vienen del host. */}
+              {/* Dictar (T41): transcribe into the composer, never sends. */}
               <button
                 type="button"
-                onClick={() => voice?.toggle()}
-                disabled={!voice || voice.state === "transcribing"}
-                aria-label={voice?.state === "recording" ? "Detener y enviar" : "Hablar con el asistente"}
-                title={voice?.state === "recording" ? "Detener y enviar" : "Hablar (se transcribe y se envía)"}
+                onClick={() => (dictating ? voice?.stop() : voice?.start("dictate"))}
+                disabled={!voice || voice.state === "transcribing" || talking}
+                aria-pressed={dictating}
+                aria-label={dictating ? "Detener dictado" : "Dictar"}
+                title={dictating ? "Detener dictado (no se envía)" : "Dictar: el texto aparece aquí, tú decides cuándo enviar"}
                 className={cn(
                   "rounded-control p-2 transition-colors",
-                  voice?.state === "recording"
-                    ? "cursor-pointer bg-danger-soft text-danger"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  (!voice || voice.state === "transcribing") && "cursor-not-allowed opacity-60",
+                  dictating ? "bg-danger-soft text-danger" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  (!voice || voice.state === "transcribing" || talking) && "cursor-not-allowed opacity-60",
                 )}
               >
-                <Mic className="size-4" />
+                {dictating ? <Square className="size-4" /> : <Mic className="size-4" />}
               </button>
-              {voice?.state === "recording" ? (
+              {dictating ? (
                 <span className="flex h-1 w-14 overflow-hidden rounded-full bg-border" aria-hidden>
                   <span
                     className="block h-full bg-danger transition-[width] duration-100"
-                    style={{ width: `${Math.max(2, Math.min(100, Math.round(voice.level * 100)))}%` }}
+                    style={{ width: `${Math.max(2, Math.min(100, Math.round((voice?.level ?? 0) * 100)))}%` }}
                   />
                 </span>
               ) : null}
+              {/* Hablar (T41): conversation mode with the Thinking Orb; same button or Esc leaves. */}
+              <button
+                type="button"
+                onClick={() => (talking ? voice?.cancel() : voice?.start("talk"))}
+                disabled={!voice || voice.state === "transcribing" || dictating}
+                aria-pressed={talking}
+                aria-label={talking ? "Terminar conversación" : "Hablar con el asistente"}
+                title={talking ? "Terminar conversación (Esc)" : "Hablar con el asistente"}
+                className={cn(
+                  "rounded-control p-2 transition-colors",
+                  talking ? "bg-accent-soft text-accent" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  (!voice || voice.state === "transcribing" || dictating) && "cursor-not-allowed opacity-60",
+                )}
+              >
+                <Sparkles className="size-4" />
+              </button>
               <span
                 className={cn("ml-1 text-xs", voice?.error ? "text-danger" : "text-muted-foreground")}
                 role={voice?.error ? "alert" : undefined}
                 aria-live="polite"
               >
-                {voice?.error
-                  ? voice.error
-                  : voice?.state === "recording"
-                    ? "Escuchando… clic para enviar"
-                    : voice?.state === "transcribing"
-                      ? "Transcribiendo…"
-                      : "Adjuntos: próximamente"}
+                {talking ? (waiting ?? (recording ? "Escuchando…" : "Hablando con el asistente")) : dictationStatus}
               </span>
             </div>
 
             <button
               type="button"
               onClick={send}
-              disabled={!canSend}
-              className={cn("flex cursor-pointer items-center gap-2 rounded-control px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed", canSend ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}
+              disabled={!canSend || talking}
+              className={cn("flex cursor-pointer items-center gap-2 rounded-control px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed", canSend && !talking ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}
             >
               {thinking ? <LoaderIcon className="size-4 animate-[spin_2s_linear_infinite] motion-reduce:animate-none" /> : <ArrowUpIcon className="size-4" />}
               <span>Enviar</span>
@@ -327,11 +403,11 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
       </motion.div>
 
       <AnimatePresence>
-        {thinking && (
+        {(thinking || waiting) && (
           <motion.div role="status" className={cn("rounded-control border border-border bg-card px-4 py-2", embedded ? "absolute bottom-0 left-1/2 -translate-x-1/2" : "fixed bottom-8 left-1/2 -translate-x-1/2")} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}>
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
-              <span>Pensando</span>
-              <TypingDots />
+              <span>{waiting ?? "Pensando"}</span>
+              {waiting ? null : <TypingDots />}
             </div>
           </motion.div>
         )}

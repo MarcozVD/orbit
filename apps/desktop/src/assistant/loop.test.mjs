@@ -153,6 +153,17 @@ test("demo step 3 chain: item, calculation and block, in that order", async () =
   assert.ok(provider.calls[1].messages.some((message) => message.role === "tool"));
 });
 
+test("a fallback model is announced once in the timeline", async () => {
+  const provider = makeProvider([
+    { role: "assistant", content: "Listo.", orbit_fallback: "openai/gpt-oss-20b" },
+  ]);
+  const result = await runAssistant({ prompt: "hola", provider, api: makeApi(), now: () => TODAY });
+
+  const notices = result.steps.filter((step) => step.label === "Siguiendo con otro modelo");
+  assert.equal(notices.length, 1);
+  assert.match(String(notices[0].result), /gpt-oss-20b/);
+});
+
 test("invalid arguments are rejected and never executed", async () => {
   const provider = makeProvider([
     { role: "assistant", content: null, tool_calls: [toolCall("c1", "create_item", { title: "Sin espacio" })] },

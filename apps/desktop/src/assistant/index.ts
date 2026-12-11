@@ -67,10 +67,33 @@ export type { Workflow, WorkflowDraft, WorkflowStep } from "./workflows/model.ts
 export { buildSystemPrompt } from "./prompts.ts";
 export { assistantText } from "./messages.ts";
 
-export { isVoiceSupported, startRecording, transcribeRecording } from "./voice.ts";
-export type { VoiceRecorder, Transcriber, VoiceState, VoiceEvent } from "./voice.ts";
+export {
+  isVoiceSupported,
+  startRecording,
+  transcribeRecording,
+  voiceDelivery,
+} from "./voice.ts";
+export type {
+  VoiceDelivery,
+  VoiceEvent,
+  VoiceMode,
+  VoiceRecorder,
+  Transcriber,
+  VoiceState,
+} from "./voice.ts";
 export { useVoiceInput } from "./useVoiceInput.ts";
-export type { VoiceInput } from "./useVoiceInput.ts";
+export type { VoiceInput, VoiceTranscript } from "./useVoiceInput.ts";
+
+export { resolveLocalNavigation } from "./localNavigation.ts";
+export type { LocalNavigation, LocalNavigationContext } from "./localNavigation.ts";
+export {
+  createRateLimitedProvider,
+  freshTokens,
+  isRetryable,
+  retryDelayMs,
+  GROQ_FREE_LIMITS,
+} from "./rateLimit.ts";
+export type { RateLimitInfo, RateLimitOptions, WaitReason } from "./rateLimit.ts";
 
 export { lastNavigation, requestNavigation, subscribeNavigation } from "./navigation.ts";
 export type { AssistantNavigation } from "./navigation.ts";

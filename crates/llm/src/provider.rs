@@ -108,6 +108,8 @@ pub struct GroqProvider {
     base_url: String,
     chat_model: String,
     transcribe_model: String,
+    /// Optional second model on the same provider, tried once the primary stays limited (T41).
+    fallback_model: Option<String>,
 }
 
 impl GroqProvider {
@@ -128,19 +130,28 @@ impl GroqProvider {
             base_url: base_url.into(),
             chat_model: chat_model.into(),
             transcribe_model: transcribe_model.into(),
+            fallback_model: None,
         })
+    }
+
+    /// Sets the second model tried when the primary keeps answering 429/5xx (T41). An empty name
+    /// disables the fallback; the same key and base URL are reused, so nothing new leaves the app.
+    pub fn with_fallback(mut self, model: Option<String>) -> Self {
+        self.fallback_model = model.filter(|value| !value.trim().is_empty());
+        self
     }
 
     /// Reads the key (keychain first, `.env` fallback) and the optional model overrides.
     pub fn from_env() -> Result<Self, LlmError> {
         let key = load_api_key().ok_or(LlmError::MissingKey)?;
-        Self::new(
+        Ok(Self::new(
             key,
             safe_base_url(std::env::var("ORBIT_LLM_BASE_URL").ok()),
             std::env::var("ORBIT_LLM_MODEL").unwrap_or_else(|_| DEFAULT_CHAT_MODEL.to_string()),
             std::env::var("ORBIT_LLM_TRANSCRIBE_MODEL")
                 .unwrap_or_else(|_| DEFAULT_TRANSCRIBE_MODEL.to_string()),
-        )
+        )?
+        .with_fallback(std::env::var("ORBIT_LLM_FALLBACK_MODEL").ok()))
     }
 
     /// The configured chat model, shown in `GET /api/assistant/status`.
@@ -170,50 +181,76 @@ fn retry_delay_ms(response: &reqwest::Response, attempt: usize) -> u64 {
 impl LlmProvider for GroqProvider {
     fn chat<'a>(&'a self, request: ChatRequest) -> BoxFuture<'a, Result<Value, LlmError>> {
         Box::pin(async move {
-            let mut payload = json!({
-                "model": self.chat_model,
-                "messages": request.messages,
-                "tool_choice": "auto",
-                "temperature": request.temperature.unwrap_or(0.2),
-            });
-            if let Some(tools) = request.tools {
-                payload["tools"] = tools;
-            }
-            // GPT-OSS reasons before answering and its reasoning tokens count as completion
-            // tokens against the per-minute limit. Tool calls here are short, so low reasoning
-            // keeps the demo inside the free plan's 8K TPM without changing the answer quality.
-            // Other OpenAI-compatible providers may reject the field, so it is sent only when the
-            // configured model is a GPT-OSS one (T37).
-            if self.chat_model.contains("gpt-oss") {
-                payload["reasoning_effort"] = json!("low");
-            }
-
-            let mut attempt = 0;
-            let response = loop {
-                let response = self
-                    .http
-                    .post(format!("{}/chat/completions", self.base_url))
-                    .bearer_auth(&self.api_key)
-                    .json(&payload)
-                    .send()
-                    .await
-                    .map_err(|_| LlmError::Http)?;
-                if response.status() == StatusCode::TOO_MANY_REQUESTS && attempt < RETRY_DELAYS_MS.len() {
-                    let wait = retry_delay_ms(&response, attempt);
-                    attempt += 1;
-                    tracing::warn!(attempt, wait_ms = wait, "model provider rate limited; retrying");
-                    tokio::time::sleep(Duration::from_millis(wait)).await;
-                    continue;
+            // The primary model first; the configured fallback (same key and base URL) only after
+            // the primary stays limited or temporarily down (T41). Each model keeps the 429 retry.
+            let mut models: Vec<String> = vec![self.chat_model.clone()];
+            if let Some(fallback) = &self.fallback_model {
+                if fallback != &self.chat_model {
+                    models.push(fallback.clone());
                 }
-                break response;
-            };
-
-            let status = response.status();
-            if !status.is_success() {
-                return Err(Self::upstream_error(status));
             }
 
-            response.json::<Value>().await.map_err(|_| LlmError::BadResponse)
+            let mut last_status = StatusCode::BAD_GATEWAY;
+            for (index, model) in models.iter().enumerate() {
+                let mut payload = json!({
+                    "model": model,
+                    "messages": request.messages,
+                    "tool_choice": "auto",
+                    "temperature": request.temperature.unwrap_or(0.2),
+                });
+                if let Some(tools) = &request.tools {
+                    payload["tools"] = tools.clone();
+                }
+                // GPT-OSS reasons before answering and its reasoning tokens count as completion
+                // tokens against the per-minute limit. Tool calls here are short, so low reasoning
+                // keeps the demo inside the free plan's 8K TPM without changing the answer quality.
+                // Other OpenAI-compatible providers may reject the field, so it is sent only when
+                // the model is a GPT-OSS one (T37).
+                if model.contains("gpt-oss") {
+                    payload["reasoning_effort"] = json!("low");
+                }
+
+                let mut attempt = 0;
+                let response = loop {
+                    let response = self
+                        .http
+                        .post(format!("{}/chat/completions", self.base_url))
+                        .bearer_auth(&self.api_key)
+                        .json(&payload)
+                        .send()
+                        .await
+                        .map_err(|_| LlmError::Http)?;
+                    if response.status() == StatusCode::TOO_MANY_REQUESTS
+                        && attempt < RETRY_DELAYS_MS.len()
+                    {
+                        let wait = retry_delay_ms(&response, attempt);
+                        attempt += 1;
+                        tracing::warn!(attempt, wait_ms = wait, "model provider rate limited; retrying");
+                        tokio::time::sleep(Duration::from_millis(wait)).await;
+                        continue;
+                    }
+                    break response;
+                };
+
+                let status = response.status();
+                if status.is_success() {
+                    let mut body = response.json::<Value>().await.map_err(|_| LlmError::BadResponse)?;
+                    if index > 0 {
+                        // Tell the app which model answered, so it can say so in plain Spanish.
+                        body["orbit_fallback"] = json!(model);
+                    }
+                    return Ok(body);
+                }
+
+                last_status = status;
+                let retryable = status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error();
+                if !retryable || index + 1 == models.len() {
+                    break;
+                }
+                tracing::warn!(model = %model, status = status.as_u16(), "model unavailable; trying the fallback");
+            }
+
+            Err(Self::upstream_error(last_status))
         })
     }
 
