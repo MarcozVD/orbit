@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
-import { Bot, CalendarDays, CreditCard, FolderKanban, Inbox, Layers, Moon, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Settings, Sun, Sunrise, User } from "lucide-react";
-import { insideTauri } from "./api/config.ts";
+import { Bot, CalendarDays, CreditCard, FolderKanban, Inbox, Layers, Moon, MoreHorizontal, Plus, RotateCcw, Settings, Sun, Sunrise, User } from "lucide-react";
 import { NoticeBridge } from "./board/NoticeBridge.tsx";
 import { SectionBoard, type SectionBoardHandle } from "./board/SectionBoard.tsx";
 import { CATALOG, MODULE_TITLES, isBoardSection, projectOf, spaceOf } from "./board/sections.ts";
@@ -9,13 +8,19 @@ import { AssistantOrb, AssistantProvider } from "./components/AssistantHost.tsx"
 import { NewProjectDialog } from "./components/NewProjectDialog.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
 import { LoadingBlock, gate } from "./components/States.tsx";
-import { TitleBar } from "./components/TitleBar.tsx";
 import { OrbitProvider, useOrbit } from "./data/OrbitProvider.tsx";
 import { t } from "./i18n.ts";
+import { back, canBack, canForward, currentEntry, forward, prune, pushEntry, startHistory, type NavEntry } from "./lib/nav-history.ts";
+import type { Command } from "./lib/palette.ts";
 import { NoticeHost, useNoticePosition } from "./notify/notify.tsx";
+import { CommandPalette } from "./shell/CommandPalette.tsx";
+import { Kiosk } from "./shell/Kiosk.tsx";
+import { enterView, slideWidth } from "./shell/motion.ts";
+import { TopBar } from "./shell/TopBar.tsx";
 import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
 
 const DARK_KEY = "orbit.dark";
+const noop = () => undefined;
 
 function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boolean) => void }) {
   const { phase, offline, profile, profiles, spaces, projects, items, reload, selectProfile } = useOrbit();
@@ -23,12 +28,13 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const position = useNoticePosition();
   const board = useRef<SectionBoardHandle | null>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const [section, setSection] = useState("today");
-  const [questionId, setQuestionId] = useState<string | undefined>(undefined);
-  const go = (target: { section: string; questionId?: string }) => {
-    setQuestionId(target.questionId);
-    setSection(target.section);
-  };
+  const [history, setHistory] = useState(() => startHistory({ section: "today" }));
+  const { section, questionId } = currentEntry(history);
+  const go = useCallback((target: NavEntry) => setHistory((h) => pushEntry(h, target)), []);
+  const setSection = useCallback((id: string) => go({ section: id }), [go]);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const sidebar = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
   const [newProjectSpace, setNewProjectSpace] = useState<string | null>(null);
   // `choosing`: the onboarding is open on purpose (re-choosing a trade); `fresh`: the board was just chosen, so it builds in view.
   const [choosing, setChoosing] = useState(false);
@@ -92,6 +98,64 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
     return t(`section.${section}` as Parameters<typeof t>[0]);
   })();
 
+  const sectionExists = useCallback(
+    (id: string) => {
+      const space = spaceOf(id);
+      const project = projectOf(id);
+      if (space) return spaces.some((x) => x.id === space);
+      if (project) return projects.some((x) => x.id === project);
+      return true;
+    },
+    [spaces, projects],
+  );
+  // A deleted project must not stay reachable with "back".
+  useEffect(() => {
+    if (spaces.length === 0) return;
+    setHistory((h) => prune(h, sectionExists));
+  }, [spaces, projects, sectionExists]);
+
+  useEffect(() => slideWidth(sidebar.current, collapsed ? 0 : 260), [collapsed]);
+  useEffect(() => enterView(viewRef.current), [section, profile?.id]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const commands = useMemo<Command[]>(() => {
+    const goto = t("palette.goto");
+    const list: Command[] = [
+      { id: "go:today", title: t("section.today"), group: goto, keywords: ["inicio", "hoy"] },
+      { id: "go:inbox", title: t("section.inbox"), group: goto },
+      { id: "go:calendar", title: t("section.calendar"), group: goto },
+      { id: "go:agents", title: t("section.agents"), group: goto },
+      ...[...spaces].sort((a, b) => a.order - b.order).map((x) => ({ id: `go:space:${x.id}`, title: x.name, group: goto })),
+      ...projects.map((x) => ({ id: `go:project:${x.id}`, title: x.name, group: goto })),
+      { id: "go:settings", title: t("section.settings"), group: goto },
+      { id: "go:about", title: t("section.about"), group: goto },
+      { id: "go:account", title: t("section.account"), group: goto },
+      { id: "theme", title: t("palette.theme"), group: t("palette.actions"), keywords: ["oscuro", "claro", "tema"] },
+    ];
+    if (isBoardSection(section)) {
+      list.push({ id: "reset", title: t("palette.reset"), group: t("palette.actions"), keywords: ["tablero"] });
+      for (const key of CATALOG) list.push({ id: `add:${key}`, title: `${t("palette.addModule")}: ${MODULE_TITLES[key]}`, group: t("palette.actions") });
+    }
+    return list;
+  }, [spaces, projects, section]);
+
+  const runCommand = (id: string) => {
+    if (id === "theme") onSetDark(!dark);
+    else if (id === "reset") board.current?.reset();
+    else if (id.startsWith("add:")) board.current?.addModule(id.slice(4) as (typeof CATALOG)[number]);
+    else if (id.startsWith("go:")) go({ section: id.slice(3) });
+  };
+
   // After a profile switch the spaces arrive a moment later; the board must not be built from the old ones.
   const spacesMatch = profile !== null && spaces.length > 0 && spaces.every((s) => s.profile_id === profile.id);
   const blocked = gate(phase, offline, () => void reload()) ?? (profile && !spacesMatch ? <LoadingBlock /> : null);
@@ -99,7 +163,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   if (!blocked && (choosing || (phase === "ready" && !profile))) {
     return (
       <div className="flex h-full flex-col bg-background">
-        <TitleBar />
+        <TopBar minimal canBack={false} canForward={false} onBack={noop} onForward={noop} onHome={noop} onSearch={noop} sidebarCollapsed={false} onToggleSidebar={noop} />
         <Onboarding profiles={profiles} onChoose={(id) => void choose(id)} />
       </div>
     );
@@ -115,9 +179,18 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   return (
     <>
       <AppShell
-        titleBar={<TitleBar />}
+        titleBar={<TopBar
+            canBack={canBack(history)}
+            canForward={canForward(history)}
+            onBack={() => setHistory(back)}
+            onForward={() => setHistory(forward)}
+            onHome={() => go({ section: "today" })}
+            onSearch={() => setPaletteOpen(true)}
+            sidebarCollapsed={collapsed}
+            onToggleSidebar={() => setCollapsed((v) => !v)}
+          />}
         sidebar={
-          <div className={`h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${collapsed ? "w-0" : "w-[260px]"}`} inert={collapsed}>
+          <div ref={sidebar} className="h-full shrink-0 overflow-hidden" style={{ width: 260 }} inert={collapsed}>
             <SidebarNav
               groups={groups}
               bottomItems={bottomItems}
@@ -135,37 +208,31 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
         }
       >
         <div className="flex h-full flex-col">
-          <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3 text-[13px] text-muted-foreground" aria-label={t("nav.path")}>
-            <button type="button" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? t("nav.expand") : t("nav.collapse")} className="flex size-7 cursor-pointer items-center justify-center rounded-control hover:bg-muted hover:text-foreground">
-              {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-            </button>
-            <span className="truncate">{profile?.name ?? "Orbit"}</span>
-            <span>/</span>
-            <span className="truncate text-foreground">{sectionTitle}</span>
+          <div className="flex h-14 shrink-0 items-center gap-3 px-6">
+            <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{sectionTitle}</h1>
             {!blocked && isBoardSection(section) ? (
-              <div className="ml-auto flex items-center gap-1.5">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm">
-                      <Plus /> {t("board.add")}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>{t("board.add").toUpperCase()}</DropdownMenuLabel>
-                    {CATALOG.map((key) => (
-                      <DropdownMenuItem key={key} onSelect={() => board.current?.addModule(key)}>
-                        {MODULE_TITLES[key]}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button variant="ghost" size="sm" onClick={() => board.current?.reset()}>
-                  <RotateCcw /> {t("board.reset")}
-                </Button>
-              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label={t("view.menu")}>
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>{t("board.add").toUpperCase()}</DropdownMenuLabel>
+                  {CATALOG.map((key) => (
+                    <DropdownMenuItem key={key} onSelect={() => board.current?.addModule(key)}>
+                      {MODULE_TITLES[key]}
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuLabel>{t("palette.actions").toUpperCase()}</DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={() => board.current?.reset()}>
+                    <RotateCcw className="size-4" /> {t("board.reset")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : null}
           </div>
-          <div className="min-h-0 flex-1">{body}</div>
+          <div ref={viewRef} className="min-h-0 flex-1">{body}</div>
         </div>
       </AppShell>
       <NewProjectDialog
@@ -176,9 +243,11 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
           setSection(`project:${id}`);
         }}
       />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} onRun={runCommand} />
+      <Kiosk />
       <AssistantOrb dark={dark} />
       <NoticeBridge boardRef={board} navigate={go} />
-      <NoticeHost dark={dark} position={position} titleBar={insideTauri()} />
+      <NoticeHost dark={dark} position={position} titleBar />
     </>
   );
 }
