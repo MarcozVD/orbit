@@ -1,0 +1,229 @@
+import type { Project } from "@orbit/shared";
+import { MODULE_TITLES, type KeyValueStore, type ModuleKey, type PanelParams, type SectionKey, projectOf, spaceOf } from "./sections.ts";
+
+/**
+ * How a view holds modules (T33, D56): every view has one fixed theme (its main content) and two fixed
+ * slots for modules — a side column and a strip under the main content. A module goes where it belongs
+ * with a preset size (S / M / L). There is no free dragging or resizing.
+ */
+
+export type Slot = "side" | "bottom";
+export type ModuleSize = "S" | "M" | "L";
+
+/** Heights of the presets, in px. Widths come from the slot. */
+export const SIZE_HEIGHT: Record<ModuleSize, number> = { S: 240, M: 340, L: 460 };
+export const SIZE_LABEL: Record<ModuleSize, string> = { S: "Pequeño", M: "Mediano", L: "Grande" };
+
+export interface ViewModule {
+  id: string;
+  params: PanelParams;
+  size: ModuleSize;
+}
+
+interface Meta {
+  slot: Slot;
+  size: ModuleSize;
+}
+
+/** Where each module lives and how big it starts. Wide ones (a table, a week) take the strip. */
+export const MODULE_META: Record<ModuleKey, Meta> = {
+  due: { slot: "side", size: "M" },
+  plan: { slot: "side", size: "M" },
+  agenda: { slot: "side", size: "M" },
+  kanban: { slot: "bottom", size: "L" },
+  list: { slot: "bottom", size: "M" },
+  calendar: { slot: "bottom", size: "L" },
+  inbox: { slot: "side", size: "M" },
+  projects: { slot: "side", size: "M" },
+  detail: { slot: "side", size: "L" },
+  calculator: { slot: "side", size: "M" },
+  agents: { slot: "bottom", size: "L" },
+  chat: { slot: "side", size: "L" },
+  entity: { slot: "side", size: "L" },
+  semaphore: { slot: "side", size: "M" },
+  week: { slot: "bottom", size: "L" },
+  matrix: { slot: "bottom", size: "M" },
+  tradecalc: { slot: "side", size: "L" },
+  workflows: { slot: "side", size: "M" },
+};
+
+/** What "Añadir módulo" offers: the extras. The theme of each view (kanban, calendar, inbox, agents…) is its tabs, not a module. */
+export const ADDABLE: ModuleKey[] = ["due", "plan", "agenda", "detail", "chat", "projects", "calculator", "workflows", "entity", "semaphore", "week", "matrix", "tradecalc"];
+
+/** The modules that are the theme of a view, so a saved legacy board does not duplicate them. */
+export function themeModules(section: SectionKey): ModuleKey[] {
+  if (section === "today") return ["plan", "due"];
+  if (section === "inbox") return ["inbox"];
+  if (section === "calendar") return ["calendar"];
+  if (section === "agents") return ["agents"];
+  return ["kanban", "list"];
+}
+
+export const slotOf = (module: ModuleKey): Slot => MODULE_META[module].slot;
+
+const mod = (module: ModuleKey, size?: ModuleSize, extra: Partial<PanelParams> = {}): ViewModule => ({ id: module, params: { module, ...extra }, size: size ?? MODULE_META[module].size });
+
+/** The modules each trade brings to its "Hoy" (D52), on top of the common ones. */
+function tradeModules(profile: { id: string; kind: string } | null): ViewModule[] {
+  const trade = profile?.id === "profile:doctor" ? "doctor" : (profile?.kind ?? "");
+  switch (trade) {
+    case "lawyer":
+      return [mod("entity"), mod("semaphore"), mod("workflows")];
+    case "student":
+      return [mod("week")];
+    case "accountant":
+      return [mod("matrix"), mod("entity"), mod("semaphore"), mod("workflows")];
+    case "doctor":
+      return [mod("entity"), mod("semaphore"), mod("workflows")];
+    default:
+      return [];
+  }
+}
+
+/** The modules a view starts with. Pure data. */
+export function defaultViewModules(section: SectionKey, profile: { id: string; kind: string } | null = null, projects: Project[] = []): ViewModule[] {
+  void projects;
+  switch (section) {
+    case "today":
+      return [mod("agenda"), mod("chat"), ...tradeModules(profile)];
+    case "inbox":
+      return [mod("detail")];
+    case "calendar":
+      return [mod("due")];
+    case "agents":
+      return [mod("detail")];
+    default:
+      return [mod("detail")];
+  }
+}
+
+export function nextModuleId(module: ModuleKey, taken: string[]): string {
+  if (!taken.includes(module)) return module;
+  let n = 2;
+  while (taken.includes(`${module}:${n}`)) n += 1;
+  return `${module}:${n}`;
+}
+
+/** Adds a module in its own slot with its preset size. */
+export function addViewModule(list: ViewModule[], params: PanelParams): ViewModule[] {
+  return [...list, { id: nextModuleId(params.module, list.map((m) => m.id)), params, size: MODULE_META[params.module].size }];
+}
+
+export const removeViewModule = (list: ViewModule[], id: string): ViewModule[] => list.filter((m) => m.id !== id);
+
+export const resizeViewModule = (list: ViewModule[], id: string, size: ModuleSize): ViewModule[] => list.map((m) => (m.id === id ? { ...m, size } : m));
+
+/** Moves a module one place up or down among the ones of its slot. */
+export function moveViewModule(list: ViewModule[], id: string, dir: "up" | "down"): ViewModule[] {
+  const target = list.find((m) => m.id === id);
+  if (!target) return list;
+  const slot = slotOf(target.params.module);
+  const same = list.filter((m) => slotOf(m.params.module) === slot);
+  const at = same.findIndex((m) => m.id === id);
+  const swapWith = same[dir === "up" ? at - 1 : at + 1];
+  if (!swapWith) return list;
+  return list.map((m) => (m.id === id ? swapWith : m.id === swapWith.id ? target : m));
+}
+
+export const modulesInSlot = (list: ViewModule[], slot: Slot): ViewModule[] => list.filter((m) => slotOf(m.params.module) === slot);
+
+// ── persistence ──────────────────────────────────────────────────────────────
+
+export const storageKey = (profileId: string, section: SectionKey): string => `orbit.view.${profileId}.${section}`;
+/** The key of the free-board layout this replaces (T23); read once to migrate, then left alone. */
+export const legacyKey = (profileId: string, section: SectionKey): string => `orbit.board.${profileId}.${section}`;
+
+const known = (m: unknown): m is ModuleKey => typeof m === "string" && m in MODULE_TITLES;
+
+const isViewModule = (m: unknown): m is ViewModule => {
+  if (!m || typeof m !== "object") return false;
+  const r = m as Record<string, unknown>;
+  const p = r.params as Record<string, unknown> | undefined;
+  return typeof r.id === "string" && (r.size === "S" || r.size === "M" || r.size === "L") && !!p && known(p.module);
+};
+
+export function saveViewModules(store: KeyValueStore, profileId: string, section: SectionKey, list: ViewModule[]): void {
+  store.setItem(storageKey(profileId, section), JSON.stringify({ version: 2, modules: list }));
+}
+
+/** Boxes of the old free board → modules: theme modules are dropped (they are the tabs now), the rest keep their module and scope. */
+export function migrateLegacyBoxes(section: SectionKey, boxes: unknown): ViewModule[] | null {
+  if (!Array.isArray(boxes)) return null;
+  const theme = themeModules(section);
+  const out: ViewModule[] = [];
+  for (const b of boxes) {
+    const params = (b as { params?: Record<string, unknown> } | null)?.params;
+    if (!params || !known(params.module)) continue;
+    if (theme.includes(params.module) || out.some((m) => m.id === (b as { id?: unknown }).id)) continue;
+    const scope: Partial<PanelParams> = {};
+    if (typeof params.spaceId === "string") scope.spaceId = params.spaceId;
+    if (typeof params.projectId === "string") scope.projectId = params.projectId;
+    const id = typeof (b as { id?: unknown }).id === "string" ? ((b as { id: string }).id) : params.module;
+    out.push({ id, params: { module: params.module, ...scope }, size: MODULE_META[params.module].size });
+  }
+  return out;
+}
+
+/**
+ * The saved modules of a view: the new layout if there is one, otherwise the old free board converted,
+ * otherwise `null` (use the defaults). Never throws: a corrupt entry only means "use the defaults".
+ */
+export function loadViewModules(store: KeyValueStore, profileId: string, section: SectionKey): ViewModule[] | null {
+  try {
+    const raw = store.getItem(storageKey(profileId, section));
+    if (raw) {
+      const parsed = JSON.parse(raw) as { modules?: unknown };
+      if (Array.isArray(parsed.modules) && parsed.modules.every(isViewModule)) return parsed.modules;
+      return null;
+    }
+    const legacy = store.getItem(legacyKey(profileId, section));
+    if (legacy) return migrateLegacyBoxes(section, (JSON.parse(legacy) as { boxes?: unknown }).boxes);
+  } catch {
+    // fall through to the defaults
+  }
+  return null;
+}
+
+export function resetViewModules(store: KeyValueStore, profileId: string, section: SectionKey): void {
+  store.removeItem(storageKey(profileId, section));
+  store.removeItem(legacyKey(profileId, section));
+}
+
+/** Removes every saved layout of a profile (Settings → "Restablecer vistas"). */
+export function resetAllViews(store: KeyValueStore & { length: number; key(i: number): string | null }, profileId: string): void {
+  const prefixes = [`orbit.view.${profileId}.`, `orbit.board.${profileId}.`];
+  const keys: string[] = [];
+  for (let i = 0; i < store.length; i += 1) {
+    const k = store.key(i);
+    if (k && prefixes.some((p) => k.startsWith(p))) keys.push(k);
+  }
+  keys.forEach((k) => store.removeItem(k));
+}
+
+// ── tabs ─────────────────────────────────────────────────────────────────────
+
+export type TabId = "summary" | "inbox" | "agenda" | "month" | "agents" | "board" | "list" | "due";
+
+export interface TabSpec {
+  id: TabId;
+  label: string;
+}
+
+/** The sub-views of each view (the pill tabs under the title, as in R-kanban-vista). */
+export function tabsFor(section: SectionKey): TabSpec[] {
+  if (section === "today") return [{ id: "summary", label: "Resumen" }];
+  if (section === "inbox") return [{ id: "inbox", label: "Pendientes" }];
+  if (section === "calendar")
+    return [
+      { id: "agenda", label: "Agenda" },
+      { id: "month", label: "Mes" },
+    ];
+  if (section === "agents") return [{ id: "agents", label: "Equipo" }];
+  if (spaceOf(section) || projectOf(section))
+    return [
+      { id: "board", label: "Tablero" },
+      { id: "list", label: "Lista" },
+      { id: "due", label: "Vencimientos" },
+    ];
+  return [];
+}

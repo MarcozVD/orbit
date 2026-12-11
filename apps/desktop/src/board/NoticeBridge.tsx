@@ -7,7 +7,7 @@ import { addPendingNotice } from "../notify/pending.ts";
 import { deferredNotices, desktopAction, isQuietHour } from "../notify/quiet.ts";
 import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
 import type { OrbitEvent } from "../api/types.ts";
-import type { SectionBoardHandle } from "./SectionBoard.tsx";
+import type { ViewHandle } from "./ViewScreen.tsx";
 import { sectionForTarget, viewingKeys, type TargetSection } from "./sections.ts";
 
 const COPY: NoticeText = {
@@ -90,7 +90,7 @@ async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date(
 }
 
 /** Feeds bus events to the notifications, using the boxes of the section on screen as "what the person is looking at". */
-export function NoticeBridge({ boardRef, navigate }: { boardRef: { current: SectionBoardHandle | null }; navigate: Open }) {
+export function NoticeBridge({ boardRef, navigate }: { boardRef: { current: ViewHandle | null }; navigate: Open }) {
   const open = navigate;
   const position = useNoticePosition();
   useOrbitEvents((event) => {

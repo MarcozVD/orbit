@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
 import { Bot, CalendarDays, CreditCard, FolderKanban, Inbox, LayoutGrid, Moon, MoreHorizontal, Plus, RotateCcw, Settings, Sun, Sunrise, User } from "lucide-react";
 import { NoticeBridge } from "./board/NoticeBridge.tsx";
-import { SectionBoard, type SectionBoardHandle } from "./board/SectionBoard.tsx";
-import { CATALOG, MODULE_TITLES, isBoardSection, projectOf, spaceOf } from "./board/sections.ts";
+import { ViewScreen, type ViewHandle } from "./board/ViewScreen.tsx";
+import { ADDABLE } from "./board/view-layout.ts";
+import { MODULE_TITLES, isBoardSection, projectOf, spaceOf, type ModuleKey } from "./board/sections.ts";
 import { AssistantOrb, AssistantProvider } from "./components/AssistantHost.tsx";
 import { NewProjectDialog } from "./components/NewProjectDialog.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
@@ -27,7 +28,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const { phase, offline, profile, profiles, spaces, projects, items, reload, selectProfile } = useOrbit();
   const toast = useToast();
   const position = useNoticePosition();
-  const board = useRef<SectionBoardHandle | null>(null);
+  const board = useRef<ViewHandle | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [history, setHistory] = useState(() => startHistory({ section: "today" }));
   const { section, questionId } = currentEntry(history);
@@ -37,15 +38,13 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const sidebar = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
   const [newProjectSpace, setNewProjectSpace] = useState<string | null>(null);
-  // `choosing`: the onboarding is open on purpose (re-choosing a trade); `fresh`: the board was just chosen, so it builds in view.
+  // `choosing`: the onboarding is open on purpose (re-choosing a trade).
   const [choosing, setChoosing] = useState(false);
-  const [fresh, setFresh] = useState(false);
 
   const choose = (id: string) =>
     selectProfile(id).then(
       () => {
         setChoosing(false);
-        setFresh(true);
         setSection("today");
         toast(t("toast.profile"));
       },
@@ -145,7 +144,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
     ];
     if (isBoardSection(section)) {
       list.push({ id: "reset", title: t("palette.reset"), group: t("palette.actions"), keywords: ["tablero"] });
-      for (const key of CATALOG) list.push({ id: `add:${key}`, title: `${t("palette.addModule")}: ${MODULE_TITLES[key]}`, group: t("palette.actions") });
+      for (const key of ADDABLE) list.push({ id: `add:${key}`, title: `${t("palette.addModule")}: ${MODULE_TITLES[key]}`, group: t("palette.actions") });
     }
     return list;
   }, [spaces, projects, section]);
@@ -153,7 +152,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const runCommand = (id: string) => {
     if (id === "theme") onSetDark(!dark);
     else if (id === "reset") board.current?.reset();
-    else if (id.startsWith("add:")) board.current?.addModule(id.slice(4) as (typeof CATALOG)[number]);
+    else if (id.startsWith("add:")) board.current?.addModule(id.slice(4) as ModuleKey);
     else if (id.startsWith("go:")) go({ section: id.slice(3) });
   };
 
@@ -172,7 +171,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
 
   let body: React.ReactNode = null;
   if (blocked) body = <div className="h-full overflow-auto p-4">{blocked}</div>;
-  else if (profile && isBoardSection(section)) body = <SectionBoard key={`${profile.id}:${section}`} section={section} handleRef={board} animateBuild={fresh && section === "today"} focusQuestionId={section === "agents" ? questionId : undefined} />;
+  else if (profile && isBoardSection(section)) body = <ViewScreen key={`${profile.id}:${section}`} section={section} handleRef={board} focusQuestionId={section === "agents" ? questionId : undefined} onNavigate={(id) => go({ section: id })} />;
   else if (section === "settings") body = <SettingsView dark={dark} onSetDark={onSetDark} />;
   else if (section === "about") body = <AboutView onChangeTrade={() => setChoosing(true)} />;
   else if (section === "account") body = <AccountView />;
@@ -227,7 +226,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>{t("board.add").toUpperCase()}</DropdownMenuLabel>
-                  {CATALOG.map((key) => (
+                  {ADDABLE.map((key) => (
                     <DropdownMenuItem key={key} onSelect={() => board.current?.addModule(key)}>
                       {MODULE_TITLES[key]}
                     </DropdownMenuItem>
