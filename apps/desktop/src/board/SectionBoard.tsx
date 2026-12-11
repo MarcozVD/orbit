@@ -170,7 +170,7 @@ export function SectionBoard({ section, handleRef, animateBuild = false, focusQu
     return () => {
       handleRef.current = null;
     };
-  }, [boxes, handleRef, profileId, projects, section, spaces]);
+  }, [boxes, handleRef, profile, profileId, projects, section, spaces]);
 
   const context = useMemo<BoardApi>(() => ({ selectedId, select: setSelectedId, openItem, openModule, focusQuestionId }), [selectedId, openItem, openModule, focusQuestionId]);
 
