@@ -16,6 +16,8 @@ export interface BoardApi {
   openItem: (item: Item | null, defaults?: NewItemDefaults) => void;
   /** Focus the module if it is open, otherwise add it. */
   openModule: (module: ModuleKey, params?: Partial<PanelParams>) => void;
+  /** Agents: question to bring into view when the section opens from a notification (T22). */
+  focusQuestionId?: string;
 }
 
 export const BoardContext = createContext<BoardApi | null>(null);

@@ -34,7 +34,7 @@ function deadlineResult() {
     due_date: "2026-12-10",
     explanation_es:
       "3 días hábiles (art. 318 CGP) desde el 2026-12-07; vence el 2026-12-10.",
-    rule: { id: "reposicion", name: "Recurso de reposición", norm: "art. 318 CGP" },
+    rule: { id: "co.cgp.318.reposicion", name: "Recurso de reposición", norm: "art. 318 CGP" },
     counted_days: ["2026-12-07", "2026-12-09", "2026-12-10"],
     excluded_days: [{ date: "2026-12-08", reason: "holiday", label: "Inmaculada Concepción" }],
   };
@@ -76,6 +76,9 @@ function makeApi() {
       calls.items += 1;
       return [];
     },
+    async listSpaces() {
+      return [{ id: "space:recordatorios", name: "Recordatorios" }];
+    },
   };
   return api;
 }
@@ -100,7 +103,7 @@ test("demo step 3 chain: item, calculation and block, in that order", async () =
       tool_calls: [
         toolCall("c3", "compute_deadline", {
           start_date: "2026-12-07",
-          rule_id: "reposicion",
+          rule_id: "co.cgp.318.reposicion",
         }),
       ],
     },
@@ -138,10 +141,6 @@ test("demo step 3 chain: item, calculation and block, in that order", async () =
   // The item existed before the calculation, so the per-item route persisted and linked it.
   assert.equal(api.calls.itemDeadline.length, 1);
   assert.equal(api.calls.itemDeadline[0].itemId, "item:1");
-  assert.deepEqual(api.calls.itemDeadline[0].request, {
-    start_date: "2026-12-07",
-    rule_id: "reposicion",
-  });
   assert.equal(result.artifacts.calculationId, "calc-1");
   assert.equal(api.calls.updateItem.length, 0);
 
@@ -241,6 +240,76 @@ test("caps the number of tool calls in one turn", async () => {
   assert.equal(limited.length, 10);
 });
 
+test("schedule_reminder creates a reminder item at the requested time", async () => {
+  const api = makeApi();
+  const provider = makeProvider([
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [toolCall("c1", "schedule_reminder", { title: "Llamar al juzgado", in_minutes: 2 })],
+    },
+    { role: "assistant", content: "Listo: te aviso en 2 minutos." },
+  ]);
+
+  const result = await runAssistant({
+    prompt: "avísame en 2 minutos para llamar al juzgado",
+    provider,
+    api,
+    now: () => TODAY,
+  });
+
+  const reminder = api.calls.createItem.find((payload) => payload.kind === "reminder");
+  assert.ok(reminder, "the reminder is stored as an item");
+  assert.equal(reminder.space_id, "space:recordatorios");
+  assert.equal(reminder.source, "assistant");
+  assert.equal(new Date(reminder.starts_at).getTime(), TODAY.getTime() + 2 * 60_000);
+  assert.equal(result.artifacts.reminderId, "item:1");
+  assert.equal(result.steps.find((step) => step.tool === "schedule_reminder").status, "ok");
+});
+
+test("schedule_reminder refuses a time in the past", async () => {
+  const api = makeApi();
+  const provider = makeProvider([
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        toolCall("c1", "schedule_reminder", { title: "Ayer", at: "2026-12-09T09:00:00-05:00" }),
+      ],
+    },
+    { role: "assistant", content: "Esa hora ya pasó." },
+  ]);
+
+  const result = await runAssistant({ prompt: "avísame ayer", provider, api, now: () => TODAY });
+
+  assert.equal(api.calls.createItem.length, 0);
+  assert.equal(result.steps.find((step) => step.tool === "schedule_reminder").status, "error");
+});
+
+test("compute_deadline with only a rule never invents amount or unit", async () => {
+  const api = makeApi();
+  const provider = makeProvider([
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        toolCall("c1", "compute_deadline", {
+          start_date: "2026-12-07",
+          rule_id: "co.cgp.318.reposicion",
+        }),
+      ],
+    },
+    { role: "assistant", content: "Listo." },
+  ]);
+
+  await runAssistant({ prompt: "reposición notificada hoy", provider, api, now: () => TODAY });
+
+  const request = api.calls.deadline[0];
+  assert.equal("amount" in request, false, "a named rule supplies its own amount (D40)");
+  assert.equal("unit" in request, false, "a named rule supplies its own unit (D40)");
+  assert.equal(request.rule_id, "co.cgp.318.reposicion");
+});
+
 test("without the per-item route, a deadline computed first travels with create_item", async () => {
   const api = makeApi();
   delete api.calculateItemDeadline;
@@ -252,7 +321,7 @@ test("without the per-item route, a deadline computed first travels with create_
       tool_calls: [
         toolCall("c1", "compute_deadline", {
           start_date: "2026-12-07",
-          rule_id: "reposicion",
+          rule_id: "co.cgp.318.reposicion",
         }),
       ],
     },

@@ -4,7 +4,8 @@
  * (L4.5).
  *
  * The step-3 demo chain is: `find_project` → `compute_deadline` → `create_item` (carrying the
- * computed date) → `schedule_block`; `schedule_reminder` returns "not available yet" until T9.
+ * computed date) → `schedule_block` → `schedule_reminder` (an item that `crates/notify`
+ * delivers as an Orbit desktop notice at its time).
  */
 
 import type { DeadlineRequest } from "@orbit/shared";
@@ -55,6 +56,23 @@ export function formatLocalDate(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+/** `HH:MM` of a local time, for the system prompt. */
+export function formatLocalTime(date: Date): string {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/** RFC 3339 with the local offset, e.g. `2026-12-10T09:00:00-05:00`. */
+export function formatLocalTimestamp(date: Date): string {
+  const pad = (value: number) => String(Math.trunc(value)).padStart(2, "0");
+  const offset = -date.getTimezoneOffset();
+  const sign = offset >= 0 ? "+" : "-";
+  const absolute = Math.abs(offset);
+  return [
+    `${formatLocalDate(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`,
+    `${sign}${pad(absolute / 60)}:${pad(absolute % 60)}`,
+  ].join("");
 }
 
 const findProject: AssistantTool = {
@@ -174,7 +192,7 @@ const computeDeadline: AssistantTool = {
       },
       rule_id: {
         type: "string",
-        description: "Regla de término, por ejemplo 'reposicion', 'apelacion-auto' o 'contestacion-verbal'.",
+        description: "Regla a aplicar, por ejemplo 'co.cgp.318.reposicion'.",
       },
       amount: { type: "integer", description: "Cantidad de unidades (opcional si hay regla)." },
       unit: {
@@ -191,8 +209,11 @@ const computeDeadline: AssistantTool = {
   async run(rawArgs, context) {
     const args = computeDeadlineArgs.parse(rawArgs);
     const request: DeadlineRequest = {
-      ...args,
+      calendar: args.calendar ?? "co-judicial",
       rule_id: args.rule_id ?? null,
+      // A named rule resolves its own amount/unit (D40): sending made-up values would make the
+      // engine answer RuleMismatch (422). Only forward what the model actually provided.
+      ...args,
     };
 
     // When the item already exists, the per-item route persists the Calculation, writes
@@ -286,29 +307,84 @@ const scheduleBlock: AssistantTool = {
 
 const scheduleReminder: AssistantTool = {
   name: "schedule_reminder",
-  label: "Programando el aviso",
+  label: "Programando el recordatorio",
   description:
-    "Programa un aviso para avisar a la persona antes de un vencimiento. Por ahora responde que todavía no está disponible.",
+    "Programa un recordatorio que llega como aviso de escritorio de Orbit y queda como ítem en la app. Usa 'in_minutes' cuando la persona diga «en 2 minutos» o 'at' con la hora exacta en ISO 8601 con zona.",
   parameters: {
     type: "object",
     properties: {
-      title: { type: "string", description: "De qué avisar." },
-      due_date: { type: "string", description: "Fecha del vencimiento, AAAA-MM-DD." },
+      title: { type: "string", description: "De qué avisar, en una frase." },
+      at: {
+        type: "string",
+        description: "Hora exacta del recordatorio, ISO 8601 con zona, p. ej. 2026-12-11T09:00:00-05:00.",
+      },
+      in_minutes: {
+        type: "integer",
+        description: "Dentro de cuántos minutos (1–1440).",
+      },
     },
+    required: ["title"],
     additionalProperties: false,
   },
   schema: scheduleReminderArgs,
-  async run(rawArgs) {
+  async run(rawArgs, context) {
     const args = scheduleReminderArgs.parse(rawArgs);
-    // HUECO: proactive notices and reminders arrive with T9 (crates/notify). The assistant
-    // says so instead of silently doing nothing.
+    const now = context.now();
+    const at = args.at
+      ? new Date(args.at)
+      : new Date(now.getTime() + (args.in_minutes ?? 0) * 60_000);
+    const delay = at.getTime() - now.getTime();
+    if (!Number.isFinite(delay) || delay < 30_000) {
+      throw new Error("Esa hora ya pasó o es demasiado pronto. Dime otra.");
+    }
+    if (delay > 31 * 24 * 60 * 60_000) {
+      throw new Error("Puedo programar recordatorios hasta un mes adelante.");
+    }
+    const startsAt = args.at ?? formatLocalTimestamp(at);
+    const spaceId = await reminderSpace(context);
+
+    const payload: CreateItemPayload = {
+      kind: "reminder",
+      title: args.title,
+      description: null,
+      status: "todo",
+      space_id: spaceId,
+      project_id: context.artifacts.projectId ?? null,
+      assignee: null,
+      starts_at: startsAt,
+      ends_at: null,
+      due_date: null,
+      calculation_id: null,
+      estimated_minutes: null,
+      priority: "medium",
+      tags: [],
+      depends_on: [],
+      recurrence: null,
+      source: "assistant",
+    };
+
+    const item = await context.api.createItem(payload);
+    context.artifacts.reminderId = item.id;
     return {
-      available: false,
-      message: "Los avisos programados todavía no están disponibles.",
-      requested_for: args.due_date ?? null,
+      reminder_id: item.id,
+      at: startsAt,
+      message: `Te aviso a las ${formatLocalTime(at)} con el aviso de escritorio de Orbit.`,
     };
   },
 };
+
+/** Resolves a space for the reminder: the project's first, otherwise the person's first space. */
+async function reminderSpace(context: ToolContext): Promise<string> {
+  if (context.artifacts.spaceId) return context.artifacts.spaceId;
+  if (context.api.listSpaces) {
+    const spaces = await context.api.listSpaces();
+    if (spaces.length > 0) {
+      context.artifacts.spaceId = spaces[0].id;
+      return spaces[0].id;
+    }
+  }
+  throw new Error("Necesito saber en qué espacio va el recordatorio. Dime el proceso o proyecto.");
+}
 
 const listToday: AssistantTool = {
   name: "list_today",

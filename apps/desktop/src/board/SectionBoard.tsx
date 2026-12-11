@@ -97,7 +97,7 @@ const STEP_MS = 220;
  * header, resizes from its corner and has a menu (size, maximise, move, remove) that is also the
  * keyboard alternative. Saved per profile and section.
  */
-export function SectionBoard({ section, handleRef, animateBuild = false }: { section: SectionKey; handleRef: { current: SectionBoardHandle | null }; animateBuild?: boolean }) {
+export function SectionBoard({ section, handleRef, animateBuild = false, focusQuestionId }: { section: SectionKey; handleRef: { current: SectionBoardHandle | null }; animateBuild?: boolean; focusQuestionId?: string }) {
   const { profile, spaces, projects } = useOrbit();
   const profileId = profile?.id ?? "";
   const saved = useMemo(() => loadBoxes(window.localStorage, profileId, section), [profileId, section]);
@@ -170,7 +170,7 @@ export function SectionBoard({ section, handleRef, animateBuild = false }: { sec
     };
   }, [boxes, handleRef, profileId, projects, section, spaces]);
 
-  const context = useMemo<BoardApi>(() => ({ selectedId, select: setSelectedId, openItem, openModule }), [selectedId, openItem, openModule]);
+  const context = useMemo<BoardApi>(() => ({ selectedId, select: setSelectedId, openItem, openModule, focusQuestionId }), [selectedId, openItem, openModule, focusQuestionId]);
 
   const layout: Layout = useMemo(() => boxes.map((b) => ({ i: b.id, x: b.x, y: b.y, w: b.w, h: b.h, minW: MIN_W, minH: MIN_H })), [boxes]);
 

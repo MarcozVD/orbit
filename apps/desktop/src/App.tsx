@@ -24,6 +24,11 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const board = useRef<SectionBoardHandle | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [section, setSection] = useState("today");
+  const [questionId, setQuestionId] = useState<string | undefined>(undefined);
+  const go = (target: { section: string; questionId?: string }) => {
+    setQuestionId(target.questionId);
+    setSection(target.section);
+  };
   const [newProjectSpace, setNewProjectSpace] = useState<string | null>(null);
   // `choosing`: the onboarding is open on purpose (re-choosing a trade); `fresh`: the board was just chosen, so it builds in view.
   const [choosing, setChoosing] = useState(false);
@@ -76,7 +81,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const onSelect = (id: string) => {
     if (id === "theme") onSetDark(!dark);
     else if (id.startsWith("newproject:")) setNewProjectSpace(id.slice(11));
-    else setSection(id);
+    else go({ section: id });
   };
 
   const sectionTitle = (() => {
@@ -102,7 +107,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
 
   let body: React.ReactNode = null;
   if (blocked) body = <div className="h-full overflow-auto p-4">{blocked}</div>;
-  else if (profile && isBoardSection(section)) body = <SectionBoard key={`${profile.id}:${section}`} section={section} handleRef={board} animateBuild={fresh && section === "today"} />;
+  else if (profile && isBoardSection(section)) body = <SectionBoard key={`${profile.id}:${section}`} section={section} handleRef={board} animateBuild={fresh && section === "today"} focusQuestionId={section === "agents" ? questionId : undefined} />;
   else if (section === "settings") body = <SettingsView dark={dark} onSetDark={onSetDark} />;
   else if (section === "about") body = <AboutView onChangeTrade={() => setChoosing(true)} />;
   else if (section === "account") body = <AccountView />;
@@ -172,7 +177,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
         }}
       />
       <AssistantOrb dark={dark} />
-      <NoticeBridge boardRef={board} navigate={setSection} />
+      <NoticeBridge boardRef={board} navigate={go} />
       <NoticeHost dark={dark} position={position} titleBar={insideTauri()} />
     </>
   );

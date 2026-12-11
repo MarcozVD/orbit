@@ -212,3 +212,19 @@ export function viewingKeys(boxes: PanelParams[]): string[] {
   }
   return [...keys];
 }
+
+export interface TargetSection {
+  section: string;
+  questionId?: string;
+}
+
+/**
+ * Where a notice target opens (T22 targets): `space:<id>` is that space's board, `agents:<questionId>`
+ * the Agents board focused on that question, `inbox` the inbox and anything else (`today`) the day.
+ */
+export function sectionForTarget(target: string): TargetSection {
+  if (target.startsWith("space:")) return { section: target };
+  if (target.startsWith("agents:")) return { section: "agents", questionId: target.slice(7) };
+  if (target === "inbox") return { section: "inbox" };
+  return { section: "today" };
+}

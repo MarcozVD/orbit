@@ -175,7 +175,7 @@ function CalculatorModule() {
 
 /** One renderer for every module: dockview panels all use it and pick by `params.module`. */
 export function ModuleBody({ params }: { params: PanelParams }) {
-  const { openItem, openModule } = useBoard();
+  const { openItem, openModule, focusQuestionId } = useBoard();
   const [projectFilter, setProjectFilter] = useState<string | null>(params.projectId ?? null);
 
   switch (params.module) {
@@ -200,7 +200,7 @@ export function ModuleBody({ params }: { params: PanelParams }) {
     case "calculator":
       return <CalculatorModule />;
     case "agents":
-      return <AgentsModule />;
+      return <AgentsModule questionId={focusQuestionId} />;
     case "chat":
       return <ChatModule />;
     default:

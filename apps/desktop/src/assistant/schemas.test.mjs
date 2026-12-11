@@ -12,6 +12,7 @@ import {
   createItemArgs,
   findProjectArgs,
   scheduleBlockArgs,
+  scheduleReminderArgs,
 } from "./schemas.ts";
 
 test("create_item requires a space_id", () => {
@@ -79,4 +80,33 @@ test("schedule_block accepts a forward block", () => {
 test("find_project rejects an empty query", () => {
   const result = findProjectArgs.safeParse({ query: "" });
   assert.equal(result.success, false);
+});
+
+test("schedule_reminder needs exactly one of at or in_minutes", () => {
+  assert.equal(scheduleReminderArgs.safeParse({ title: "Llamar" }).success, false);
+  assert.equal(
+    scheduleReminderArgs.safeParse({
+      title: "Llamar",
+      at: "2026-12-10T09:00:00-05:00",
+      in_minutes: 2,
+    }).success,
+    false,
+  );
+});
+
+test("schedule_reminder rejects non-ISO times and out-of-range minutes", () => {
+  assert.equal(
+    scheduleReminderArgs.safeParse({ title: "Llamar", at: "mañana a las 9" }).success,
+    false,
+  );
+  assert.equal(scheduleReminderArgs.safeParse({ title: "Llamar", in_minutes: 0 }).success, false);
+  assert.equal(scheduleReminderArgs.safeParse({ title: "Llamar", in_minutes: 2000 }).success, false);
+});
+
+test("schedule_reminder accepts a relative and an absolute time", () => {
+  assert.equal(scheduleReminderArgs.safeParse({ title: "Llamar", in_minutes: 2 }).success, true);
+  assert.equal(
+    scheduleReminderArgs.safeParse({ title: "Llamar", at: "2026-12-11T09:00:00-05:00" }).success,
+    true,
+  );
 });

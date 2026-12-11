@@ -80,6 +80,13 @@ export function createClient(config: ApiConfig, fetchImpl: Fetch = (...args) => 
     createProject: async (input: CreateProject) => (await request<{ project: Project }>("POST", "/api/projects", input)).project,
     getCalculation: async (id: string) =>
       (await request<{ calculation: Calculation }>("GET", `/api/calculations/${encodeURIComponent(id)}`)).calculation,
+    /** Answers a proactive notice (§11): `yes` reserves the proposed block, `no` dismisses it. */
+    respondNotice: (id: string, input: { answer: "yes" | "no" | "other"; block_id?: string }) =>
+      request<{ notice: unknown; item?: Item; suggested_blocks?: unknown[] }>(
+        "POST",
+        `/api/notices/${encodeURIComponent(id)}/respond`,
+        input,
+      ),
   };
 }
 

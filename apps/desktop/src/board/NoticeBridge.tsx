@@ -1,9 +1,14 @@
-import { noticeFor, type NoticeText } from "../notify/mapping.ts";
-import { notify, useNoticePosition } from "../notify/notify.tsx";
-import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
+import { useEffect } from "react";
 import { t } from "../i18n.ts";
+import { noticeFor, type NoticeText } from "../notify/mapping.ts";
+import { focusWindow, shouldNotifyDesktop, showDesktopNotice, windowState } from "../notify/desktop.ts";
+import { notify, useNoticePosition } from "../notify/notify.tsx";
+import { addPendingNotice } from "../notify/pending.ts";
+import { deferredNotices, desktopAction, isQuietHour } from "../notify/quiet.ts";
+import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
+import type { OrbitEvent } from "../api/types.ts";
 import type { SectionBoardHandle } from "./SectionBoard.tsx";
-import { viewingKeys } from "./sections.ts";
+import { sectionForTarget, viewingKeys, type TargetSection } from "./sections.ts";
 
 const COPY: NoticeText = {
   created: (who) => `${t("notice.created")} ${who}`,
@@ -17,16 +22,117 @@ const COPY: NoticeText = {
   answer: t("notice.answer"),
 };
 
+type Open = (target: TargetSection) => void;
+
+/** Where the "Ver" / "Responder" button of a notice leads: the section that holds the thing. */
+function openTarget(target: string, open: Open) {
+  open(sectionForTarget(target));
+}
+
+const record = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+const text = (value: unknown): string | undefined =>
+  typeof value === "string" && value !== "" ? value : undefined;
+
 /**
- * Feeds bus events to the notifications. "What the person is looking at" is the set of boxes of the
- * section on screen; the button of a notice leads to the section that holds the thing.
+ * A Windows toast for proactive notices and agent questions, only while Orbit is behind another
+ * window (T22). The in-app notice keeps its own path; a toast tap focuses the app and opens the
+ * module that holds the thing.
  */
-export function NoticeBridge({ boardRef, navigate }: { boardRef: { current: SectionBoardHandle | null }; navigate: (section: string) => void }) {
+async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date()): Promise<void> {
+  const payload = record(event.payload) ?? {};
+  let title = t("notice.sent");
+  let body = "";
+  let target = "today";
+  let key = event.id;
+
+  if (event.name === "notice.sent") {
+    const notice = record(payload.notice);
+    body = text(notice?.message) ?? "";
+    key = text(notice?.id) ?? event.id;
+    target = text(notice?.kind) === "pending_question" ? "inbox" : "today";
+  } else if (event.name === "question.received" || event.name === "question.created") {
+    const question = record(payload.question);
+    body = text(question?.text) ?? "";
+    title = `${t("notice.question")} ${event.actor.name}`;
+    const questionId = text(question?.id);
+    target = questionId ? `agents:${questionId}` : "inbox";
+  }
+  if (!body) return;
+
+  const notice = { key, title, body, target };
+  const quiet = isQuietHour(now);
+  const inFront = !quiet ? !shouldNotifyDesktop(await windowState()) : false;
+  const decision = desktopAction({
+    kind: event.name === "notice.sent" ? "notice" : "question",
+    quiet,
+    inFront,
+    notice,
+  });
+
+  // L4.10: no native toast between 22:00 and 07:00. Questions stay in the app and are notified
+  // once the window closes; notices already respect quiet hours at the engine.
+  if (decision.action === "defer") {
+    deferredNotices.defer(decision.notice);
+    return;
+  }
+  if (decision.action === "skip") return;
+
+  await showDesktopNotice({
+    key,
+    title,
+    body,
+    onOpen: () => {
+      void focusWindow();
+      openTarget(target, open);
+    },
+  });
+}
+
+/** Feeds bus events to the notifications, using the boxes of the section on screen as "what the person is looking at". */
+export function NoticeBridge({ boardRef, navigate }: { boardRef: { current: SectionBoardHandle | null }; navigate: Open }) {
+  const open = navigate;
   const position = useNoticePosition();
   useOrbitEvents((event) => {
     const navs = viewingKeys(boardRef.current?.params() ?? []);
     const notice = noticeFor(event, { navs }, COPY);
-    if (notice) notify.show(notice, { position, onAction: (target) => navigate(target === "today" ? "today" : target) });
+    if (notice) notify.show(notice, { position, onAction: (target) => openTarget(target, open) });
+
+    // An answerable notice gets a card with Sí / No / Otra hora inside the app (T22).
+    if (event.name === "notice.sent") {
+      const payload = record(event.payload) ?? {};
+      const raw = record(payload.notice);
+      const block = record(raw?.proposed_block);
+      const id = text(raw?.id);
+      const blockId = text(block?.id);
+      const message = text(raw?.message);
+      if (id && blockId && message && raw?.answer == null) {
+        addPendingNotice({ id, blockId, message });
+      }
+    }
+
+    if (event.name === "notice.sent" || event.name === "question.received" || event.name === "question.created") {
+      void maybeDesktop(event, open);
+    }
   });
+
+  // Catch-up: questions that arrived during quiet hours are notified when the window closes.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      for (const notice of deferredNotices.due(new Date())) {
+        void showDesktopNotice({
+          key: notice.key,
+          title: notice.title,
+          body: notice.body,
+          onOpen: () => {
+            void focusWindow();
+            openTarget(notice.target, open);
+          },
+        });
+      }
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [open]);
+
   return null;
 }
