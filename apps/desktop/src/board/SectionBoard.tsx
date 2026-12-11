@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { GridLayout, useContainerWidth, type Layout } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import type { Item, Profile, Project, Space } from "@orbit/shared";
@@ -108,7 +108,6 @@ export function SectionBoard({ section, handleRef, animateBuild = false }: { sec
   const [revealed, setRevealed] = useState(() => (animateBuild && !saved && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : Number.POSITIVE_INFINITY));
   const { width, containerRef, mounted } = useContainerWidth();
   const narrow = width < NARROW_PX;
-  const persist = useRef(true);
 
   // The grid is rebuilt per section (the parent keys this component), so state starts fresh from storage.
   useEffect(() => {
@@ -122,7 +121,7 @@ export function SectionBoard({ section, handleRef, animateBuild = false }: { sec
   }, [revealed, boxes.length]);
 
   useEffect(() => {
-    if (persist.current && Number.isFinite(revealed) === false) return;
+    if (Number.isFinite(revealed)) return; // still building in view: nothing to save yet
     if (profileId) saveBoxes(window.localStorage, profileId, section, boxes);
   }, [boxes, profileId, section, revealed]);
 

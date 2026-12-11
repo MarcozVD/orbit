@@ -10,14 +10,16 @@ import { t, tDynamic } from "../i18n.ts";
 
 interface Props {
   projectId: string | null;
+  /** Starts filtered to this space. */
+  spaceId?: string | null;
   onClearProject: () => void;
   onOpenItem: (item: Item | null, defaults?: { spaceId?: string | null; projectId?: string | null }) => void;
 }
 
-export function ListView({ projectId, onClearProject, onOpenItem }: Props) {
+export function ListView({ projectId, spaceId: initialSpace = null, onClearProject, onOpenItem }: Props) {
   const { spaces, items, projects, today } = useOrbit();
   const { selectedId } = useBoard();
-  const [spaceId, setSpaceId] = useState<string | null>(null);
+  const [spaceId, setSpaceId] = useState<string | null>(initialSpace);
   const project = projects.find((p) => p.id === projectId) ?? null;
   useEffect(() => {
     if (project) setSpaceId(project.space_id);

@@ -1,9 +1,9 @@
-import type { DockviewApi } from "dockview-react";
 import { noticeFor, type NoticeText } from "../notify/mapping.ts";
 import { notify, useNoticePosition } from "../notify/notify.tsx";
 import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
 import { t } from "../i18n.ts";
-import { viewingKeys, type ModuleKey, type PanelParams } from "./sections.ts";
+import type { SectionBoardHandle } from "./SectionBoard.tsx";
+import { viewingKeys } from "./sections.ts";
 
 const COPY: NoticeText = {
   created: (who) => `${t("notice.created")} ${who}`,
@@ -17,21 +17,16 @@ const COPY: NoticeText = {
   answer: t("notice.answer"),
 };
 
-/** Where the "Ver" / "Responder" button of a notice leads, now that there are modules instead of pages. */
-function openTarget(target: string, openModule: (m: ModuleKey, p?: Partial<PanelParams>) => void) {
-  if (target.startsWith("space:")) openModule("kanban", { spaceId: target.slice(6) });
-  else if (target === "inbox") openModule("inbox");
-  else if (target === "today") openModule("plan");
-}
-
-/** Feeds bus events to the notifications, using the open modules as "what the person is looking at". */
-export function NoticeBridge({ api, openModule }: { api: DockviewApi | null; openModule: (m: ModuleKey, p?: Partial<PanelParams>) => void }) {
+/**
+ * Feeds bus events to the notifications. "What the person is looking at" is the set of boxes of the
+ * section on screen; the button of a notice leads to the section that holds the thing.
+ */
+export function NoticeBridge({ boardRef, navigate }: { boardRef: { current: SectionBoardHandle | null }; navigate: (section: string) => void }) {
   const position = useNoticePosition();
   useOrbitEvents((event) => {
-    if (!api) return;
-    const navs = viewingKeys(api.panels.map((p) => p.params as PanelParams));
+    const navs = viewingKeys(boardRef.current?.params() ?? []);
     const notice = noticeFor(event, { navs }, COPY);
-    if (notice) notify.show(notice, { position, onAction: (target) => openTarget(target, openModule) });
+    if (notice) notify.show(notice, { position, onAction: (target) => navigate(target === "today" ? "today" : target) });
   });
   return null;
 }

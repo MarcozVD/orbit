@@ -14,19 +14,23 @@ import { KanbanView } from "../views/KanbanView.tsx";
 import { ListView } from "../views/ListView.tsx";
 import { ProjectsView } from "../views/ProjectsView.tsx";
 import { AgentsModule } from "./AgentsModule.tsx";
+import { ChatModule } from "../components/AssistantHost.tsx";
 import { useBoard } from "./BoardContext.tsx";
 import type { PanelParams } from "./sections.ts";
 
 /** Block status back to the item status that stores it (see `blockStatus` in `lib/today.ts`). */
 const STATUS_FOR = { suggested: "backlog", accepted: "todo", dismissed: "cancelled" } as const;
 
-function useTodayModel() {
+function useTodayModel(scope?: { spaceId?: string; projectId?: string }) {
   const { items, projects, profile, today } = useOrbit();
-  return useMemo(() => buildToday(items, projects, today, profile?.vocabulary.event), [items, projects, today, profile]);
+  return useMemo(() => {
+    const scoped = items.filter((i) => (!scope?.spaceId || i.space_id === scope.spaceId) && (!scope?.projectId || i.project_id === scope.projectId));
+    return buildToday(scoped, projects, today, profile?.vocabulary.event);
+  }, [items, projects, today, profile, scope?.spaceId, scope?.projectId]);
 }
 
-function DueModule() {
-  const model = useTodayModel();
+function DueModule({ spaceId, projectId }: { spaceId?: string; projectId?: string }) {
+  const model = useTodayModel({ spaceId, projectId });
   const { loadCalculation } = useOrbit();
   const { selectedId, openItem } = useBoard();
   const { items } = useOrbit();
@@ -176,15 +180,15 @@ export function ModuleBody({ params }: { params: PanelParams }) {
 
   switch (params.module) {
     case "due":
-      return <DueModule />;
+      return <DueModule spaceId={params.spaceId} projectId={params.projectId} />;
     case "plan":
       return <PlanModule />;
     case "agenda":
       return <AgendaModule />;
     case "kanban":
-      return <KanbanView spaceId={params.spaceId ?? null} onOpenItem={openItem} />;
+      return <KanbanView spaceId={params.spaceId ?? null} projectId={params.projectId ?? null} onOpenItem={openItem} />;
     case "list":
-      return <ListView projectId={projectFilter} onClearProject={() => setProjectFilter(null)} onOpenItem={openItem} />;
+      return <ListView projectId={projectFilter} spaceId={params.spaceId ?? null} onClearProject={() => setProjectFilter(null)} onOpenItem={openItem} />;
     case "calendar":
       return <CalendarView onOpenItem={openItem} />;
     case "inbox":
@@ -197,6 +201,8 @@ export function ModuleBody({ params }: { params: PanelParams }) {
       return <CalculatorModule />;
     case "agents":
       return <AgentsModule />;
+    case "chat":
+      return <ChatModule />;
     default:
       return <ViewHeader title="" />;
   }
