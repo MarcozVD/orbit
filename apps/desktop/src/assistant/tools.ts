@@ -499,8 +499,27 @@ const navigate: AssistantTool = {
     additionalProperties: false,
   },
   schema: navigateArgs,
-  async run(rawArgs) {
+  async run(rawArgs, context) {
     const args = navigateArgs.parse(rawArgs);
+    const goHome = () => {
+      requestNavigation("home");
+      return { section: "home", spoken: "No encontré esa parte de Orbit; volví al inicio." };
+    };
+
+    // Ids come from the model: only navigate to things that exist in the local store (L4.2).
+    if (args.space_id) {
+      const spaces = context.api.listSpaces ? await context.api.listSpaces() : [];
+      if (!spaces.some((space) => space.id === args.space_id)) return goHome();
+    }
+    if (args.project_id) {
+      const projects = await context.api.listProjects();
+      if (!projects.some((project) => project.id === args.project_id)) return goHome();
+    }
+    if (args.item_id) {
+      const items = await context.api.listItems({});
+      if (!items.some((item) => item.id === args.item_id)) return goHome();
+    }
+
     const target: Record<string, { section: string; spoken: string }> = {
       inicio: { section: "home", spoken: "Volví al inicio" },
       calendario: { section: "calendar", spoken: "Abrí tu calendario" },
