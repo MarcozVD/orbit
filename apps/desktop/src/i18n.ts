@@ -203,6 +203,7 @@ export const es = {
   "settings.assistant.key.hint": "Pega la clave que te dio tu proveedor. Solo se guarda en este equipo y nunca aparece en capturas ni en registros.",
   "settings.assistant.key.saved": "Clave guardada en este equipo",
   "settings.assistant.key.removed": "Clave olvidada",
+  "settings.assistant.key.dropped": "Como cambió la dirección, olvidé la clave anterior: vuelve a escribirla para este proveedor.",
   "settings.assistant.key.empty": "Escribe la clave completa antes de guardarla",
   "settings.assistant.limits": "Límites del proveedor",
   "settings.assistant.limits.requests": "Peticiones por minuto",

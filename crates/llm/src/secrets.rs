@@ -105,21 +105,20 @@ pub fn delete_key(kind: ProviderKind) -> Result<(), LlmError> {
     }
 }
 
-/// Last four characters of the key, for the settings screen. Never the whole key.
+/// Last four characters of the key, for the settings screen. Never the whole key: a key shorter
+/// than twelve characters is shown as dots only, so the hint cannot become the key itself.
 pub fn key_hint(kind: ProviderKind) -> Option<String> {
     let key = load_key(kind)?;
-    let tail: String = key
-        .chars()
-        .rev()
-        .take(4)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect();
-    if tail.is_empty() {
-        return None;
+    Some(hint_for(&key))
+}
+
+fn hint_for(key: &str) -> String {
+    let characters: Vec<char> = key.chars().collect();
+    if characters.len() < 12 {
+        return "····".to_string();
     }
-    Some(format!("····{tail}"))
+    let tail: String = characters[characters.len() - 4..].iter().collect();
+    format!("····{tail}")
 }
 
 /// Kept for `crates/api` and existing callers: stores the Groq key.
@@ -158,5 +157,13 @@ mod tests {
         ];
         assert_ne!(accounts[0], accounts[1]);
         assert_ne!(accounts[1], accounts[2]);
+    }
+
+    #[test]
+    fn a_short_key_is_never_shown_in_the_hint() {
+        assert_eq!(hint_for("abcd"), "····");
+        assert_eq!(hint_for("12345678901"), "····");
+        assert_eq!(hint_for("123456789012"), "····9012");
+        assert_eq!(hint_for("sk-demo-NOT-A-REAL-KEY-4321"), "····4321");
     }
 }

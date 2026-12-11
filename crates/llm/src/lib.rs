@@ -147,7 +147,20 @@ impl LlmState {
     /// The key is not part of the config: it is already in the keychain.
     pub fn apply(&self, config: ProviderConfig) -> Result<ProviderConfig, LlmError> {
         config.validate()?;
-        let provider = provider_for(&config)?;
+        let previous = self.config();
+        let host_changed = crate::provider::base_host(&previous.base_url)
+            != crate::provider::base_host(&config.base_url);
+        if host_changed {
+            // A key belongs to the service it was given for. Moving the base URL to another host
+            // must not hand that key (keychain or `.env`) to the new one: it is forgotten and the
+            // person types it again (T43 security review).
+            secrets::delete_key(previous.kind)?;
+        }
+        let provider = if host_changed {
+            Arc::new(NoModelProvider)
+        } else {
+            provider_for(&config)?
+        };
         let path = self
             .config_path
             .clone()

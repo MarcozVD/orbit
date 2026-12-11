@@ -112,6 +112,8 @@ export function AssistantSettings() {
       const config = await createClient(await resolveApiConfig()).saveAssistantConfig(input);
       setSaved(config);
       setDraft(draftOf(config));
+      // Moving the endpoint to another service forgets the key on purpose (L4.12); say so.
+      if (saved.has_key && !config.has_key) toast(t("settings.assistant.key.dropped"));
       // The running assistant reloads its limits and capabilities (T43).
       window.dispatchEvent(new Event(ASSISTANT_CONFIG_EVENT));
       return config;

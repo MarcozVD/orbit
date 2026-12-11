@@ -9,19 +9,26 @@ use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
-use llm::{DEFAULT_CHAT_MODEL, GroqProvider, LlmProvider, LlmState, router};
+use llm::{router, GroqProvider, LlmProvider, LlmState, DEFAULT_CHAT_MODEL};
 
 fn live_state() -> LlmState {
     let provider = GroqProvider::from_env().expect("GROQ_API_KEY or the keychain key is required");
-    LlmState::new("live-token-0123456789", DEFAULT_CHAT_MODEL, Arc::new(provider))
-        .expect("valid token")
+    LlmState::new(
+        "live-token-0123456789",
+        DEFAULT_CHAT_MODEL,
+        Arc::new(provider),
+    )
+    .expect("valid token")
 }
 
 #[tokio::test]
 #[ignore = "network: hits Groq with the real key; run with -- --ignored"]
 async fn live_provider_probe_connects() {
     let provider = GroqProvider::from_env().expect("a key must be configured");
-    provider.probe().await.expect("the provider must accept the key");
+    provider
+        .probe()
+        .await
+        .expect("the provider must accept the key");
 }
 
 #[tokio::test]
@@ -54,7 +61,8 @@ async fn live_assistant_test_route_reports_connected() {
 #[tokio::test]
 #[ignore = "network + a local audio file: set ORBIT_TEST_AUDIO; run with -- --ignored"]
 async fn live_transcribes_spanish_audio() {
-    let path = std::env::var("ORBIT_TEST_AUDIO").expect("set ORBIT_TEST_AUDIO to a .wav/.webm path");
+    let path =
+        std::env::var("ORBIT_TEST_AUDIO").expect("set ORBIT_TEST_AUDIO to a .wav/.webm path");
     let audio = std::fs::read(&path).expect("the audio file must exist");
     let mime = if path.ends_with(".wav") {
         "audio/wav"

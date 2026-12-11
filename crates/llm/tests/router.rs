@@ -377,6 +377,31 @@ async fn the_config_rejects_a_plain_http_endpoint_on_a_foreign_host() {
 }
 
 #[tokio::test]
+async fn the_config_rejects_private_and_metadata_addresses() {
+    for base_url in [
+        "https://169.254.169.254/latest/meta-data",
+        "https://10.1.2.3/v1",
+        "https://192.168.0.10/v1",
+        "https://metadata.google.internal/v1",
+    ] {
+        let provider = Arc::new(FakeProvider::new(true, true));
+        let state = LlmState::new(TOKEN, "openai/gpt-oss-120b", provider)
+            .expect("valid test token")
+            .with_config_path(temp_config());
+        let payload = json!({ "kind": "openai", "base_url": base_url, "model": "x" });
+        let response = router(state)
+            .oneshot(put(
+                "/api/assistant/config",
+                Some(TOKEN),
+                Body::from(payload.to_string()),
+            ))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{base_url}");
+    }
+}
+
+#[tokio::test]
 async fn the_config_rejects_an_unknown_provider() {
     let provider = Arc::new(FakeProvider::new(true, true));
     let state = LlmState::new(TOKEN, "openai/gpt-oss-120b", provider)

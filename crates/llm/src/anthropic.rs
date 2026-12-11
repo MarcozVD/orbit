@@ -46,6 +46,8 @@ impl AnthropicProvider {
     ) -> Self {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(120))
+            // A redirect would forward `x-api-key` to another host (L4.12).
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .unwrap_or_default();
         Self {
@@ -94,6 +96,7 @@ impl AnthropicProvider {
     }
 
     async fn send(&self, body: Value) -> Result<Value, LlmError> {
+        crate::provider::ensure_endpoint_allowed(&self.base_url).await?;
         let mut attempt = 0;
         let response = loop {
             let response = self
