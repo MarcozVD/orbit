@@ -1,6 +1,6 @@
 # T42 — builder-app (refactor completo de la app) — HECHO
 
-**Tiempo usado:** ~1 jornada, dentro del límite acordado (hoy 23:59, Q14) · **Rama / commit:** `feat/t42-refactor-app` @ `6b84d86` (desde main `0ff5dec`) · Worktree `C:/Users/mvale/Documents/orbit-wt/t4b-app`
+**Tiempo usado:** ~1 jornada, dentro del límite acordado (hoy 23:59, Q14) · **Rama / commit:** `feat/t42-refactor-app` @ `3fa543d` (PR #49) (desde main `0ff5dec`) · Worktree `C:/Users/mvale/Documents/orbit-wt/t4b-app`
 
 Plan acordado con la persona (grilling, 19 decisiones): `.team/briefs/T42-plan-acordado.md`.
 
@@ -38,6 +38,19 @@ Tres bloques, como en Q14: sistema, luego shell, luego vistas.
   - Mientras se reproduce, una línea al pie de la vista dice qué pasa y tiene «Saltar».
   - La lógica pura está en `lib/stage.ts`, con pruebas.
 - El saludo de Inicio era agramatical con el vocabulario del oficio («Hay un actuación vencido»). Ahora es neutro: «Quedó vencido «…»» o «Hay N cosas vencidas».
+
+## Añadido 2 (D70, persona «ok a todo» a Q20 y Q21)
+
+- **Q21 Inicio alrededor de la caja del asistente.** La caja grande va arriba con el saludo y el contexto. Debajo están las plantillas del oficio (`views/templates.ts`: abogado, estudiante, contador, médica y comunes), que llenan la caja sin enviar. Las respuestas y los pasos salen debajo de la caja. Indicadores, gráfica, Recientes y proyectos siguen abajo.
+- **Q20 Chat de Hoy en línea.** El bloque Chat de Hoy vuelve a los módulos por defecto y ahora es el asistente ahí mismo, con caja, Dictar, Hablar y plantillas. No abre el panel.
+- **Una sola conversación** (`shell/conversation.ts`), compartida por el panel, Inicio y Hoy. La transcripción de voz va a la superficie que empezó la grabación; si esa superficie ya no está, va al panel. Mientras Inicio u Hoy están en pantalla, el panel no se abre solo.
+- **Calendario.** Agenda y Mes comparten marco (`views/CalendarFrame.tsx`): panel, cabecera con mes, «Hoy» y flechas, y el mismo día elegido. Agenda pone el mes centrado a la izquierda y el día a la derecha. Mes (`views/CalendarMonth.tsx`) es una rejilla del mismo estilo con puntos por tipo; clic en un día lo abre en Agenda y clic en una entrada abre su ficha. El módulo «Calendario» de los tableros sigue en FullCalendar.
+- **Sobre mí** sin las cruces de las esquinas.
+- **Configuración** en dos columnas: a la izquierda Tema, Avisos, Integraciones y Tableros; a la derecha Asistente. Todo en paneles y cabe en la primera pantalla a 1440×900.
+- Pruebas nuevas: `views/templates.test.mjs` y `shell/conversation.test.mjs`. `apps/desktop` da **224 pass / 0 fail**, `check.sh` en verde y lint limpio.
+- Capturas nuevas o actualizadas: `T42-inicio-claro/oscuro`, `T42-hoy-claro`, `T42-calendario-claro`, `T42-calendario-mes-claro/oscuro`, `T42-configuracion-claro` y `T42-sobre-mi-claro`.
+- Lo funcional (voz que no responde, guardar…) es de Codex en T49. Aquí no se tocó lógica de `crates/` ni de `lib/`.
+- Las pruebas `board.test.mjs` y `trade.test.mjs` vuelven a esperar `chat` en Hoy. `trade.test.mjs` queda idéntico a main.
 
 ## Evidencia
 - `pnpm typecheck` → limpio (desktop, ui, shared).

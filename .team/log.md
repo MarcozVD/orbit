@@ -300,3 +300,5 @@
 - 14:38 · usuario · D70: todo funcional (Codex, T49, orbit-nucleo2 t11d, worktree t49-funcional) + visuales extra para Opus (T42-prompt-persona-app-2.md, enviado a t11b). Push de 3f5aa2c hecho (autorizado).
 - 14:45 · usuario · D71: T48 (nube/Vercel) en pausa hasta que empiece la landing; Codex t11c pausado con commit local; T49 y Opus siguen. No subir 017a97a aún.
 12-11 15:39 · T42 añadido 2: Q20 (chat en línea en Hoy) y Q21 (Inicio alrededor de la caja) acordados con la persona
+- 15:10 · usuario · limpieza de lo subido: .gitignore ampliado (harness .claude/.opencode/CLAUDE.md/AGENTS.md, *.ps1 *.py *.bat, .team/scripts, logs); untracked del repo (siguen en disco; copia en .team/backups/harness). Commit local, sin push. Pendiente: historia de GitHub aún los contiene. Vigilante de preguntas de agentes activo (vigila-preguntas.sh → Telegram).
+12-11 15:55 · T42 añadido 2 HECHO · PR #49 @ 3fa543d · Inicio con caja + plantillas, Chat en línea en Hoy, Agenda/Mes mismo marco, Sobre mí, Configuración · 224/224, check verde
