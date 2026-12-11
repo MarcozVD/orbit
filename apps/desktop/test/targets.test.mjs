@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { moduleForTarget } from "../src/board/layouts.ts";
+import { sectionForTarget } from "../src/board/sections.ts";
 import { noticeFor } from "../src/notify/mapping.ts";
 
 const copy = {
@@ -16,20 +16,14 @@ const copy = {
   answer: "Responder",
 };
 
-test("a question target opens the agents module on that question", () => {
-  assert.deepEqual(moduleForTarget("agents:q-42"), {
-    module: "agents",
-    params: { questionId: "q-42" },
-  });
+test("a question target opens the agents section on that question", () => {
+  assert.deepEqual(sectionForTarget("agents:q-42"), { section: "agents", questionId: "q-42" });
 });
 
-test("the other targets keep their modules", () => {
-  assert.deepEqual(moduleForTarget("space:space:procesos"), {
-    module: "kanban",
-    params: { spaceId: "space:procesos" },
-  });
-  assert.deepEqual(moduleForTarget("inbox"), { module: "inbox" });
-  assert.deepEqual(moduleForTarget("today"), { module: "plan" });
+test("the other targets keep their sections", () => {
+  assert.deepEqual(sectionForTarget("space:space:procesos"), { section: "space:space:procesos" });
+  assert.deepEqual(sectionForTarget("inbox"), { section: "inbox" });
+  assert.deepEqual(sectionForTarget("today"), { section: "today" });
 });
 
 test("a question event carries the question id in its target", () => {

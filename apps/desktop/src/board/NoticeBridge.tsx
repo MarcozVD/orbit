@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import type { DockviewApi } from "dockview-react";
 import { t } from "../i18n.ts";
 import { noticeFor, type NoticeText } from "../notify/mapping.ts";
 import { focusWindow, shouldNotifyDesktop, showDesktopNotice, windowState } from "../notify/desktop.ts";
@@ -8,7 +7,8 @@ import { addPendingNotice } from "../notify/pending.ts";
 import { deferredNotices, desktopAction, isQuietHour } from "../notify/quiet.ts";
 import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
 import type { OrbitEvent } from "../api/types.ts";
-import { viewingKeys, moduleForTarget, type ModuleKey, type PanelParams } from "./layouts.ts";
+import type { SectionBoardHandle } from "./SectionBoard.tsx";
+import { sectionForTarget, viewingKeys, type TargetSection } from "./sections.ts";
 
 const COPY: NoticeText = {
   created: (who) => `${t("notice.created")} ${who}`,
@@ -22,12 +22,11 @@ const COPY: NoticeText = {
   answer: t("notice.answer"),
 };
 
-type Open = (m: ModuleKey, p?: Partial<PanelParams>) => void;
+type Open = (target: TargetSection) => void;
 
-/** Where the "Ver" / "Responder" button of a notice leads, now that there are modules instead of pages. */
-function openTarget(target: string, openModule: Open) {
-  const { module, params } = moduleForTarget(target);
-  openModule(module, params);
+/** Where the "Ver" / "Responder" button of a notice leads: the section that holds the thing. */
+function openTarget(target: string, open: Open) {
+  open(sectionForTarget(target));
 }
 
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -40,7 +39,7 @@ const text = (value: unknown): string | undefined =>
  * window (T22). The in-app notice keeps its own path; a toast tap focuses the app and opens the
  * module that holds the thing.
  */
-async function maybeDesktop(event: OrbitEvent, openModule: Open, now: Date = new Date()): Promise<void> {
+async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date()): Promise<void> {
   const payload = record(event.payload) ?? {};
   let title = t("notice.sent");
   let body = "";
@@ -85,19 +84,19 @@ async function maybeDesktop(event: OrbitEvent, openModule: Open, now: Date = new
     body,
     onOpen: () => {
       void focusWindow();
-      openTarget(target, openModule);
+      openTarget(target, open);
     },
   });
 }
 
-/** Feeds bus events to the notifications, using the open modules as "what the person is looking at". */
-export function NoticeBridge({ api, openModule }: { api: DockviewApi | null; openModule: Open }) {
+/** Feeds bus events to the notifications, using the boxes of the section on screen as "what the person is looking at". */
+export function NoticeBridge({ boardRef, navigate }: { boardRef: { current: SectionBoardHandle | null }; navigate: Open }) {
+  const open = navigate;
   const position = useNoticePosition();
   useOrbitEvents((event) => {
-    if (!api) return;
-    const navs = viewingKeys(api.panels.map((p) => p.params as PanelParams));
+    const navs = viewingKeys(boardRef.current?.params() ?? []);
     const notice = noticeFor(event, { navs }, COPY);
-    if (notice) notify.show(notice, { position, onAction: (target) => openTarget(target, openModule) });
+    if (notice) notify.show(notice, { position, onAction: (target) => openTarget(target, open) });
 
     // An answerable notice gets a card with Sí / No / Otra hora inside the app (T22).
     if (event.name === "notice.sent") {
@@ -113,7 +112,7 @@ export function NoticeBridge({ api, openModule }: { api: DockviewApi | null; ope
     }
 
     if (event.name === "notice.sent" || event.name === "question.received" || event.name === "question.created") {
-      void maybeDesktop(event, openModule);
+      void maybeDesktop(event, open);
     }
   });
 
@@ -127,13 +126,13 @@ export function NoticeBridge({ api, openModule }: { api: DockviewApi | null; ope
           body: notice.body,
           onOpen: () => {
             void focusWindow();
-            openTarget(notice.target, openModule);
+            openTarget(notice.target, open);
           },
         });
       }
     }, 30_000);
     return () => window.clearInterval(timer);
-  }, [openModule]);
+  }, [open]);
 
   return null;
 }
