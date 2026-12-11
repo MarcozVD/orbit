@@ -186,7 +186,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
           <h2 className="min-w-0 truncate text-sm font-semibold">{title}</h2>
           <ModuleMenu title={title} size={m.size} canUp={at > 0} canDown={at < group.length - 1} onSize={(s) => update((p) => resizeViewModule(p, m.id, s))} onMove={(d) => update((p) => moveViewModule(p, m.id, d))} onRemove={() => update((p) => removeViewModule(p, m.id))} />
         </header>
-        <div className="orbit-panel orbit-scroll @container min-h-0 flex-1 p-3" data-module={m.params.module}>
+        <div className="orbit-panel orbit-scroll min-h-0 flex-1 p-3 @container" data-module={m.params.module}>
           <ModuleBody params={m.params} />
         </div>
       </section>
