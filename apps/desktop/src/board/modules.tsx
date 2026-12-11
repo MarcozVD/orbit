@@ -7,6 +7,7 @@ import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { ItemForm } from "../components/ItemSheet.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { buildToday } from "../lib/today.ts";
+import { maskNames } from "../lib/trade-modules.ts";
 import { t } from "../i18n.ts";
 import { CalendarView } from "../views/CalendarView.tsx";
 import { InboxView } from "../views/InboxView.tsx";
@@ -17,6 +18,7 @@ import { AgentsModule } from "./AgentsModule.tsx";
 import { ChatModule } from "../components/AssistantHost.tsx";
 import { WorkflowsModule } from "../assistant/WorkflowsModule.tsx";
 import { useBoard } from "./BoardContext.tsx";
+import { EntityModule, MatrixModule, SemaphoreModule, TradeCalcModule, WeekModule } from "./TradeModules.tsx";
 import type { PanelParams } from "./sections.ts";
 
 /** Block status back to the item status that stores it (see `blockStatus` in `lib/today.ts`). */
@@ -26,7 +28,7 @@ function useTodayModel(scope?: { spaceId?: string; projectId?: string }) {
   const { items, projects, profile, today } = useOrbit();
   return useMemo(() => {
     const scoped = items.filter((i) => (!scope?.spaceId || i.space_id === scope.spaceId) && (!scope?.projectId || i.project_id === scope.projectId));
-    return buildToday(scoped, projects, today, profile?.vocabulary.event);
+    return buildToday(scoped, maskNames(projects, profile?.vocabulary.project ?? ""), today, profile?.vocabulary.event);
   }, [items, projects, today, profile, scope?.spaceId, scope?.projectId]);
 }
 
@@ -204,6 +206,16 @@ export function ModuleBody({ params }: { params: PanelParams }) {
       return <AgentsModule questionId={focusQuestionId} />;
     case "chat":
       return <ChatModule />;
+    case "entity":
+      return <EntityModule projectId={params.projectId} />;
+    case "semaphore":
+      return <SemaphoreModule />;
+    case "week":
+      return <WeekModule />;
+    case "matrix":
+      return <MatrixModule />;
+    case "tradecalc":
+      return <TradeCalcModule />;
     case "workflows":
       return <WorkflowsModule />;
     default:
