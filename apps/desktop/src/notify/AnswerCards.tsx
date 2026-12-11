@@ -81,7 +81,7 @@ function AnswerCard({ notice }: { notice: PendingNotice }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          className="rounded-control bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground disabled:opacity-50"
+          className="rounded-control bg-brand px-3 py-1.5 text-xs font-medium text-brand-foreground disabled:opacity-50"
           onClick={() => void respond("yes")}
           disabled={busy !== null || answer === "other"}
           data-testid="notice-answer-yes"

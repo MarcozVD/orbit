@@ -62,7 +62,7 @@ function OfferCard({ offer }: { offer: WorkflowOffer }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          className="rounded-control bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground disabled:opacity-50"
+          className="rounded-control bg-brand px-3 py-1.5 text-xs font-medium text-brand-foreground disabled:opacity-50"
           onClick={() => void execute()}
           disabled={busy}
           data-testid="workflow-execute"

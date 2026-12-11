@@ -22,7 +22,7 @@ function TermRow({ entry, today }: { entry: ReturnType<typeof judicialTerms>[num
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {item.status !== "done" ? <Badge tone={toneForDays(days)}>{dueLabel(date, today)}</Badge> : null}
+        {item.status !== "done" ? <Badge variant={toneForDays(days)}>{dueLabel(date, today)}</Badge> : null}
         {item.calculation_id ? <CalcButton itemId={item.id} title={item.title} /> : null}
       </div>
     </li>

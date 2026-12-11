@@ -89,7 +89,7 @@ export function StudyLoadModule() {
               <span>{duration(day.scheduledMinutes)} en agenda</span>
               {day.due.length ? <span>{day.due.length} entregas · {duration(day.estimatedMinutes)} estimadas</span> : null}
               {day.missingEstimate ? <span className="text-xs text-muted-foreground">{day.missingEstimate} sin estimación</span> : null}
-              {day.conflicts.length ? <Badge tone="warn">{day.conflicts.length} citas o bloques se cruzan</Badge> : null}
+              {day.conflicts.length ? <Badge variant="warn">{day.conflicts.length} citas o bloques se cruzan</Badge> : null}
             </div>
             {day.conflicts.map((item) => <TradeItemLink key={item.id} item={item} />)}
           </li>
@@ -116,7 +116,7 @@ export function StudyBlocksModule() {
               {item.project_id && names.has(item.project_id) ? ` · ${names.get(item.project_id)}` : ""}
             </p>
           </div>
-          <Badge tone={item.status === "backlog" ? "neutral" : "ok"}>{item.status === "backlog" ? "Sugerido" : "Reservado"}</Badge>
+          <Badge variant={item.status === "backlog" ? "neutral" : "ok"}>{item.status === "backlog" ? "Sugerido" : "Reservado"}</Badge>
         </li>
       ))}
     </ul>

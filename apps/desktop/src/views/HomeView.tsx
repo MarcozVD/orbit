@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { ArrowUp, CalendarClock, CircleDot, House, Mic, Sparkles, Square, Sunrise } from "lucide-react";
-import { AssistantTalkPanel } from "@orbit/ui";
+import { AssistantTalkPanel, Card } from "@orbit/ui";
 import { useAssistant } from "../components/AssistantHost.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { clockOf, dueLabel, isoDay } from "../lib/dates.ts";
@@ -20,7 +20,7 @@ const NAME_KEY = "orbit.name";
 
 function StatCard({ label, value, icon: Icon }: { label: string; value: number; icon: ComponentType<{ className?: string }> }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-card px-4 py-3">
+    <Card data-reveal className="flex-row items-center justify-between gap-3 px-4 py-3">
       <div>
         <p className="text-xs text-muted-foreground">{label}</p>
         <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground">{value}</p>
@@ -28,7 +28,7 @@ function StatCard({ label, value, icon: Icon }: { label: string; value: number; 
       <span className="flex size-9 items-center justify-center rounded-control border border-border bg-surface text-muted-foreground" aria-hidden>
         <Icon className="size-4" />
       </span>
-    </div>
+    </Card>
   );
 }
 
@@ -204,7 +204,7 @@ export function HomeView() {
                 <button
                   type="submit"
                   disabled={!assistant.onSubmit || Boolean(assistant.unavailable) || assistant.thinking || talking || value.trim().length === 0}
-                  className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-accent text-accent-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-brand text-brand-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label={assistantText.send}
                 >
                   <ArrowUp className="size-4" />
@@ -238,7 +238,7 @@ export function HomeView() {
                             ? "size-1.5 rounded-full bg-danger"
                             : step.status === "ok"
                               ? "size-1.5 rounded-full bg-ok"
-                              : "size-1.5 animate-pulse rounded-full bg-accent"
+                              : "size-1.5 animate-pulse rounded-full bg-brand"
                         }
                         aria-hidden
                       />

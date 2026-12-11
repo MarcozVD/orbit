@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, Inbox, RefreshCw, WifiOff } from "lucide-react";
-import { Button } from "@orbit/ui";
+import { Button, Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle, Skeleton } from "@orbit/ui";
 import { t } from "../i18n.ts";
 
 export function LoadingBlock({ label = t("state.loading") }: { label?: string }) {
   return (
     <div className="flex flex-col gap-3" aria-busy="true" aria-label={label}>
       {[0, 1, 2].map((i) => (
-        <div key={i} className="h-20 animate-pulse rounded-card bg-surface" />
+        <Skeleton key={i} className="h-20" />
       ))}
     </div>
   );
@@ -16,31 +16,37 @@ export function LoadingBlock({ label = t("state.loading") }: { label?: string })
 export function ErrorBlock({ offline, onRetry }: { offline: boolean; onRetry: () => void }) {
   const Icon = offline ? WifiOff : AlertTriangle;
   return (
-    <div role="alert" className="flex flex-col items-center gap-3 rounded-card bg-surface px-4 py-8 text-center">
-      <span className="flex size-12 items-center justify-center rounded-control bg-danger-soft text-danger">
-        <Icon className="size-6" />
-      </span>
-      <h2 className="text-lg font-semibold">{offline ? t("state.offline.title") : t("state.error.title")}</h2>
-      <p className="max-w-md text-sm text-muted-foreground">{offline ? t("state.offline.body") : t("state.error.title")}</p>
-      <Button variant="outline" onClick={onRetry}>
-        <RefreshCw /> {t("state.retry")}
-      </Button>
-    </div>
+    <Empty role="alert">
+      <EmptyHeader>
+        <EmptyMedia variant="icon" className="bg-danger-soft text-danger">
+          <Icon />
+        </EmptyMedia>
+        <EmptyTitle>{offline ? t("state.offline.title") : t("state.error.title")}</EmptyTitle>
+        <EmptyDescription>{offline ? t("state.offline.body") : t("state.error.title")}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button variant="outline" onClick={onRetry}>
+          <RefreshCw /> {t("state.retry")}
+        </Button>
+      </EmptyContent>
+    </Empty>
   );
 }
 
 export function EmptyBlock({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 rounded-card border border-border bg-surface p-3">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
-        <Inbox className="size-4" />
-      </span>
-      <div className="min-w-0">
-        <h2 className="text-[13px] font-semibold">{title}</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">{body}</p>
-        {action ? <div className="mt-2">{action}</div> : null}
+    <Empty className="items-start rounded-none border-0 p-3 text-left">
+      <div className="flex items-start gap-3">
+        <EmptyMedia variant="icon" className="mb-0 bg-brand-soft text-brand">
+          <Inbox />
+        </EmptyMedia>
+        <EmptyHeader className="max-w-none items-start gap-0.5">
+          <EmptyTitle className="text-[13px]">{title}</EmptyTitle>
+          <EmptyDescription className="text-xs">{body}</EmptyDescription>
+          {action ? <div className="mt-2">{action}</div> : null}
+        </EmptyHeader>
       </div>
-    </div>
+    </Empty>
   );
 }
 

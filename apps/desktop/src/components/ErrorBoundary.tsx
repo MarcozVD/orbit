@@ -20,7 +20,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
       <div role="alert" className="flex h-full flex-col items-center justify-center gap-4 bg-background p-8 text-center text-foreground">
         <h1 className="text-xl font-semibold">{t("error.title")}</h1>
         <p className="max-w-md text-sm text-muted-foreground">{t("error.body")}</p>
-        <button type="button" className="cursor-pointer rounded-control bg-accent px-4 py-2 text-sm text-accent-foreground" onClick={() => window.location.reload()}>
+        <button type="button" className="cursor-pointer rounded-control bg-brand px-4 py-2 text-sm text-brand-foreground" onClick={() => window.location.reload()}>
           {t("error.reload")}
         </button>
       </div>

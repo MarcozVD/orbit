@@ -47,7 +47,7 @@ export function ControlAgendaModule() {
               <p className="text-xs text-muted-foreground">{dayOf(visit.starts_at ?? "")} · {clockOf(visit.starts_at ?? "")}</p>
             </div>
             {at ? <Button variant="outline" size="sm" disabled={saving} onClick={() => void schedule(visit)}>Avisar 15 min antes</Button>
-              : <Badge tone={scheduled ? "ok" : "neutral"}>{scheduled ? "Recordatorio registrado" : "Sin margen para avisar"}</Badge>}
+              : <Badge variant={scheduled ? "ok" : "neutral"}>{scheduled ? "Recordatorio registrado" : "Sin margen para avisar"}</Badge>}
           </li>;
         })}
       </ul> : <EmptyBlock title="Sin controles próximos" body="Añade un control en Agenda médica para verlo aquí." />}

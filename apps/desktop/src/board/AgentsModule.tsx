@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Item, Project, Question, Run } from "@orbit/shared";
-import { Badge, Button, Dialog, DialogContent, Input, Select, useToast } from "@orbit/ui";
+import { Badge, Button, Input, Select, Sheet, SheetContent, SheetHeader, SheetTitle, useToast } from "@orbit/ui";
 import { Activity, Bot, ListTodo, MessageSquare } from "lucide-react";
 import { createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
@@ -49,10 +49,10 @@ function QuestionCard({ question, onAnswered, focus }: { question: Question; onA
   };
 
   return (
-    <li className={focus ? "rounded-card border border-accent bg-surface px-3 py-2" : "rounded-card border border-border bg-surface px-3 py-2"} data-question-state={question.state} data-question-id={question.id}>
+    <li className={focus ? "rounded-card border border-brand bg-surface px-3 py-2" : "rounded-card border border-border bg-surface px-3 py-2"} data-question-state={question.state} data-question-id={question.id}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-[13px] font-medium leading-snug">{question.text}</p>
-        <Badge tone={pending ? "warn" : question.state === "answered" ? "ok" : "neutral"}>{tDynamic("question.state", question.state)}</Badge>
+        <Badge variant={pending ? "warn" : question.state === "answered" ? "ok" : "neutral"}>{tDynamic("question.state", question.state)}</Badge>
       </div>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {dayOf(question.asked_at)} {clockOf(question.asked_at)}
@@ -173,7 +173,7 @@ export function AgentsView({
     <ul className="space-y-2">
       {tasks.map((task) => (
         <li key={task.id}>
-          <button type="button" onClick={() => { setHistory(false); openItem(task); }} className={`w-full cursor-pointer rounded-card border bg-surface px-3 py-2.5 text-left hover:bg-muted ${selectedId === task.id ? "border-accent" : "border-border"}`}>
+          <button type="button" onClick={() => { setHistory(false); openItem(task); }} className={`w-full cursor-pointer rounded-card border bg-surface px-3 py-2.5 text-left hover:bg-muted ${selectedId === task.id ? "border-brand" : "border-border"}`}>
             <span className="block break-words text-sm font-medium">{task.title}</span>
             <span className="mt-1 block text-xs text-muted-foreground">
               {task.assignee?.name ?? t("agents.unassigned")}
@@ -239,7 +239,7 @@ export function AgentsView({
         </div>
       ) : <div className="flex shrink-0 gap-1 border-b border-border" role="group" aria-label={t("section.agents")}>
         {PANELS.map((key) => (
-          <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)} className={`cursor-pointer border-b-2 px-3 py-2 text-sm font-medium ${key === panel ? "border-accent text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)} className={`cursor-pointer border-b-2 px-3 py-2 text-sm font-medium ${key === panel ? "border-brand text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {t(`agents.${key}`)}
             {key === "questions" && activity.questions.some((q) => q.state === "pending") && <span className="ml-2 text-xs">{activity.questions.filter((q) => q.state === "pending").length}</span>}
           </button>
@@ -254,7 +254,7 @@ export function AgentsView({
           {kanban.columns.map(({ id, tasks, count }) => (
             <div key={id} className="flex min-h-0 flex-col rounded-card border border-border bg-surface-2">
               <h2 className="flex shrink-0 items-center gap-2 px-3 py-3 text-sm font-semibold">
-                <span className={`size-1.5 rounded-full ${id === "doing" ? "bg-accent" : id === "done" ? "bg-ok" : "bg-muted-foreground"}`} aria-hidden="true" />
+                <span className={`size-1.5 rounded-full ${id === "doing" ? "bg-brand" : id === "done" ? "bg-ok" : "bg-muted-foreground"}`} aria-hidden="true" />
                 {t(`agents.column.${id}`)}
                 <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>
               </h2>
@@ -295,7 +295,7 @@ export function AgentsView({
                 {a.runs.map((r) => (
                   <li key={r.id} className="rounded-card border border-border bg-surface p-3 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={RUN_TONE[r.status]}>{tDynamic("run.status", r.status)}</Badge>
+                      <Badge variant={RUN_TONE[r.status]}>{tDynamic("run.status", r.status)}</Badge>
                       <span className="text-xs text-muted-foreground">{dayOf(r.started_at)} {clockOf(r.started_at)}</span>
                       <span className="ml-auto text-xs tabular-nums">{Math.round(r.progress)}%</span>
                     </div>
@@ -307,9 +307,13 @@ export function AgentsView({
           ))}
         </section>
       )}
-      <Dialog open={history} onOpenChange={setHistory}>
-        <DialogContent title={t("agents.history")}>{taskList(kanban.history)}</DialogContent>
-      </Dialog>
+      <Sheet open={history} onOpenChange={setHistory}>
+        <SheetContent className="w-[min(480px,100vw)] sm:max-w-none">
+<SheetHeader>
+<SheetTitle>{t("agents.history")}</SheetTitle>
+</SheetHeader>
+<div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{taskList(kanban.history)}</div></SheetContent>
+      </Sheet>
     </div>
   );
 }

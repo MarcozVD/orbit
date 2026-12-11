@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { Item } from "@orbit/shared";
-import { Badge, Button, Dialog, DialogContent, GetStartedButton, Input, Select, useToast } from "@orbit/ui";
+import { Badge, Button, Dialog, DialogContent, DialogHeader, DialogTitle, GetStartedButton, Input, Select, useToast } from "@orbit/ui";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { pluralize, capitalize } from "../lib/vocabulary.ts";
@@ -52,7 +52,7 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (projectId: str
               <button type="button" onClick={() => onOpenProject(p.id)} className="w-full cursor-pointer rounded-card bg-surface p-5 text-left transition-colors hover:bg-muted/60" aria-label={`${p.name}. ${t("projects.open")}`}>
                 <div className="flex items-start justify-between gap-3">
                   <h2 className="min-w-0 truncate text-[15px] font-semibold">{p.name}</h2>
-                  <Badge tone={p.status === "active" ? "accent" : "neutral"}>{tDynamic("projects.status", p.status)}</Badge>
+                  <Badge variant={p.status === "active" ? "accent" : "neutral"}>{tDynamic("projects.status", p.status)}</Badge>
                 </div>
                 {p.description ? <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.description}</p> : null}
                 <div className="mt-4">
@@ -61,7 +61,7 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (projectId: str
                     <span className="font-mono">{Math.round(p.progress)}%</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-control bg-muted" role="progressbar" aria-valuenow={Math.round(p.progress)} aria-valuemin={0} aria-valuemax={100}>
-                    <div className="h-full rounded-control bg-accent" style={{ width: `${Math.min(100, Math.max(0, p.progress))}%` }} />
+                    <div className="h-full rounded-control bg-brand" style={{ width: `${Math.min(100, Math.max(0, p.progress))}%` }} />
                   </div>
                 </div>
                 <p className="mt-3 font-mono text-xs text-muted-foreground">
@@ -74,7 +74,10 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (projectId: str
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent title={`${t("projects.new")} ${word}`} side="center">
+        <DialogContent>
+<DialogHeader>
+<DialogTitle>{`${t("projects.new")} ${word}`}</DialogTitle>
+</DialogHeader>
           <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="label-mono">{t("projects.name")}</span>

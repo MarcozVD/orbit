@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { Calculation, Item } from "@orbit/shared";
-import { Badge, Button, Dialog, DialogContent, DialogTrigger, DeadlineExplanation, Input, Select } from "@orbit/ui";
+import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DeadlineExplanation, Input, Select } from "@orbit/ui";
 import { Calculator, ChevronLeft, ChevronRight, Eye, EyeOff } from "lucide-react";
 import { EmptyBlock } from "../components/States.tsx";
 import tradeFormulas from "../data/trade-formulas.json";
@@ -55,13 +55,15 @@ export function CalcButton({ itemId, title }: { itemId: string; title: string })
     );
   };
   return (
-    <Dialog onOpenChange={(open) => open && load()}>
-      <DialogTrigger asChild>
-        <Button variant="soft" size="sm" onClick={(e) => e.stopPropagation()}>
-          <Calculator /> Ver cálculo
-        </Button>
+    <Dialog onOpenChange={(open: boolean) => open && load()}>
+      <DialogTrigger render={<Button variant="soft" size="sm" onClick={(e) => e.stopPropagation()} />}>
+        <Calculator /> Ver cálculo
       </DialogTrigger>
-      <DialogContent title="Cómo se calculó" description={title}>
+      <DialogContent>
+<DialogHeader>
+<DialogTitle>Cómo se calculó</DialogTitle>
+<DialogDescription>{title}</DialogDescription>
+</DialogHeader>
         {state.kind === "ready" && state.calc ? (
           <div className="space-y-2">
             <DeadlineExplanation calc={state.calc} />
@@ -91,7 +93,7 @@ export function SemaphoreModule() {
   return (
     <ul className="flex flex-col gap-2">
       {rows.map((r) => (
-        <li key={r.projectId} className={`flex items-center gap-3 rounded-card border bg-surface p-2.5 ${selectedId === r.itemId ? "border-accent" : "border-border"}`}>
+        <li key={r.projectId} className={`flex items-center gap-3 rounded-card border bg-surface p-2.5 ${selectedId === r.itemId ? "border-brand" : "border-border"}`}>
           <Dot tone={r.tone} />
           <button type="button" onClick={() => openItem(items.find((i) => i.id === r.itemId) ?? null)} className="min-w-0 flex-1 cursor-pointer text-left">
             <span className="block truncate text-[14px] font-semibold">{r.projectName}</span>
@@ -100,7 +102,7 @@ export function SemaphoreModule() {
               {r.openCount > 1 ? ` · ${r.openCount} abiertos` : ""}
             </span>
           </button>
-          <Badge tone={r.tone} className="shrink-0">
+          <Badge variant={r.tone} className="shrink-0">
             {daysLabel(r.days)}
           </Badge>
           {r.hasCalculation ? <CalcButton itemId={r.itemId} title={`${r.title} · ${r.projectName}`} /> : null}
@@ -240,7 +242,7 @@ export function WeekModule() {
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2">
         {week.map((d, i) => (
-          <section key={d.date} className={`min-w-0 rounded-card border p-2 ${d.isToday ? "border-accent bg-accent-soft/40" : "border-border bg-surface"}`} aria-label={`${WEEKDAYS[i]} ${d.date}`}>
+          <section key={d.date} className={`min-w-0 rounded-card border p-2 ${d.isToday ? "border-brand bg-brand-soft/40" : "border-border bg-surface"}`} aria-label={`${WEEKDAYS[i]} ${d.date}`}>
             <h3 className="label-mono mb-1.5">
               {WEEKDAYS[i]} {d.date.slice(8)}
             </h3>
@@ -281,7 +283,7 @@ export function WeekModule() {
                   </p>
                 </div>
                 {p.nextDue ? (
-                  <Badge tone={toneForDays(p.nextDue.days)} className="shrink-0">
+                  <Badge variant={toneForDays(p.nextDue.days)} className="shrink-0">
                     {p.nextDue.title}: {daysLabel(p.nextDue.days)}
                   </Badge>
                 ) : null}

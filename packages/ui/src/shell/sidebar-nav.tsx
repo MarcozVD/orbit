@@ -1,6 +1,6 @@
 import { useState, type ElementType } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "../components/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/ui/dropdown-menu";
 import { cn } from "../lib/utils";
 
 /**
@@ -21,7 +21,7 @@ export interface NavItemData {
   dot?: "accent" | "warn" | "ok" | "danger" | "muted";
 }
 
-const DOT_CLASS = { accent: "bg-accent", warn: "bg-warn", ok: "bg-ok", danger: "bg-danger", muted: "bg-muted-foreground" } as const;
+const DOT_CLASS = { accent: "bg-brand", warn: "bg-warn", ok: "bg-ok", danger: "bg-danger", muted: "bg-muted-foreground" } as const;
 
 /** A card at the foot of the bar (the plan, in the reference): title, text and one action. */
 export interface NavFooterCard {
@@ -56,7 +56,7 @@ export interface WorkspaceData {
 const ROW = "flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-control border border-transparent px-2.5 py-1.5 text-left text-[13px] transition-colors";
 
 function Badge({ value }: { value: number | string }) {
-  return <span className="rounded-field bg-accent-soft px-1.5 text-[11px] font-medium text-accent">{value}</span>;
+  return <span className="rounded-field bg-brand-soft px-1.5 text-[11px] font-medium text-brand">{value}</span>;
 }
 
 function contains(item: NavItemData, id: string): boolean {
@@ -121,26 +121,26 @@ function Entry({ item, activeId, onSelect, depth }: { item: NavItemData; activeI
 function ProfileSwitcher({ workspace }: { workspace: WorkspaceData }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={`Perfil activo: ${workspace.name}. Cambiar perfil`} className="mb-3 flex w-full cursor-pointer items-center gap-2.5 rounded-card border border-border bg-surface-2 p-2 text-left hover:bg-muted data-[state=open]:bg-muted">
+      <DropdownMenuTrigger render={<button type="button" aria-label={`Perfil activo: ${workspace.name}. Cambiar perfil`} className="mb-3 flex w-full cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-surface-2 p-2 text-left outline-none hover:bg-muted aria-expanded:bg-muted" />}>
           <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-foreground text-[13px] font-semibold text-background">{workspace.name.charAt(0)}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-medium leading-tight">{workspace.name}</span>
             <span className="block truncate text-xs text-muted-foreground">{workspace.subtitle}</span>
           </span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[236px]">
-        <DropdownMenuLabel>CAMBIAR PERFIL</DropdownMenuLabel>
-        {workspace.options.map((o) => (
-          <DropdownMenuItem key={o.id} disabled={o.disabled} onSelect={() => workspace.onSelect(o.id)}>
-            <span className="flex-1">{o.name}</span>
-            {o.hint ? <span className="text-xs text-muted-foreground">{o.hint}</span> : null}
-            {o.name === workspace.name ? <Check /> : null}
-          </DropdownMenuItem>
-        ))}
-        {workspace.footer ? <DropdownMenuItem onSelect={workspace.footer.onClick}>{workspace.footer.label}</DropdownMenuItem> : null}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>CAMBIAR PERFIL</DropdownMenuLabel>
+          {workspace.options.map((o) => (
+            <DropdownMenuItem key={o.id} disabled={o.disabled} onClick={() => workspace.onSelect(o.id)}>
+              <span className="flex-1">{o.name}</span>
+              {o.hint ? <span className="text-xs text-muted-foreground">{o.hint}</span> : null}
+              {o.name === workspace.name ? <Check /> : null}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+        {workspace.footer ? <DropdownMenuItem onClick={workspace.footer.onClick}>{workspace.footer.label}</DropdownMenuItem> : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -166,7 +166,7 @@ export function SidebarNav({ groups, bottomItems, activeId, onSelect, workspace,
         <div className="mb-2 mt-2 rounded-card border border-border bg-background p-3">
           <p className="text-[13px] font-semibold">{footerCard.title}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{footerCard.body}</p>
-          <button type="button" onClick={footerCard.onAction} className="mt-2.5 h-8 w-full cursor-pointer rounded-control border border-border bg-surface text-[13px] font-medium transition-colors hover:border-accent">
+          <button type="button" onClick={footerCard.onAction} className="mt-2.5 h-8 w-full cursor-pointer rounded-control border border-border bg-surface text-[13px] font-medium transition-colors hover:border-brand">
             {footerCard.action}
           </button>
         </div>

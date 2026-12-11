@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { TooltipProvider } from "../components/tooltip";
+import { TooltipProvider } from "@/ui/tooltip";
 import { ToastProvider } from "../components/toast";
 
 /**

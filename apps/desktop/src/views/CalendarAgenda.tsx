@@ -28,7 +28,7 @@ export function CalendarAgenda() {
           onSelect={(d) => d && setDay(isoDay(d))}
           defaultMonth={parse(day)}
           modifiers={{ busy: busyDates }}
-          modifiersClassNames={{ busy: "[&>button]:after:absolute [&>button]:after:bottom-1 [&>button]:after:size-1 [&>button]:after:rounded-full [&>button]:after:bg-accent" }}
+          modifiersClassNames={{ busy: "[&>button]:after:absolute [&>button]:after:bottom-1 [&>button]:after:size-1 [&>button]:after:rounded-full [&>button]:after:bg-brand" }}
         />
       </div>
       <section aria-label="Agenda del día" className="min-w-0">
@@ -40,7 +40,7 @@ export function CalendarAgenda() {
           <ul className="flex flex-col gap-2">
             {entries.map(({ item, kind, time }) => (
               <li key={item.id}>
-                <button type="button" onClick={() => openItem(item)} data-item-id={item.id} className={`flex w-full cursor-pointer items-center gap-3 rounded-card border bg-surface p-3 text-left hover:border-accent ${selectedId === item.id ? "border-accent" : "border-border"}`}>
+                <button type="button" onClick={() => openItem(item)} data-item-id={item.id} className={`flex w-full cursor-pointer items-center gap-3 rounded-card border bg-surface p-3 text-left hover:border-brand ${selectedId === item.id ? "border-brand" : "border-border"}`}>
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-control border border-border bg-background text-muted-foreground">{kind === "due" ? <CalendarClock className="size-4" /> : <Clock className="size-4" />}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{item.title}</span>

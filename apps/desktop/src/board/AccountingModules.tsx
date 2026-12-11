@@ -117,7 +117,7 @@ export function ClientStatusModule() {
           <p className="text-sm font-medium">{project.name}</p>
           {firstOpen && days !== null ? <div className="flex flex-wrap items-center gap-x-2">
             <TradeItemLink item={firstOpen.item} />
-            <Badge tone={toneForDays(days)}>{dueLabel(firstOpen.date, today)}</Badge>
+            <Badge variant={toneForDays(days)}>{dueLabel(firstOpen.date, today)}</Badge>
           </div> : <p className="text-xs text-muted-foreground">{obligations.length ? "Registros al día" : "Sin obligaciones registradas"}</p>}
         </li>
       ))}

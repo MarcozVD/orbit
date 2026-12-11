@@ -50,7 +50,7 @@ export function TopBar({ canBack, canForward, onBack, onForward, onHome, onSearc
       </div>
       <div className="flex min-w-0 flex-1 items-center justify-center px-3" {...drag}>
         {minimal ? null : (
-          <button type="button" onClick={onSearch} className="flex h-9 w-full max-w-xl cursor-pointer items-center gap-2 rounded-card border border-border bg-surface px-3 text-left text-sm text-muted-foreground transition-colors hover:border-accent" aria-label={t("palette.title")}>
+          <button type="button" onClick={onSearch} className="flex h-9 w-full max-w-xl cursor-pointer items-center gap-2 rounded-card border border-border bg-surface px-3 text-left text-sm text-muted-foreground transition-colors hover:border-brand" aria-label={t("palette.title")}>
             <Search className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="min-w-0 flex-1 truncate">{t("top.search")}</span>
             <kbd className="rounded-field border border-border px-1.5 font-mono text-[11px]">{t("top.searchHint")}</kbd>

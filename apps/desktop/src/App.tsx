@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
+import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
 import { Bot, CalendarDays, CreditCard, FolderKanban, House, Inbox, LayoutGrid, Moon, MoreHorizontal, Plus, RotateCcw, Settings, Sun, Sunrise, User, Workflow } from "lucide-react";
 import type { Item } from "@orbit/shared";
 import { subscribeNavigation } from "./assistant/navigation.ts";
@@ -22,7 +22,8 @@ import { NoticePopover, type NoticePopoverHandle } from "./notify/NoticePopover.
 import { NoticeHost, useNoticePosition } from "./notify/notify.tsx";
 import { CommandPalette } from "./shell/CommandPalette.tsx";
 import { Kiosk } from "./shell/Kiosk.tsx";
-import { enterView, slideWidth } from "./shell/motion.ts";
+import { arrive, fadeTheme, slideWidth } from "./motion/index.ts";
+import { ViewTransition } from "./motion/ViewTransition.tsx";
 import { TopBar } from "./shell/TopBar.tsx";
 import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
 import { HomeView } from "./views/HomeView.tsx";
@@ -53,7 +54,6 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const setSection = useCallback((id: string) => go({ section: id }), [go]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const sidebar = useRef<HTMLDivElement>(null);
-  const viewRef = useRef<HTMLDivElement>(null);
   const [newProjectSpace, setNewProjectSpace] = useState<string | null>(null);
   // `choosing`: the onboarding is open on purpose (re-choosing a trade).
   const [choosing, setChoosing] = useState(false);
@@ -95,21 +95,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
       }
       revealed.current = highlight;
       element.scrollIntoView({ block: "center", behavior: "smooth" });
-      element.classList.add("orbit-arrived");
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        // Loaded on demand so the first paint never waits for the animation library.
-        void import("gsap")
-          .then(({ gsap }) => {
-            if (cancelled) return;
-            gsap.fromTo(
-              element,
-              { autoAlpha: 0, y: 10, scale: 0.97 },
-              { autoAlpha: 1, y: 0, scale: 1, duration: 0.42, ease: "power2.out", clearProps: "opacity,visibility,transform" },
-            );
-          })
-          .catch(() => undefined);
-      }
-      window.setTimeout(() => element.classList.remove("orbit-arrived"), 2800);
+      arrive(element);
     };
     const timer = window.setTimeout(reveal, 350);
     return () => {
@@ -185,7 +171,6 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   }, [spaces, projects, sectionExists]);
 
   useEffect(() => slideWidth(sidebar.current, collapsed ? 0 : 260), [collapsed]);
-  useEffect(() => enterView(viewRef.current), [section, profile?.id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -297,27 +282,30 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
             </div>
             {!blocked && isBoard ? (
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label={t("view.menu")}>
-                    <MoreHorizontal />
-                  </Button>
+                <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={t("view.menu")} />}>
+                  <MoreHorizontal />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>{t("board.add").toUpperCase()}</DropdownMenuLabel>
-                  {addableModules(profile?.id).map((key) => (
-                    <DropdownMenuItem key={key} onSelect={() => board.current?.addModule(key)}>
-                      {MODULE_TITLES[key]}
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("board.add").toUpperCase()}</DropdownMenuLabel>
+                    {addableModules(profile?.id).map((key) => (
+                      <DropdownMenuItem key={key} onClick={() => board.current?.addModule(key)}>
+                        {MODULE_TITLES[key]}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("palette.actions").toUpperCase()}</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => board.current?.reset()}>
+                      <RotateCcw className="size-4" /> {t("board.reset")}
                     </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuLabel>{t("palette.actions").toUpperCase()}</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={() => board.current?.reset()}>
-                    <RotateCcw className="size-4" /> {t("board.reset")}
-                  </DropdownMenuItem>
+                  </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}
           </div>
-          <div ref={viewRef} className="min-h-0 flex-1">{body}</div>
+          <ViewTransition id={`${section}:${profile?.id ?? ""}`} className="min-h-0 flex-1">{body}</ViewTransition>
         </div>
       </AppShell>
       <NewProjectDialog
@@ -342,6 +330,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
 export default function App() {
   const [dark, setDark] = useState(() => window.localStorage.getItem(DARK_KEY) === "1");
   useEffect(() => {
+    fadeTheme();
     document.documentElement.classList.toggle("dark", dark);
     window.localStorage.setItem(DARK_KEY, dark ? "1" : "0");
   }, [dark]);

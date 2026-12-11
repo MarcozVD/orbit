@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Calculator } from "lucide-react";
 import type { Calculation } from "@orbit/shared";
-import { Badge } from "../components/badge";
-import { Button } from "../components/button";
-import { Dialog, DialogContent, DialogTrigger } from "../components/dialog";
+import { Badge } from "@/ui/badge";
+import { Button } from "@/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/ui/dialog";
 import type { Deadline } from "../types";
 import { DeadlineExplanation } from "./DeadlineExplanation";
 
@@ -33,26 +33,28 @@ export function DeadlineCard({ deadline, selected, onSelect, loadCalculation }: 
     );
   };
   const card = (
-    <article className={`rounded-card border bg-surface p-2.5 ${selected ? "border-accent" : "border-border"}`} data-deadline-card onClick={onSelect}>
+    <article className={`rounded-card border bg-surface p-2.5 ${selected ? "border-brand" : "border-border"}`} data-deadline-card onClick={onSelect}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-[15px] font-semibold">{deadline.title}</h3>
           <p className="mt-0.5 truncate text-sm text-muted-foreground">{deadline.matterName}</p>
         </div>
-        <Badge tone={toneByUrgency[deadline.urgency]} className="shrink-0">
+        <Badge variant={toneByUrgency[deadline.urgency]} className="shrink-0">
           {deadline.dueLabel}
         </Badge>
       </div>
       {deadline.norm ? <p className="mt-2 font-mono text-xs text-muted-foreground">{deadline.norm}</p> : null}
       <div className="mt-3 flex items-center justify-between">
         <span />
-        <Dialog onOpenChange={(open) => open && load()}>
-          <DialogTrigger asChild>
-            <Button variant="soft" size="sm">
-              <Calculator /> Ver cálculo
-            </Button>
+        <Dialog onOpenChange={(open: boolean) => open && load()}>
+          <DialogTrigger render={<Button variant="soft" size="sm" />}>
+            <Calculator /> Ver cálculo
           </DialogTrigger>
-          <DialogContent title="Cómo se calculó" description={`${deadline.title} · ${deadline.matterName}`}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Cómo se calculó</DialogTitle>
+              <DialogDescription>{`${deadline.title} · ${deadline.matterName}`}</DialogDescription>
+            </DialogHeader>
             {state.kind === "ready" && state.calc ? (
               <DeadlineExplanation calc={state.calc} />
             ) : state.kind === "ready" || state.kind === "idle" ? (

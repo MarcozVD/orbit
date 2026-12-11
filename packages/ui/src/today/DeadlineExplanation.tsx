@@ -58,9 +58,9 @@ export function DeadlineExplanation({ calc }: { calc: Calculation }) {
         )}
       </section>
 
-      <section className="rounded-control bg-accent-soft p-3">
-        <div className="label-mono mb-1 !text-accent">Vence</div>
-        <div className="font-mono text-[15px] font-medium text-accent">{longDate(result.due_date)}</div>
+      <section className="rounded-control bg-brand-soft p-3">
+        <div className="label-mono mb-1 !text-brand">Vence</div>
+        <div className="font-mono text-[15px] font-medium text-brand">{longDate(result.due_date)}</div>
       </section>
     </div>
   );

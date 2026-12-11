@@ -45,7 +45,7 @@ export function ListView({ projectId, spaceId: initialSpace = null, onClearProje
         }
       />
       {project ? (
-        <button type="button" onClick={onClearProject} className="mb-4 cursor-pointer text-sm text-accent underline">
+        <button type="button" onClick={onClearProject} className="mb-4 cursor-pointer text-sm text-brand underline">
           {t("list.filter.all")}
         </button>
       ) : null}
@@ -65,7 +65,7 @@ export function ListView({ projectId, spaceId: initialSpace = null, onClearProje
             </thead>
             <tbody>
               {rows.map((i) => (
-                <tr key={i.id} className={`cursor-pointer border-b border-border last:border-0 hover:bg-muted/60 ${selectedId === i.id ? "bg-accent-soft" : ""}`} onClick={() => onOpenItem(i)}>
+                <tr key={i.id} className={`cursor-pointer border-b border-border last:border-0 hover:bg-muted/60 ${selectedId === i.id ? "bg-brand-soft" : ""}`} onClick={() => onOpenItem(i)}>
                   <td className="px-3 py-1.5">
                     <button
                       type="button"
@@ -80,7 +80,7 @@ export function ListView({ projectId, spaceId: initialSpace = null, onClearProje
                     {i.project_id ? <div className="text-xs text-muted-foreground">{projectName.get(i.project_id)}</div> : null}
                   </td>
                   <td className="px-3 py-1.5">
-                    <Badge tone={i.status === "done" ? "ok" : "neutral"}>{tDynamic("status", i.status)}</Badge>
+                    <Badge variant={i.status === "done" ? "ok" : "neutral"}>{tDynamic("status", i.status)}</Badge>
                   </td>
                   <td className="px-3 py-1.5 font-mono text-[13px]">{i.due_date ? `${i.due_date} · ${dueLabel(i.due_date, today)}` : i.starts_at ? i.starts_at.slice(0, 16).replace("T", " ") : "—"}</td>
                   <td className="px-3 py-1.5">{tDynamic("priority", i.priority)}</td>

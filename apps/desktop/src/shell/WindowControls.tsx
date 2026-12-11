@@ -40,7 +40,7 @@ export function WindowControls() {
       <button type="button" className={btn} aria-label={maximized ? t("window.restore") : t("window.maximize")} onClick={() => run("toggleMaximize")}>
         {maximized ? <Copy className="size-3.5" /> : <Square className="size-3.5" />}
       </button>
-      <button type="button" className={`${btn} hover:!bg-danger hover:!text-accent-foreground`} aria-label={t("window.close")} onClick={() => run("close")}>
+      <button type="button" className={`${btn} hover:!bg-danger hover:!text-brand-foreground`} aria-label={t("window.close")} onClick={() => run("close")}>
         <X className="size-4" />
       </button>
     </div>

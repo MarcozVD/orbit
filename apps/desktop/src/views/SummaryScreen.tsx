@@ -1,3 +1,4 @@
+import { Card } from "@orbit/ui";
 import { useMemo } from "react";
 import { CalendarClock, CheckCircle2, ListChecks, Timer } from "lucide-react";
 import { useOrbit } from "../data/OrbitProvider.tsx";
@@ -6,7 +7,7 @@ import { DueModule, PlanModule } from "../board/modules.tsx";
 
 function StatCard({ label, value, icon: Icon }: { label: string; value: number; icon: typeof Timer }) {
   return (
-    <div className="flex items-stretch justify-between overflow-hidden rounded-card border border-border bg-surface">
+    <Card data-reveal className="flex-row items-stretch justify-between gap-0 py-0">
       <div className="min-w-0 p-3.5">
         <p className="truncate text-xs text-muted-foreground">{label}</p>
         <p className="mt-1.5 text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
@@ -16,16 +17,16 @@ function StatCard({ label, value, icon: Icon }: { label: string; value: number; 
           <Icon className="size-4" strokeWidth={1.75} />
         </span>
       </div>
-    </div>
+    </Card>
   );
 }
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex min-h-0 flex-col rounded-card border border-border bg-surface" aria-label={title}>
+    <Card data-reveal className="min-h-0 gap-0 py-0" role="region" aria-label={title}>
       <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">{title}</h2>
       <div className="orbit-scroll max-h-[380px] p-3">{children}</div>
-    </section>
+    </Card>
   );
 }
 

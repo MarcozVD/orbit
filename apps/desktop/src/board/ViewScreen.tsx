@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Item, Profile, Project, Space } from "@orbit/shared";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, GetStartedButton } from "@orbit/ui";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, GetStartedButton, Tabs, TabsList, TabsTrigger } from "@orbit/ui";
 import { ArrowDown, ArrowUp, MoreHorizontal, Trash2 } from "lucide-react";
 import { ItemSheet } from "../components/ItemSheet.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
@@ -63,30 +63,31 @@ const lastTab = new Map<string, TabId>();
 function ModuleMenu({ title, size, canUp, canDown, onSize, onMove, onRemove }: { title: string; size: ModuleSize; canUp: boolean; canDown: boolean; onSize: (s: ModuleSize) => void; onMove: (d: "up" | "down") => void; onRemove: () => void }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={`Opciones de ${title}`} className="flex size-7 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground">
-          <MoreHorizontal className="size-4" />
-        </button>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Opciones de ${title}`} />}>
+        <MoreHorizontal />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>TAMAÑO</DropdownMenuLabel>
-        {(["S", "M", "L"] as const).map((s) => (
-          <DropdownMenuItem key={s} onSelect={() => onSize(s)}>
-            {SIZE_LABEL[s]}
-            {s === size ? " ✓" : ""}
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>TAMAÑO</DropdownMenuLabel>
+          {(["S", "M", "L"] as const).map((s) => (
+            <DropdownMenuItem key={s} onClick={() => onSize(s)}>
+              {SIZE_LABEL[s]}
+              {s === size ? " ✓" : ""}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         {canUp ? (
-          <DropdownMenuItem onSelect={() => onMove("up")}>
+          <DropdownMenuItem onClick={() => onMove("up")}>
             <ArrowUp className="size-4" /> Subir
           </DropdownMenuItem>
         ) : null}
         {canDown ? (
-          <DropdownMenuItem onSelect={() => onMove("down")}>
+          <DropdownMenuItem onClick={() => onMove("down")}>
             <ArrowDown className="size-4" /> Bajar
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem onSelect={onRemove}>
+        <DropdownMenuItem onClick={onRemove}>
           <Trash2 className="size-4" /> Quitar
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -180,8 +181,8 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
     const group = slotOf(m.params.module) === "side" ? side : bottom;
     const at = group.findIndex((x) => x.id === m.id);
     return (
-      <section key={m.id} data-box={m.id} aria-label={title} className="flex flex-col overflow-hidden rounded-card border border-border bg-surface" style={{ height: SIZE_HEIGHT[m.size] }}>
-        <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border px-3.5">
+      <section key={m.id} data-box={m.id} aria-label={title} data-reveal className="flex flex-col overflow-hidden border-t border-border" style={{ height: SIZE_HEIGHT[m.size] }}>
+        <header className="flex h-11 shrink-0 items-center justify-between gap-2">
           <h2 className="min-w-0 truncate text-sm font-semibold">{title}</h2>
           <ModuleMenu title={title} size={m.size} canUp={at > 0} canDown={at < group.length - 1} onSize={(s) => update((p) => resizeViewModule(p, m.id, s))} onMove={(d) => update((p) => moveViewModule(p, m.id, d))} onRemove={() => update((p) => removeViewModule(p, m.id))} />
         </header>
@@ -210,13 +211,15 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
       <div className="orbit-scroll h-full px-6 pb-6" data-testid="view-screen">
         <div className="flex items-center gap-2 pb-4">
           {tabs.length > 1 ? (
-            <div role="tablist" aria-label="Subvistas" className="inline-flex gap-0.5 rounded-card border border-border bg-surface p-1">
-              {tabs.map((x) => (
-                <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={`cursor-pointer rounded-control px-3.5 py-1.5 text-sm transition-colors ${tab === x.id ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-                  {x.label}
-                </button>
-              ))}
-            </div>
+            <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
+              <TabsList aria-label="Subvistas">
+                {tabs.map((x) => (
+                  <TabsTrigger key={x.id} value={x.id}>
+                    {x.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           ) : null}
           <div className="ml-auto">
             {tab === "agenda" || tab === "due" ? (
@@ -228,7 +231,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
         </div>
         <div className={`grid items-start gap-4 ${side.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
           <div className="flex min-w-0 flex-col gap-4">
-            <section className="min-h-[420px] rounded-card border border-border bg-surface p-4" aria-label="Contenido">
+            <section className="min-h-[420px]" aria-label="Contenido" data-reveal>
               {main}
             </section>
             {bottom.map(renderModule)}
