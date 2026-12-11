@@ -5,7 +5,7 @@
 export const assistantText = {
   /** Shown in the bar while the assistant sends anything to the cloud model (L4.7). */
   privacyNotice:
-    "Se envían a Groq tu pedido y los datos de los procesos e ítems que el asistente consulte. No se envía nada más de tu cuenta.",
+    "Se envían a Groq tu pedido y los datos de los procesos e ítems que el asistente consulte; si usas el micrófono, también el audio de tu voz para transcribirlo. El audio no se guarda en disco ni en registros.",
   noModel: "Sin modelo conectado. Conecta tu clave en Ajustes para usar el asistente.",
   placeholder: "Escríbele o dicta lo que necesitas…",
   send: "Enviar",

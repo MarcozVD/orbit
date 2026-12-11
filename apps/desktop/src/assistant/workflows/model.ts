@@ -41,6 +41,16 @@ export type WorkflowStep = z.infer<typeof workflowStepSchema>;
 export type WorkflowDraft = z.infer<typeof workflowDraftSchema>;
 export type Workflow = z.infer<typeof workflowSchema>;
 
+/** What `run_workflow` returns for the app to show the confirmation card (T24b). */
+export interface WorkflowProposal {
+  workflow: { id: string; name: string; trigger: string };
+  steps: Array<{ tool: string; label: string }>;
+  variables: string[];
+  values: Record<string, string>;
+  missing_variables: string[];
+  message?: string;
+}
+
 /** Every variable name used anywhere in the steps, in order of appearance, normalized. */
 export function variablesIn(steps: WorkflowStep[]): string[] {
   const names: string[] = [];

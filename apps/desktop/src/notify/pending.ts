@@ -54,3 +54,50 @@ export function resetPendingNotices(): void {
   items = [];
   emit();
 }
+
+/** A workflow the assistant proposed: the card is the only door to execution (T24b). */
+export interface WorkflowOffer {
+  id: string;
+  name: string;
+  steps: string[];
+  variables: string[];
+  values: Record<string, string>;
+  onExecute: (values: Record<string, string>) => Promise<void>;
+}
+
+let offers: WorkflowOffer[] = [];
+const offerListeners = new Set<() => void>();
+
+function emitOffers() {
+  offerListeners.forEach((listener) => listener());
+}
+
+export function addWorkflowOffer(offer: WorkflowOffer): void {
+  offers = [offer];
+  emitOffers();
+}
+
+export function removeWorkflowOffer(id: string): void {
+  const next = offers.filter((offer) => offer.id !== id);
+  if (next.length === offers.length) return;
+  offers = next;
+  emitOffers();
+}
+
+export function workflowOffers(): WorkflowOffer[] {
+  return offers;
+}
+
+function subscribeOffers(listener: () => void): () => void {
+  offerListeners.add(listener);
+  return () => void offerListeners.delete(listener);
+}
+
+export function useWorkflowOffers(): WorkflowOffer[] {
+  return useSyncExternalStore(subscribeOffers, workflowOffers, workflowOffers);
+}
+
+export function resetWorkflowOffers(): void {
+  offers = [];
+  emitOffers();
+}

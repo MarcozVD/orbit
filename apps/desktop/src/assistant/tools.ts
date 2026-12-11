@@ -22,8 +22,7 @@ import {
   scheduleReminderArgs,
 } from "./schemas.ts";
 import type { AssistantArtifacts, ToolDefinition } from "./types.ts";
-import { executeWorkflow } from "./workflows/execute.ts";
-import { missingVariables, savedSteps, variablesIn } from "./workflows/model.ts";
+import { missingVariables, variablesIn } from "./workflows/model.ts";
 import type { WorkflowStore } from "./workflows/store.ts";
 
 /** What a tool receives. `artifacts` is mutated so the UI can refresh the right views. */
@@ -34,6 +33,8 @@ export interface ToolContext {
   now: () => Date;
   /** Saved workflows of the active profile (T24); absent in tests that do not need them. */
   workflows?: WorkflowStore;
+  /** Set by the app only after the person presses the "Ejecutar" button (T24b). */
+  confirmed?: boolean;
 }
 
 /** One tool: JSON schema for the model, zod schema for us, and the action. */
@@ -408,20 +409,16 @@ const listSpaces: AssistantTool = {
 
 const runWorkflow: AssistantTool = {
   name: "run_workflow",
-  label: "Ejecutando el flujo",
+  label: "Proponiendo el flujo",
   description:
-    "Ejecuta un flujo guardado paso a paso. Llámalo primero con confirm:false para mostrar el plan y pedir permiso; cuando la persona confirme, vuelve a llamarlo con confirm:true y las variables. Nunca ejecutes un flujo sin esa confirmación.",
+    "Propone un flujo guardado para que la persona lo ejecute. No ejecuta pasos: llama a esta herramienta con las variables y la app muestra una tarjeta con «Ejecutar»; solo ese clic ejecuta. No pidas confirmación por texto ni vuelvas a llamar a la herramienta para confirmar.",
   parameters: {
     type: "object",
     properties: {
-      workflow_id: { type: "string", description: "Id del flujo guardado." },
+      workflow_id: { type: "string", description: "Id (o nombre) del flujo guardado." },
       variables: {
         type: "object",
         description: "Valores para {{titulo}}, {{fecha}}, {{proceso}}…",
-      },
-      confirm: {
-        type: "boolean",
-        description: "true solo después de que la persona diga que sí; si no, solo muestra el plan.",
       },
     },
     required: ["workflow_id"],
@@ -439,31 +436,18 @@ const runWorkflow: AssistantTool = {
     if (!workflow) throw new Error("Ese flujo ya no existe. Abre Flujos para ver los guardados.");
     const variables = args.variables ?? {};
 
-    if (args.confirm !== true) {
-      return {
-        requires_confirmation: true,
-        workflow: { id: workflow.id, name: workflow.name, trigger: workflow.trigger },
-        steps: workflow.steps.map((step) => step.tool),
-        variables: variablesIn(workflow.steps),
-        missing_variables: missingVariables(workflow.steps, variables),
-        message: `Voy a ejecutar «${workflow.name}» con ${workflow.steps.length} pasos. ¿Confirmas?`,
-      };
-    }
-
-    const run = await executeWorkflow(workflow, variables, context, ASSISTANT_TOOLS);
-    if (run.ok) store.incrementRuns(workflow.id);
+    // The model can never execute: this only prepares the card the person confirms (T24b).
     return {
-      workflow: workflow.name,
-      ok: run.ok,
-      error: run.error ?? null,
-      steps: run.steps.map((step) => ({
+      requires_confirmation: true,
+      workflow: { id: workflow.id, name: workflow.name, trigger: workflow.trigger },
+      steps: workflow.steps.map((step) => ({
         tool: step.tool,
-        label: step.label,
-        status: step.status,
-        result: step.result,
-        error: step.error ?? null,
+        label: ASSISTANT_TOOLS.find((candidate) => candidate.name === step.tool)?.label ?? step.tool,
       })),
-      saved_steps: savedSteps(store.find(workflow.id) ?? workflow),
+      variables: variablesIn(workflow.steps),
+      values: variables,
+      missing_variables: missingVariables(workflow.steps, variables),
+      message: `«${workflow.name}» está listo: ${workflow.steps.length} pasos. La persona lo ejecuta desde la tarjeta.`,
     };
   },
 };

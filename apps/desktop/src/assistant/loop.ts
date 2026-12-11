@@ -38,8 +38,8 @@ export interface RunAssistantOptions {
   now?: () => Date;
   /** Saved workflows of the profile, offered to the model through `run_workflow` (T24). */
   workflowStore?: WorkflowStore;
-  /** The person confirmed an execution in this turn (T24). */
-  confirmed?: boolean;
+  /** Called when run_workflow proposes a flow; the app shows the confirmation card (T24b). */
+  onWorkflowProposal?: (proposal: import("./workflows/model.ts").WorkflowProposal) => void;
   /** Spaces of the active profile (id + name) for `create_item` (T25). */
   spaces?: Array<{ id: string; name: string }>;
   /** Called as each timeline row is completed, so the UI can paint it live. */
@@ -100,7 +100,6 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
           name: workflow.name,
           trigger: workflow.trigger,
         })),
-        confirmed: options.confirmed,
         spaces: options.spaces,
       }),
     },
@@ -158,7 +157,7 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
         continue;
       }
       executedToolCalls += 1;
-      await runCall({ call, tools, context, messages, emit });
+      await runCall({ call, tools, context, messages, emit, onWorkflowProposal: options.onWorkflowProposal });
     }
   }
 
@@ -173,36 +172,7 @@ interface RunCallInput {
   context: ToolContext;
   messages: ChatMessage[];
   emit: (step: Omit<AssistantStep, "id">) => AssistantStep;
-}
-
-/** The sub-steps a `run_workflow` result carries, when the shape is trustworthy. */
-function workflowSubSteps(result: unknown): Array<{
-  tool: string;
-  label: string;
-  input: unknown;
-  result: unknown;
-  status: "ok" | "error";
-  error?: string | null;
-}> | null {
-  if (!result || typeof result !== "object") return null;
-  const steps = (result as { steps?: unknown }).steps;
-  if (!Array.isArray(steps)) return null;
-  return steps.flatMap((entry) => {
-    if (!entry || typeof entry !== "object") return [];
-    const step = entry as Record<string, unknown>;
-    if (typeof step.tool !== "string") return [];
-    const status = step.status === "error" ? "error" : "ok";
-    return [
-      {
-        tool: step.tool,
-        label: typeof step.label === "string" ? step.label : step.tool,
-        input: step.input ?? null,
-        result: step.result ?? null,
-        status: status as "ok" | "error",
-        error: typeof step.error === "string" ? step.error : null,
-      },
-    ];
-  });
+  onWorkflowProposal?: (proposal: import("./workflows/model.ts").WorkflowProposal) => void;
 }
 
 /** Validates and executes one tool call, always answering the model with a tool message. */
@@ -245,17 +215,9 @@ async function runCall(input: RunCallInput): Promise<void> {
   try {
     const result = await tool.run(validation.data, context);
     messages.push(toolMessage(call.id, name, result));
-    // A workflow run is shown step by step, not as one opaque row (T24).
-    if (name === "run_workflow") {
-      for (const sub of workflowSubSteps(result) ?? []) {
-        emit({
-          tool: sub.tool,
-          label: sub.label,
-          input: sub.input,
-          result: sub.error ?? sub.result,
-          status: sub.status,
-        });
-      }
+    // run_workflow only proposes; the app shows the card and the person decides (T24b).
+    if (name === "run_workflow" && result && typeof result === "object" && (result as { requires_confirmation?: unknown }).requires_confirmation === true) {
+      input.onWorkflowProposal?.(result as import("./workflows/model.ts").WorkflowProposal);
     }
     emit({
       tool: name,
@@ -290,3 +252,4 @@ function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   return "Algo falló al ejecutar la acción.";
 }
+
