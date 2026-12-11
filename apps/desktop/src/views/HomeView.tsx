@@ -190,12 +190,12 @@ export function HomeView({ onGo, onOpenItem, onAsk }: { onGo: (section: string) 
           </div>
         </div>
 
-        <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(210px,1fr))]">
+        <div className="@container"><div className="grid gap-3 @md:grid-cols-2 @4xl:grid-cols-4">
           <Stat label="Vence hoy o venció" value={stats.dueToday} hint="Lo primero que miras" icon={CalendarClock} tone="danger" onClick={() => onGo("today")} />
           <Stat label="Vence esta semana" value={stats.dueWeek} hint="Próximos 7 días" icon={Sunrise} tone="warn" onClick={() => onGo("today")} />
           <Stat label="En curso y por hacer" value={stats.active} hint="Trabajo abierto" icon={CircleDot} onClick={() => onGo("calendar")} />
           <Stat label="Por planificar" value={stats.inbox} hint="Esperan en la bandeja" icon={Inbox} onClick={() => onGo("inbox")} />
-        </div>
+        </div></div>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
           <WeeklyChart items={items} />

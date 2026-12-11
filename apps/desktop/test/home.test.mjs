@@ -56,7 +56,7 @@ test("mentions overdue work and offers to catch up", () => {
     projects: [],
     spaces: [],
   });
-  assert.match(brief.context, /Hay un pendiente vencido/);
+  assert.match(brief.context, /Quedó vencido «Radicar demanda»/);
   assert.equal(brief.suggestions[0].label, "Ponme al día con lo vencido");
   assert.equal(brief.stats.dueSoon, 0);
 });
