@@ -7,6 +7,7 @@ use tauri::{Emitter, Manager, State};
 /// Tauri event names allow only `[A-Za-z0-9-/:_]`, so the dotted bus names (`item.created`) cannot
 /// be used as names. Every bus event travels under this one name with the event as payload.
 const BUS_EVENT: &str = "orbit:event";
+const DEFAULT_APP_ZOOM: f64 = 0.9;
 
 #[derive(Debug, Serialize)]
 pub struct ShellInfo {
@@ -101,6 +102,11 @@ pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                if let Err(error) = window.set_zoom(DEFAULT_APP_ZOOM) {
+                    eprintln!("orbit-desktop: could not set the default zoom: {error}");
+                }
+            }
             show_window_after_fallback(app);
             start_api(app)
         })

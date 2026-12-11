@@ -19,6 +19,7 @@ export const assistantText = {
   micDenied: "No se pudo usar el micrófono. Revisa los permisos.",
   micMissing: "No encontramos un micrófono en este equipo.",
   micBusy: "El micrófono está en uso por otra aplicación.",
+  micStartFailed: "No se pudo iniciar el micrófono. Comprueba el dispositivo e inténtalo de nuevo.",
   transcribeFailed: "No se pudo transcribir el audio. Inténtalo de nuevo.",
   chunkFailed: "Se perdió un trozo de lo que dictabas. Si falta algo, repite esa parte.",
   /** Shown while the provider rate limits the assistant (T41). */

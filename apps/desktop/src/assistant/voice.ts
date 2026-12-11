@@ -11,7 +11,7 @@ import { assistantText } from "./messages.ts";
 
 /** The one method the transcription needs from the API client. */
 export interface Transcriber {
-  transcribe(audio: Blob): Promise<string>;
+  transcribe(audio: Blob, signal?: AbortSignal): Promise<string>;
 }
 
 /** Finished recording, ready to send. */
