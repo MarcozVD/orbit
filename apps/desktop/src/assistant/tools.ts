@@ -808,6 +808,11 @@ const BLOCK_INTENT = /(bloque|calendario|agenda|reserva)/i;
  * minute. A lawyer's chain needs the deadline tools; a student's needs the planner; the generic
  * tools travel always. A tool that is not offered can never be called, so the selection is
  * conservative: it only drops a tool when neither the profile nor the words point at it.
+ *
+ * HUECO: the "which tools does this prompt need" step is keyword based, not a model decision. An
+ * unusual phrasing outside the vocabulary of `DEADLINE_INTENT` / `PLAN_INTENT` could leave the
+ * model without a tool it wanted. Falling back to `ASSISTANT_TOOLS` the first time a run cannot
+ * finish is the way to close it; not needed for the demo's two chains (covered by tests).
  */
 export function selectTools(options: ToolSelectionOptions = {}): AssistantTool[] {
   const prompt = options.prompt ?? "";
