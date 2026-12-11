@@ -213,7 +213,7 @@ export function SectionBoard({ section, handleRef, animateBuild = false, focusQu
             />
           </div>
         </header>
-        <div className="orbit-panel min-h-0 flex-1 overflow-auto p-3" data-module={b.params.module}>
+        <div className="orbit-panel orbit-scroll min-h-0 flex-1 p-3" data-module={b.params.module}>
           <ModuleBody key={b.params.projectId ?? "all"} params={b.params} />
         </div>
       </section>
@@ -224,7 +224,7 @@ export function SectionBoard({ section, handleRef, animateBuild = false, focusQu
 
   return (
     <BoardContext.Provider value={context}>
-      <div ref={containerRef} className="h-full overflow-auto p-3" data-testid="section-board">
+      <div ref={containerRef} className="orbit-scroll h-full p-3" data-testid="section-board">
         {boxes.length === 0 ? (
           <p className="p-6 text-sm text-muted-foreground">Esta sección no tiene módulos. Usa «Añadir módulo» para armarla.</p>
         ) : maxBox ? (
@@ -234,7 +234,7 @@ export function SectionBoard({ section, handleRef, animateBuild = false, focusQu
         ) : (
           mounted && (
             <GridLayout
-              width={width - 24}
+              width={width}
               layout={layout.filter((l) => shown.some((b) => b.id === l.i))}
               gridConfig={{ cols: COLS, rowHeight: ROW_HEIGHT, margin: [MARGIN, MARGIN], containerPadding: [0, 0], maxRows: Number.POSITIVE_INFINITY }}
               dragConfig={{ enabled: true, bounded: false, handle: ".box-handle", cancel: "button, a, input, select, textarea", threshold: 3 }}

@@ -70,6 +70,21 @@ body,
   --surface: var(--surface-2);
   --surface-2: var(--muted);
 }
+/*
+ * Scroll containers of the board and of each box. A scrollbar that appears takes width, which can
+ * reflow the content, which can make the other bar appear or vanish and so on (the "temblor" seen
+ * at 100 % zoom with both bars). So: the gutter is always reserved (it never changes the width),
+ * and there is no horizontal scroll here (a module that needs it, like the kanban, scrolls inside
+ * itself). Children of flex/grid rows carry `min-w-0` so they never push the box wider.
+ */
+.orbit-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+}
+.orbit-scroll > * {
+  min-width: 0;
+}
 /* A box of a section board (D46): solid, 8 px, 1 px border, one thing per box. */
 .orbit-box {
   background: var(--surface);
