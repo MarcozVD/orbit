@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type { Item } from "@orbit/shared";
-import type { ModuleKey, PanelParams } from "./layouts.ts";
+import type { ModuleKey, PanelParams } from "./sections.ts";
 
 export interface NewItemDefaults {
   spaceId?: string | null;

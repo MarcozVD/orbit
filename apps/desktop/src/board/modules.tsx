@@ -15,7 +15,7 @@ import { ListView } from "../views/ListView.tsx";
 import { ProjectsView } from "../views/ProjectsView.tsx";
 import { AgentsModule } from "./AgentsModule.tsx";
 import { useBoard } from "./BoardContext.tsx";
-import type { PanelParams } from "./layouts.ts";
+import type { PanelParams } from "./sections.ts";
 
 /** Block status back to the item status that stores it (see `blockStatus` in `lib/today.ts`). */
 const STATUS_FOR = { suggested: "backlog", accepted: "todo", dismissed: "cancelled" } as const;

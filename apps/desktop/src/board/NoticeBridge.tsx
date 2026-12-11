@@ -3,7 +3,7 @@ import { noticeFor, type NoticeText } from "../notify/mapping.ts";
 import { notify, useNoticePosition } from "../notify/notify.tsx";
 import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
 import { t } from "../i18n.ts";
-import { viewingKeys, type ModuleKey, type PanelParams } from "./layouts.ts";
+import { viewingKeys, type ModuleKey, type PanelParams } from "./sections.ts";
 
 const COPY: NoticeText = {
   created: (who) => `${t("notice.created")} ${who}`,
