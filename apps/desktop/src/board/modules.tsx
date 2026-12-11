@@ -19,7 +19,6 @@ import { KanbanView } from "../views/KanbanView.tsx";
 import { ListView } from "../views/ListView.tsx";
 import { ProjectsView } from "../views/ProjectsView.tsx";
 import { AgentsModule } from "./AgentsModule.tsx";
-import { AssistantConversation } from "../shell/AssistantPanel.tsx";
 import { WorkflowsModule } from "../assistant/WorkflowsModule.tsx";
 import { useBoard } from "./BoardContext.tsx";
 import { EntityModule, MatrixModule, SemaphoreModule, TradeCalcModule, WeekModule } from "./TradeModules.tsx";
@@ -100,7 +99,7 @@ function DetailModule() {
   }, [selectedId, known]);
   const item = known ?? (fetched?.id === selectedId ? fetched : null);
   if (!item) return <EmptyBlock title="Elige un elemento" body="Haz clic en una tarjeta, una fila o un evento y su ficha se abre aquí." />;
-  return <ItemForm key={item.id} item={item} onDone={() => select(null)} />;
+  return <ItemForm key={item.id} item={item} inline onDone={() => select(null)} />;
 }
 
 const UNITS: DeadlineUnit[] = ["business_days", "calendar_days", "months"];
@@ -208,8 +207,6 @@ export function ModuleBody({ params }: { params: PanelParams }) {
       return <CalculatorModule />;
     case "agents":
       return <AgentsModule questionId={focusQuestionId} />;
-    case "chat":
-      return <AssistantConversation variant="module" dark={false} />;
     case "entity":
       return <EntityModule projectId={params.projectId} />;
     case "semaphore":

@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, Mic, Sparkles, Square, X } from "lucide-react";
-import { AssistantTalkPanel, Button, ThinkingOrb, cn } from "@orbit/ui";
+import { ArrowUp, Keyboard, Mic, Sparkles, Square, Trash2, X } from "lucide-react";
+import { Button, ThinkingOrb, cn } from "@orbit/ui";
 import { assistantText } from "../assistant/messages.ts";
-import { useAssistant } from "../components/AssistantHost.tsx";
+import { ASSISTANT_OPEN_EVENT, useAssistant } from "../components/AssistantHost.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
+import type { ConversationTurn } from "../lib/conversation.ts";
+import { isComposerSubmit } from "../lib/keyboard.ts";
 import { buildHomeBrief } from "../views/home.ts";
 
-import { claimVoice, ownsVoice, pushTurn, registerInline, takesTranscript, useTurns, type Step, type Turn } from "./conversation.ts";
+import { claimVoice, ownsVoice, registerInline, takesTranscript } from "./conversation.ts";
+
+type Step = { id: string; label: string; status: "running" | "ok" | "error" };
 
 function StepList({ steps }: { steps: Step[] }) {
   if (steps.length === 0) return null;
@@ -29,26 +33,46 @@ function StepList({ steps }: { steps: Step[] }) {
   );
 }
 
-function TurnView({ turn, live }: { turn: Turn; live?: { steps: Step[]; answer: string; error: string | null; waiting: string | null; thinking: boolean } }) {
-  const steps = live ? live.steps : (turn.steps ?? []);
-  const answer = live ? live.answer : turn.answer;
-  const error = live ? live.error : turn.error;
+function Bubble({ children, spoken }: { children: ReactNode; spoken?: boolean }) {
+  return (
+    <p className="ml-auto flex w-fit max-w-[90%] items-start gap-1.5 rounded-card border border-border bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-foreground relief">
+      {spoken ? <Mic className="mt-[3px] size-3 shrink-0 text-muted-foreground" aria-label="Dicho en voz alta" /> : null}
+      <span>{children}</span>
+    </p>
+  );
+}
+
+function DoneTurn({ turn }: { turn: ConversationTurn }) {
+  return (
+    <li className="space-y-2.5">
+      <Bubble spoken={turn.source === "talk"}>{turn.prompt}</Bubble>
+      <p className={cn("whitespace-pre-wrap pl-0.5 text-[13px] leading-relaxed", turn.outcome === "answered" ? "text-foreground" : "text-muted-foreground")}>
+        {turn.answer}
+      </p>
+    </li>
+  );
+}
+
+/** The turn in progress: the steps appear as the assistant takes them (T42 Q8). */
+function LiveTurnView() {
+  const a = useAssistant();
+  if (!a.active) return null;
   return (
     <li className="space-y-2.5" data-reveal>
-      <p className="ml-auto w-fit max-w-[90%] rounded-card border border-border bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-foreground relief">{turn.prompt}</p>
+      <Bubble spoken={a.active.source === "talk"}>{a.active.prompt}</Bubble>
       <div className="space-y-2 pl-0.5">
-        <StepList steps={steps} />
-        {live?.waiting ? (
+        <StepList steps={a.steps} />
+        {a.waiting ? (
           <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-warn" aria-hidden />
-            {live.waiting}
+            {a.waiting}
           </p>
         ) : null}
-        {error ? (
-          <p role="alert" className="text-[13px] text-danger">{error}</p>
-        ) : answer ? (
-          <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground">{answer}</p>
-        ) : live?.thinking && steps.length === 0 ? (
+        {a.error ? (
+          <p role="alert" className="text-[13px] text-danger">{a.error}</p>
+        ) : a.answer ? (
+          <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground">{a.answer}</p>
+        ) : a.steps.length === 0 ? (
           <p className="text-[13px] text-muted-foreground">{t("assistant.working")}</p>
         ) : null}
       </div>
@@ -61,13 +85,69 @@ export interface Suggestion {
   prompt: string;
 }
 
-type Variant = "panel" | "hero" | "module";
+/**
+ * Talk mode (T50 Q25): no text box for the person, only the conversation. A big orb shows whether the
+ * assistant listens, thinks or speaks, and is the button for the next take. "Escribir" goes back to
+ * the composer; "Detener" stops the microphone, the voice and the run.
+ */
+function TalkStage({ onWrite, compact }: { onWrite: () => void; compact?: boolean }) {
+  const a = useAssistant();
+  const recording = a.voice.state === "recording";
+  const transcribing = a.voice.state === "transcribing";
+  const status = a.speaking
+    ? "Respondiendo en voz alta · toca el orbe para callar"
+    : recording
+      ? `${assistantText.recording} · toca el orbe cuando termines`
+      : transcribing
+        ? assistantText.transcribing
+        : a.waiting ?? (a.thinking ? t("assistant.working") : "Toca el orbe y habla");
+  const toggle = () => {
+    if (a.speaking) a.cancel();
+    else if (recording) a.voice.stop();
+    else if (!transcribing && !a.thinking) {
+      claimVoice("talk");
+      a.voice.start("talk");
+    }
+  };
+  return (
+    <div className={cn("flex flex-col items-center gap-3 text-center", compact ? "py-3" : "py-5")} data-testid="assistant-talk">
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={transcribing || (a.thinking && !a.speaking)}
+        aria-label={a.speaking ? "Callar al asistente" : recording ? "Terminar de hablar y enviar" : "Hablar"}
+        aria-pressed={recording}
+        className={cn(
+          "relative flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-surface relief transition-shadow hover:relief-hover disabled:cursor-wait",
+          compact ? "size-20" : "size-28",
+          recording && "ring-2 ring-danger/50 ring-offset-2 ring-offset-background",
+        )}
+      >
+        <ThinkingOrb state={a.orbState} size={64} theme="auto" className={compact ? "size-16" : "size-[92px]"} />
+      </button>
+      <p className="text-[13px] font-medium" role="status" aria-live="polite">{status}</p>
+      {recording && a.voice.partial ? <p className="line-clamp-3 max-w-[90%] text-[13px] text-muted-foreground">{a.voice.partial}</p> : null}
+      {a.voice.error ? <p role="alert" className="text-xs text-danger">{a.voice.error}</p> : null}
+      {a.speechError ? <p role="alert" className="text-xs text-danger">{a.speechError}</p> : null}
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => a.cancel()} data-testid="talk-stop">
+          <Square /> Detener
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onWrite} data-testid="talk-write">
+          <Keyboard /> Escribir
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+type Variant = "panel" | "hero";
 
 /**
- * The conversation with the assistant (T42 Q6, Q20, Q21). Three shapes, one conversation:
- * - `panel`: docked on the right, list on top and the composer at the foot.
- * - `hero`: the centre of Inicio, a large composer with trade templates and the answer right below.
- * - `module`: the Chat block of Hoy, compact.
+ * The conversation with the assistant (T42 Q6/Q21, T50 Q22–Q25). One conversation, two shapes:
+ * - `panel`: docked on the right, list on top and the composer (or the talk stage) at the foot.
+ * - `hero`: the centre of Inicio, a large composer with trade templates. The answer goes to the side
+ *   panel (`answerIn="panel"`) or to a floating card under the box (`"card"`), never pushing the page.
  */
 export function AssistantConversation({
   variant,
@@ -78,6 +158,7 @@ export function AssistantConversation({
   context,
   aside,
   suggestions: given,
+  answerIn = "panel",
 }: {
   variant: Variant;
   dark: boolean;
@@ -88,92 +169,140 @@ export function AssistantConversation({
   context?: string;
   aside?: ReactNode;
   suggestions?: Suggestion[];
+  answerIn?: "panel" | "card";
 }) {
   const assistant = useAssistant();
   const { items, projects, spaces, profile } = useOrbit();
-  const turns = useTurns();
   const [value, setValue] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
   const brief = buildHomeBrief({ name: window.localStorage.getItem("orbit.name"), now: new Date(), items, projects, spaces, vocabulary: profile?.vocabulary });
   const suggestions = given ?? brief.suggestions;
+  const hero = variant === "hero";
+  const card = hero && answerIn === "card";
 
   const recording = assistant.voice.state === "recording";
-  const busy = assistant.voice.state === "transcribing";
-  const talking = assistant.voice.mode === "talk";
-  const dictating = recording && assistant.voice.mode === "dictate";
-  const blocked = !assistant.onSubmit || Boolean(assistant.unavailable);
+  const transcribing = assistant.voice.state === "transcribing";
+  const dictating = assistant.voice.mode === "dictate";
+  const blocked = !assistant.submit || Boolean(assistant.unavailable);
+  // The assistant cannot take another turn while it works or speaks (T49 rules); say why instead of
+  // leaving a dead button (T50 Q25: writing, talking and the microphone used to block each other).
+  const busyReason = assistant.thinking
+    ? "Espera a que el asistente termine o pulsa Detener."
+    : assistant.speaking
+      ? "El asistente está hablando; tócalo para callarlo."
+      : null;
+  const talkActive = assistant.voice.mode === "talk" || assistant.speaking || assistant.active?.source === "talk";
+  const talkView = !writing && talkActive && (variant === "panel" || ownsVoice(variant) || ownsVoice("talk"));
   const mine = ownsVoice(variant) || takesTranscript(variant);
 
-  const send = (text: string) => {
+  // A talk session left open (the hook keeps it for the next take) would refuse typed turns: the text
+  // waits, the microphone closes, and the text goes once the voice mode is really off.
+  const pending = useRef<string | null>(null);
+  const send = async (text: string) => {
     const clean = text.trim();
-    if (!clean || !assistant.onSubmit) return;
-    pushTurn(clean, { steps: assistant.steps, answer: assistant.answer, error: assistant.error });
-    assistant.onSubmit(clean);
+    if (!clean || !assistant.submit) return;
+    if (busyReason) {
+      setNotice(busyReason);
+      return;
+    }
+    if (assistant.voice.mode) {
+      pending.current = clean;
+      assistant.voice.cancel();
+      return;
+    }
+    const accepted = await assistant.submit(clean, "text");
+    if (!accepted) {
+      setNotice("El asistente no pudo tomar tu mensaje ahora. Inténtalo de nuevo en un momento.");
+      return;
+    }
+    setNotice(null);
     setValue("");
+    if (hero && answerIn === "panel") window.dispatchEvent(new Event(ASSISTANT_OPEN_EVENT));
+    if (card) setCardOpen(true);
   };
 
   const startVoice = (mode: "dictate" | "talk") => {
-    claimVoice(variant);
+    if (busyReason) {
+      setNotice(busyReason);
+      return;
+    }
+    setNotice(null);
+    if (assistant.voice.mode) assistant.voice.cancel();
+    claimVoice(mode === "talk" ? "talk" : variant);
+    setWriting(false);
+    if (mode === "talk") {
+      if (hero && answerIn === "panel") window.dispatchEvent(new Event(ASSISTANT_OPEN_EVENT));
+      if (card) setCardOpen(true);
+      // Talk mode lives where the conversation is shown; the box on Inicio hands it over.
+      if (hero && answerIn === "panel") claimVoice("panel");
+    }
     assistant.voice.start(mode);
   };
 
-  // Inline surfaces keep the side panel from opening on its own while they are on screen.
-  useEffect(() => (variant === "panel" ? undefined : registerInline(variant)), [variant]);
+  useEffect(() => {
+    if (assistant.voice.mode || !pending.current) return;
+    const text = pending.current;
+    pending.current = null;
+    void send(text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assistant.voice.mode]);
+
+  const leaveTalk = () => {
+    setWriting(true);
+    assistant.voice.cancel();
+    window.setTimeout(() => textarea.current?.focus({ preventScroll: true }), 0);
+  };
+
+  useEffect(() => (card ? registerInline(variant) : undefined), [card, variant]);
 
   useEffect(() => {
-    if (variant === "panel" && open) window.setTimeout(() => textarea.current?.focus(), 240);
+    if (variant === "panel" && open) window.setTimeout(() => textarea.current?.focus({ preventScroll: true }), 240);
   }, [open, variant]);
 
-  // Dictation writes into the composer and never sends; conversation sends (T41). Only the surface
-  // that started the recording takes the transcript (the panel when nobody claimed it).
+  // Dictation writes into the composer and never sends (T41). Only the surface that started the
+  // recording takes it (the panel when nobody claimed it). Talk turns are sent by the host (T49).
   const nonce = assistant.voice.transcript?.nonce;
   useEffect(() => {
     const finished = assistant.voice.transcript;
-    if (!finished) return;
-    if (!takesTranscript(variant)) return;
-    if (finished.mode === "dictate") {
-      setValue(finished.text);
-      textarea.current?.focus();
-      return;
-    }
-    send(finished.text);
+    if (!finished || finished.mode !== "dictate" || !takesTranscript(variant)) return;
+    setValue((previous) => (previous.trim() ? `${previous.trim()} ${finished.text}` : finished.text));
+    textarea.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nonce]);
 
-  // Esc leaves conversation mode first, then closes the panel.
+  // Esc leaves talk mode first, then closes the panel or the card.
   useEffect(() => {
-    if (variant !== "panel" || !open) return;
+    if (!(variant === "panel" ? open : cardOpen)) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (talking) assistant.voice.cancel();
-      else onClose?.();
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (talkActive) assistant.cancel();
+      else if (variant === "panel") onClose?.();
+      else setCardOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, talking, assistant.voice, onClose, variant]);
+  }, [open, cardOpen, talkActive, assistant, onClose, variant]);
 
-  // Keep the latest turn in sight.
+  // Keep the latest turn in sight inside its own scroll box; the page itself never moves.
+  const turnCount = assistant.turns.length + (assistant.active ? 1 : 0);
   useEffect(() => {
     const el = scroller.current;
-    if (el && variant !== "hero") el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [turns.length, assistant.steps.length, assistant.answer, variant]);
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [turnCount, assistant.steps.length, assistant.answer, cardOpen]);
 
-  const status = assistant.waiting ?? (talking ? (recording ? assistantText.recording : "Hablando con el asistente") : assistant.thinking ? t("assistant.working") : assistant.unavailable ? assistant.unavailable : t("assistant.idle"));
-  const hero = variant === "hero";
-  const showTalk = talking && (mine || variant === "panel");
+  const status = assistant.waiting ?? (assistant.speaking ? "Hablando" : recording ? assistantText.recording : assistant.thinking ? t("assistant.working") : assistant.unavailable ? assistant.unavailable : t("assistant.idle"));
 
   const list =
-    turns.length === 0 ? null : (
+    turnCount === 0 ? null : (
       <ol className="space-y-5" aria-live="polite">
-        {turns.map((turn, i) => (
-          <TurnView
-            key={turn.id}
-            turn={turn}
-            live={i === turns.length - 1 && turn.steps === undefined ? { steps: assistant.steps, answer: assistant.answer, error: assistant.error, waiting: assistant.waiting, thinking: assistant.thinking } : undefined}
-          />
-        ))}
+        {assistant.turns.map((turn) => <DoneTurn key={turn.id} turn={turn} />)}
+        <LiveTurnView />
       </ol>
     );
 
@@ -184,7 +313,7 @@ export function AssistantConversation({
           <li key={s.label} className={hero ? undefined : "w-full"}>
             <button
               type="button"
-              onClick={() => (hero ? (setValue(s.prompt), textarea.current?.focus()) : send(s.prompt))}
+              onClick={() => (hero ? (setValue(s.prompt), textarea.current?.focus()) : void send(s.prompt))}
               disabled={blocked || assistant.thinking}
               className={cn(
                 "flex cursor-pointer items-center gap-2 rounded-control border border-border bg-surface-2 text-left text-[13px] text-foreground relief transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50",
@@ -201,37 +330,27 @@ export function AssistantConversation({
     );
 
   const composer = (
-    <div className={cn("space-y-2", variant === "panel" && "shrink-0 border-t border-border p-3", variant === "module" && "shrink-0 pt-3")}>
+    <div className={cn("space-y-2", variant === "panel" && "shrink-0 border-t border-border p-3")}>
       {assistant.unavailable ? <p className="text-xs text-danger">{assistant.unavailable}</p> : null}
       {!assistant.unavailable && assistant.notice ? <p className="text-xs text-muted-foreground">{assistant.notice}</p> : null}
-      {assistant.voice.error && (mine || variant === "panel") ? <p role="alert" className="text-xs text-danger">{assistant.voice.error}</p> : null}
+      {assistant.voice.error && mine && !talkView ? <p role="alert" className="text-xs text-danger">{assistant.voice.error}</p> : null}
+      {notice ? <p role="status" className="text-xs text-warn">{notice}</p> : null}
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          send(value);
+          void send(value);
         }}
-        className={cn("rounded-card border border-border bg-surface-2 relief-inset", hero ? "p-3" : "p-2")}
+        className={cn("rounded-card border border-border bg-surface-2 relief-inset focus-within:ring-2 focus-within:ring-ring/40", hero ? "p-3" : "p-2")}
       >
-        {showTalk ? (
-          <AssistantTalkPanel
-            className="mb-2 border-b border-border pb-2"
-            orbState={assistant.orbState}
-            recording={recording}
-            status={recording ? assistantText.recording : busy ? assistantText.transcribing : "Pulsa el orbe para hablar"}
-            partial={assistant.voice.partial}
-            waiting={assistant.waiting}
-            onToggle={() => (recording ? assistant.voice.stop() : startVoice("talk"))}
-          />
-        ) : null}
         <textarea
           ref={textarea}
-          value={talking ? "" : dictating && mine && assistant.voice.partial ? assistant.voice.partial : value}
+          value={dictating && mine && recording && assistant.voice.partial ? `${value ? `${value} ` : ""}${assistant.voice.partial}` : value}
           onChange={(e) => setValue(e.target.value)}
-          readOnly={talking}
+          readOnly={dictating && recording}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (isComposerSubmit(e.nativeEvent)) {
               e.preventDefault();
-              send(value);
+              void send(value);
             }
           }}
           rows={hero ? 3 : 2}
@@ -243,42 +362,82 @@ export function AssistantConversation({
         <div className="flex items-center gap-1">
           <Button
             type="button"
-            variant="ghost"
+            variant={dictating && mine ? "secondary" : "ghost"}
             size="icon-sm"
-            onClick={() => (dictating ? assistant.voice.stop() : startVoice("dictate"))}
-            disabled={blocked || busy || talking}
+            onClick={() => (dictating && recording ? assistant.voice.stop() : startVoice("dictate"))}
+            disabled={blocked || transcribing}
             aria-pressed={dictating && mine}
-            aria-label={dictating ? "Detener dictado" : "Dictar"}
-            title={dictating ? "Detener dictado (no se envía)" : "Dictar: el texto aparece aquí, tú decides cuándo enviar"}
+            aria-label={dictating && recording ? "Terminar dictado" : "Dictar"}
+            title={dictating && recording ? "Terminar dictado (no se envía)" : "Dictar: el texto aparece aquí y tú decides cuándo enviar"}
           >
-            {dictating && mine ? <Square /> : <Mic />}
+            {dictating && recording && mine ? <Square /> : <Mic />}
           </Button>
           <Button
             type="button"
-            variant={talking ? "secondary" : "ghost"}
-            size="icon-sm"
-            onClick={() => (talking ? assistant.voice.cancel() : startVoice("talk"))}
-            disabled={blocked || busy || dictating}
-            aria-pressed={talking}
-            aria-label={talking ? "Terminar conversación" : "Hablar con el asistente"}
-            title={talking ? "Terminar conversación (Esc)" : "Hablar con el asistente"}
+            variant="ghost"
+            size={hero ? "sm" : "icon-sm"}
+            onClick={() => startVoice("talk")}
+            disabled={blocked || transcribing || (dictating && recording)}
+            aria-label="Hablar con el asistente"
+            title="Hablar: conversación por voz, el asistente te responde"
+            data-testid={variant === "panel" ? "assistant-talk-start" : `assistant-talk-start-${variant}`}
           >
             <Sparkles />
+            {hero ? "Hablar" : null}
           </Button>
-          <span className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground">{dictating && mine ? assistant.voice.partial || assistantText.recording : busy ? assistantText.transcribing : hero && !assistant.unavailable ? status : ""}</span>
-          <Button type="submit" size={hero ? "sm" : "icon-sm"} disabled={blocked || assistant.thinking || talking || value.trim().length === 0} aria-label={assistantText.send} data-testid={variant === "panel" ? "assistant-send" : `assistant-send-${variant}`}>
-            <ArrowUp />
-            {hero ? assistantText.send : null}
-          </Button>
+          <span className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground" aria-live="polite">
+            {dictating && recording && mine ? assistantText.recording : transcribing && mine ? assistantText.transcribing : hero && !assistant.unavailable ? status : ""}
+          </span>
+          {assistant.thinking ? (
+            <Button type="button" variant="outline" size={hero ? "sm" : "icon-sm"} onClick={() => assistant.cancel()} aria-label="Detener">
+              <Square />
+              {hero ? "Detener" : null}
+            </Button>
+          ) : (
+            <Button type="submit" size={hero ? "sm" : "icon-sm"} disabled={blocked || assistant.speaking || recording || value.trim().length === 0} aria-label={assistantText.send} data-testid={variant === "panel" ? "assistant-send" : `assistant-send-${variant}`}>
+              <ArrowUp />
+              {hero ? assistantText.send : null}
+            </Button>
+          )}
         </div>
       </form>
       {variant === "panel" ? <p className="text-[11px] leading-relaxed text-muted-foreground">{assistantText.privacyNotice}</p> : null}
     </div>
   );
 
+  const historyTools =
+    assistant.turns.length === 0 && !assistant.persistenceError ? null : (
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        {assistant.persistenceError ? <span role="alert" className="text-warn">No se pudo guardar el historial en este equipo.</span> : null}
+        {assistant.turns.length > 0 ? (
+          confirmClear ? (
+            <span className="flex items-center gap-2" role="group" aria-label="Confirmar borrado">
+              ¿Borrar el historial de este perfil?
+              <Button
+                type="button"
+                variant="destructive"
+                size="xs"
+                onClick={() => {
+                  assistant.clearHistory();
+                  setConfirmClear(false);
+                }}
+              >
+                Borrar
+              </Button>
+              <Button type="button" variant="ghost" size="xs" onClick={() => setConfirmClear(false)}>Cancelar</Button>
+            </span>
+          ) : (
+            <Button type="button" variant="ghost" size="xs" onClick={() => setConfirmClear(true)} data-testid="clear-history">
+              <Trash2 /> Borrar historial de este perfil
+            </Button>
+          )
+        ) : null}
+      </div>
+    );
+
   if (hero) {
     return (
-      <section aria-label={t("assistant.title")} className="space-y-3" data-testid="assistant-hero">
+      <section aria-label={t("assistant.title")} className="relative space-y-3" data-testid="assistant-hero">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
             {greeting ? <h1 className="text-[28px] font-semibold leading-tight tracking-tight">{greeting}</h1> : null}
@@ -287,26 +446,29 @@ export function AssistantConversation({
           {aside}
         </div>
         {composer}
-        {turns.length === 0 ? chips : null}
+        {chips}
         <p className="text-[11px] leading-relaxed text-muted-foreground">{assistantText.privacyNotice}</p>
-        {list ? <div className="panel max-h-[420px] overflow-y-auto p-4 orbit-scroll" ref={scroller}>{list}</div> : null}
-      </section>
-    );
-  }
-
-  if (variant === "module") {
-    return (
-      <div className="flex h-full min-h-[260px] flex-col" data-testid="assistant-module">
-        <div ref={scroller} className="orbit-scroll min-h-0 flex-1">
-          {list ?? (
-            <div className="space-y-3">
-              <p className="text-[13px] leading-relaxed text-muted-foreground">{t("assistant.hint")}</p>
-              {chips}
+        {card && (cardOpen || talkView) ? (
+          <div
+            className="panel absolute inset-x-0 top-full z-30 mt-2 flex max-h-[min(440px,60vh)] flex-col shadow-xl"
+            role="region"
+            aria-label="Respuesta del asistente"
+            data-testid="assistant-card"
+          >
+            <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+              <p className="text-xs font-medium text-muted-foreground" role="status">{status}</p>
+              <Button type="button" variant="ghost" size="icon-sm" onClick={() => (talkActive ? assistant.cancel() : null, setCardOpen(false))} aria-label="Ocultar respuesta">
+                <X />
+              </Button>
             </div>
-          )}
-        </div>
-        {composer}
-      </div>
+            <div ref={scroller} className="orbit-scroll min-h-0 flex-1 space-y-4 px-4 py-3">
+              {talkView ? <TalkStage compact onWrite={leaveTalk} /> : null}
+              {list ?? <p className="text-[13px] text-muted-foreground">{t("assistant.hint")}</p>}
+              {historyTools}
+            </div>
+          </div>
+        ) : null}
+      </section>
     );
   }
 
@@ -324,18 +486,25 @@ export function AssistantConversation({
           <X />
         </Button>
       </header>
-      <div ref={scroller} className="orbit-scroll min-h-0 flex-1 px-4 py-4">
+      <div ref={scroller} className="orbit-scroll min-h-0 flex-1 space-y-4 px-4 py-4">
         {list ?? (
           <div className="space-y-4">
             <div>
               <p className="text-[15px] font-medium leading-snug">{brief.greeting}</p>
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{t("assistant.hint")}</p>
             </div>
-            {chips}
+            {talkView ? null : chips}
           </div>
         )}
+        {historyTools}
       </div>
-      {composer}
+      {talkView ? (
+        <div className="shrink-0 border-t border-border px-3">
+          <TalkStage onWrite={leaveTalk} />
+        </div>
+      ) : (
+        composer
+      )}
     </aside>
   );
 }

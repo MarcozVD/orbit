@@ -10,17 +10,16 @@ import { buildStats } from "../lib/summary.ts";
 import { DueModule, PlanModule } from "../board/modules.tsx";
 import { useBoard } from "../board/BoardContext.tsx";
 
-function StatCard({ label, value, icon: Icon }: { label: string; value: number; icon: ComponentType<{ className?: string; strokeWidth?: number }> }) {
+/** One figure of the strip: label above, number below; no box of its own (T50 Q26, less noise). */
+function StatCell({ label, value, icon: Icon }: { label: string; value: number; icon: ComponentType<{ className?: string; strokeWidth?: number }> }) {
   return (
-    <div data-reveal className="panel flex items-stretch overflow-hidden">
-      <div className="min-w-0 flex-1 px-4 py-3.5">
-        <p className="truncate text-[13px] text-muted-foreground">{label}</p>
-        <p className="mt-1.5 text-[28px] font-semibold leading-none tracking-tight tabular-nums">{value}</p>
-      </div>
-      <div className="flex w-16 items-center justify-center border-l border-border bg-surface-2" aria-hidden>
-        <span className="flex size-9 items-center justify-center rounded-control border border-border bg-surface text-muted-foreground relief">
-          <Icon className="size-4" strokeWidth={1.5} />
-        </span>
+    <div className="flex min-w-0 items-center gap-3 px-4 py-3">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-control border border-border bg-surface-2 text-muted-foreground relief" aria-hidden>
+        <Icon className="size-4" strokeWidth={1.5} />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-xs text-muted-foreground">{label}</p>
+        <p className="text-[20px] font-semibold leading-tight tracking-tight tabular-nums">{value}</p>
       </div>
     </div>
   );
@@ -94,17 +93,17 @@ function Undated() {
   );
 }
 
-/** The summary of the day: four figures, then the plan, what is due soon and what has no date. */
+/** The summary of the day: a strip of four figures, then the plan, what is due soon and what has no date. */
 export function SummaryScreen() {
   const { items, today } = useOrbit();
   const stats = useMemo(() => buildStats(items, today), [items, today]);
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-        <StatCard label="Vencen esta semana" value={stats.dueThisWeek} icon={CalendarClock} />
-        <StatCard label="Bloques de hoy" value={stats.plannedToday} icon={Timer} />
-        <StatCard label="Pendientes" value={stats.open} icon={ListChecks} />
-        <StatCard label="Hechos esta semana" value={stats.doneThisWeek} icon={CheckCircle2} />
+      <div data-reveal className="panel grid grid-cols-2 divide-border overflow-hidden lg:grid-cols-4 lg:divide-x [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-border lg:[&>*:nth-child(-n+2)]:border-b-0">
+        <StatCell label="Vencen esta semana" value={stats.dueThisWeek} icon={CalendarClock} />
+        <StatCell label="Bloques de hoy" value={stats.plannedToday} icon={Timer} />
+        <StatCell label="Pendientes" value={stats.open} icon={ListChecks} />
+        <StatCell label="Hechos esta semana" value={stats.doneThisWeek} icon={CheckCircle2} />
       </div>
       <div className="grid items-start gap-4 2xl:grid-cols-2">
         <Panel title="Plan del día">

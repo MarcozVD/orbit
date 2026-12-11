@@ -41,7 +41,8 @@ export const MODULE_META: Record<ModuleKey, Meta> = {
   agents: { slot: "bottom", size: "L" },
   chat: { slot: "side", size: "L" },
   entity: { slot: "side", size: "L" },
-  semaphore: { slot: "side", size: "M" },
+  // T50 Q26: under the plan of the day, where the eye already is.
+  semaphore: { slot: "bottom", size: "M" },
   week: { slot: "bottom", size: "L" },
   matrix: { slot: "bottom", size: "M" },
   tradecalc: { slot: "side", size: "L" },
@@ -59,7 +60,7 @@ export const MODULE_META: Record<ModuleKey, Meta> = {
 };
 
 /** What "Añadir módulo" offers: the extras. The theme of each view (kanban, calendar, inbox, agents…) is its tabs, not a module. */
-export const ADDABLE: ModuleKey[] = ["due", "plan", "agenda", "detail", "chat", "projects", "calculator", "workflows", "entity", "semaphore", "week", "matrix", "tradecalc"];
+export const ADDABLE: ModuleKey[] = ["due", "plan", "agenda", "detail", "projects", "calculator", "workflows", "entity", "semaphore", "week", "matrix", "tradecalc"];
 
 /** The modules that are the theme of a view, so a saved legacy board does not duplicate them. */
 export function themeModules(section: SectionKey): ModuleKey[] {
@@ -87,7 +88,8 @@ export function defaultViewModules(section: SectionKey, profile: { id: string; k
   void projects;
   switch (section) {
     case "today":
-      return [mod("agenda"), mod("chat"), ...tradeModules(profile?.id).map((key) => mod(key))];
+      // T50 Q26: the Chat block left Hoy (the assistant lives in its panel); Detail takes its place.
+      return [mod("agenda", "S"), mod("detail"), ...tradeModules(profile?.id).map((key) => mod(key))];
     case "inbox":
       return [mod("detail")];
     case "calendar":
@@ -175,6 +177,16 @@ function addNewTradeModules(list: ViewModule[], profileId: string, section: Sect
 }
 
 /**
+ * T50 Q26: the Chat block is gone (the assistant lives in its panel). A saved board that still had it
+ * gets the Detail block in that place, unless it already has one.
+ */
+function withoutChat(list: ViewModule[]): ViewModule[] {
+  if (!list.some((m) => m.params.module === "chat")) return list;
+  const hasDetail = list.some((m) => m.params.module === "detail");
+  return list.flatMap((m) => (m.params.module !== "chat" ? [m] : hasDetail ? [] : [{ id: "detail", params: { module: "detail" as const }, size: MODULE_META.detail.size }]));
+}
+
+/**
  * The saved modules of a view: the new layout if there is one, otherwise the old free board converted,
  * otherwise `null` (use the defaults). Never throws: a corrupt entry only means "use the defaults".
  */
@@ -184,14 +196,15 @@ export function loadViewModules(store: KeyValueStore, profileId: string, section
     if (raw) {
       const parsed = JSON.parse(raw) as { version?: unknown; modules?: unknown };
       if (Array.isArray(parsed.modules) && parsed.modules.every(isViewModule)) {
-        return parsed.version === 3 ? parsed.modules : addNewTradeModules(parsed.modules, profileId, section);
+        const list = withoutChat(parsed.modules);
+        return parsed.version === 3 ? list : addNewTradeModules(list, profileId, section);
       }
       return null;
     }
     const legacy = store.getItem(legacyKey(profileId, section));
     if (legacy) {
       const migrated = migrateLegacyBoxes(section, (JSON.parse(legacy) as { boxes?: unknown }).boxes);
-      if (migrated) return addNewTradeModules(migrated, profileId, section);
+      if (migrated) return addNewTradeModules(withoutChat(migrated), profileId, section);
     }
   } catch {
     // fall through to the defaults

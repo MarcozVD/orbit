@@ -153,7 +153,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   }, []);
   // When the assistant starts working (voice included), its panel shows what it does.
   useEffect(() => {
-    // Inicio and the Chat block of Hoy show the conversation in place (T42 Q20/Q21).
+    // Inicio's floating card shows the conversation in place (T50 Q23, variant "card").
     if (assistant.thinking && !hasInlineSurface()) setAssistantOpen(true);
   }, [assistant.thinking]);
 
