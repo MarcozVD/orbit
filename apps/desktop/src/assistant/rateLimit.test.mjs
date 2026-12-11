@@ -5,7 +5,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { createRateLimitedProvider, freshTokens, isRetryable, retryDelayMs } from "./rateLimit.ts";
+import {
+  createRateLimitedProvider,
+  dailyUsageIn,
+  freshTokens,
+  isRetryable,
+  remainingTokensDay,
+  retryDelayMs,
+} from "./rateLimit.ts";
 import { runAssistant } from "./loop.ts";
 import { selectTools } from "./tools.ts";
 
@@ -199,4 +206,77 @@ test("only rate limits and temporary failures are retried", () => {
   assert.equal(isRetryable(new Error("argumentos inválidos")), false);
   assert.equal(retryDelayMs(0, [10, 20]), 10);
   assert.equal(retryDelayMs(9, [10, 20]), 20);
+});
+
+test("a used-up daily quota is never retried, even though it answers 429", () => {
+  // The local bridge maps its DailyQuota error to 429 with this sentence (T47).
+  assert.equal(isRetryable({ status: 429, message: "Se acabó el cupo de hoy del modelo." }), false);
+  assert.equal(
+    isRetryable(
+      Object.assign(new Error("Rate limit reached for openai/gpt-oss-120b on tokens per day (TPD): Limit 200000"), {
+        status: 429,
+      }),
+    ),
+    false,
+  );
+  // A per-minute limit still slows the queue down and retries.
+  assert.equal(isRetryable({ status: 429, message: "Rate limit reached on tokens per minute (TPM)" }), true);
+});
+
+test("the provider's remaining-tokens-of-the-day header is read, the per-minute one is not", () => {
+  assert.equal(remainingTokensDay({ "x-ratelimit-remaining-tokens-day": "1200" }), 1200);
+  assert.equal(remainingTokensDay({ "x-ratelimit-remaining-tokens-minute": "5" }), undefined);
+  assert.equal(remainingTokensDay(undefined), undefined);
+});
+
+test("the queue stops before the call when the day has no tokens left", async () => {
+  const time = fakeTime();
+  let calls = 0;
+  const inner = {
+    async chat() {
+      calls += 1;
+      return message("ok");
+    },
+  };
+  const scheduled = createRateLimitedProvider({
+    provider: inner,
+    now: time.now,
+    sleep: time.sleep,
+    limits: { tokensPerDay: 10 },
+  });
+
+  await assert.rejects(
+    () => scheduled.chat({ messages: [{ role: "user", content: "hola" }], tools: [] }),
+    /cupo de hoy/,
+  );
+  assert.equal(calls, 0, "no request is made once the day is spent");
+});
+
+test("the daily balance the provider reports stops the next call of the chain", async () => {
+  const time = fakeTime();
+  let calls = 0;
+  const inner = {
+    async chat() {
+      calls += 1;
+      return { ...message("ok"), orbit_rate_limit: { "x-ratelimit-remaining-tokens-day": "0" } };
+    },
+  };
+  const scheduled = createRateLimitedProvider({ provider: inner, now: time.now, sleep: time.sleep });
+  const call = () => scheduled.chat({ messages: [{ role: "user", content: "hola" }], tools: [] });
+
+  await call();
+  await assert.rejects(call, /cupo de hoy/);
+  assert.equal(calls, 1);
+});
+
+test("the day's count survives runs and starts at zero on a new day", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const day = dailyUsageIn(storage, "2026-12-10");
+  day.write(1234.6);
+  assert.equal(day.read(), 1235);
+  assert.equal(dailyUsageIn(storage, "2026-12-11").read(), 0);
 });

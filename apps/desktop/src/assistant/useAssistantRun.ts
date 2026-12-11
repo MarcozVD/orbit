@@ -14,8 +14,8 @@ import { runAssistant } from "./loop.ts";
 import { assistantText } from "./messages.ts";
 import { requestNavigation } from "./navigation.ts";
 import { resolveLocalNavigation } from "./localNavigation.ts";
-import { createRateLimitedProvider, type RateLimitInfo } from "./rateLimit.ts";
-import { ASSISTANT_TOOLS, selectTools } from "./tools.ts";
+import { createRateLimitedProvider, dailyUsageIn, type RateLimitInfo } from "./rateLimit.ts";
+import { ASSISTANT_TOOLS, formatLocalDate, selectTools } from "./tools.ts";
 import type { AssistantArtifacts, AssistantStep, ChatProvider } from "./types.ts";
 import { planWorkflow, createIntent } from "./workflows/plan.ts";
 import { clearChainAttempt, chainSignature, draftFromChain, recordChainAttempt } from "./workflows/learn.ts";
@@ -79,7 +79,7 @@ export interface UseAssistantRunOptions {
   maxSteps?: number;
   now?: () => Date;
   /** Pace of the connected provider (T43). Defaults to the measured Groq free plan. */
-  limits?: { requestsPerMinute: number; tokensPerMinute: number };
+  limits?: { requestsPerMinute: number; tokensPerMinute: number; tokensPerDay?: number };
 }
 
 function preview(draft: WorkflowDraft, kind: "escrito" | "aprendido", repeated: boolean): string {
@@ -145,6 +145,10 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
         signal: current.signal,
         ...(now ? { now: () => now().getTime() } : {}),
         ...(limits ? { limits } : {}),
+        // The day's count survives runs, so the daily quota is not spent twice (T47).
+        ...(limits?.tokensPerDay
+          ? { dailyUsage: dailyUsageIn(storage ?? localStorage, formatLocalDate((now ?? (() => new Date()))())) }
+          : {}),
         onWaiting: (info) =>
           setState((previous) => ({ ...previous, waiting: waitLabel(info) })),
         onResumed: () =>

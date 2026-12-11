@@ -89,6 +89,8 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
           limits: {
             requestsPerMinute: status.requests_per_minute,
             tokensPerMinute: status.tokens_per_minute,
+            // Groq's free plan also caps 200 000 tokens per day (T47); other providers, unknown.
+            ...(status.kind === "groq" ? { tokensPerDay: 200_000 } : {}),
           },
         }
       : {}),

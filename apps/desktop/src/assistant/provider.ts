@@ -33,9 +33,12 @@ export class OrbitChatProvider implements ChatProvider {
     }
     const message = parsed.data.choices[0].message;
     // A fallback model answered: carry it to the loop, which tells the person (T41).
-    if (parsed.data.orbit_fallback) {
-      return { ...message, orbit_fallback: parsed.data.orbit_fallback };
-    }
-    return message;
+    const withFallback = parsed.data.orbit_fallback
+      ? { ...message, orbit_fallback: parsed.data.orbit_fallback }
+      : message;
+    // Rate-limit headers tell the queue how much of the day is left (T47).
+    return parsed.data.orbit_rate_limit
+      ? { ...withFallback, orbit_rate_limit: parsed.data.orbit_rate_limit }
+      : withFallback;
   }
 }

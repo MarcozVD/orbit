@@ -97,7 +97,14 @@ impl LlmState {
     /// [`NoModelProvider`] when there is no key.
     pub fn for_token(token: impl Into<String>) -> Result<Self, LlmError> {
         let path = config::default_path();
-        let config = config::load(&path);
+        let mut config = config::load(&path);
+        // The demo and portable runs may pin the second model by environment (T41/T47); it wins
+        // over the file so a fresh install needs no manual edit.
+        if let Ok(model) = std::env::var("ORBIT_LLM_FALLBACK_MODEL") {
+            if !model.trim().is_empty() {
+                config.fallback_model = Some(model.trim().to_string());
+            }
+        }
         Ok(Self {
             token: validate_token(token.into())?,
             settings: Arc::new(RwLock::new(Settings {
