@@ -21,3 +21,6 @@ export { DeadlineExplanation } from "./today/DeadlineExplanation";
 export { AgendaList } from "./today/AgendaList";
 export { AssistantLauncher, type AssistantLauncherProps } from "./assistant/AssistantLauncher";
 export { AnimatedAIChat, type AnimatedAIChatProps } from "./assistant/animated-ai-chat";
+export { Beam } from "./effects/Beam";
+export { GooeySegmented, type GooeyOption } from "./effects/GooeySegmented";
+export { usePrefersReducedMotion } from "./effects/reduced-motion";

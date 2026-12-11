@@ -135,7 +135,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
         }
       >
         <div className="flex h-full flex-col">
-          <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3 text-[13px] text-muted-foreground" aria-label={t("nav.path")}>
+          <div className={`flex h-10 shrink-0 items-center gap-2 border-b border-border px-3 text-[13px] text-muted-foreground${section === "today" ? " sky-header" : ""}`} aria-label={t("nav.path")}>
             <button type="button" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? t("nav.expand") : t("nav.collapse")} className="flex size-7 cursor-pointer items-center justify-center rounded-control hover:bg-muted hover:text-foreground">
               {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
             </button>

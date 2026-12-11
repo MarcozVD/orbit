@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ThinkingOrb } from "thinking-orbs";
 import { AnimatedAIChat, type AnimatedAIChatProps } from "./animated-ai-chat";
+import { usePrefersReducedMotion } from "../effects/reduced-motion";
+import { orbStateFor } from "./orb-state";
 
 export interface AssistantLauncherProps extends Omit<AnimatedAIChatProps, "onClose"> {
   dark: boolean;
@@ -12,6 +14,7 @@ export interface AssistantLauncherProps extends Omit<AnimatedAIChatProps, "onClo
  */
 export function AssistantLauncher({ dark, thinking, ...chat }: AssistantLauncherProps) {
   const [open, setOpen] = useState(false);
+  const reduced = usePrefersReducedMotion();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -36,7 +39,7 @@ export function AssistantLauncher({ dark, thinking, ...chat }: AssistantLauncher
         title="Asistente (Ctrl+J)"
         className="fixed bottom-5 right-5 z-[1900] flex size-14 cursor-pointer items-center justify-center rounded-full border border-border bg-card"
       >
-        <ThinkingOrb state={thinking ? "working" : "breathing"} size={32} theme={dark ? "dark" : "light"} className="size-8" />
+        <ThinkingOrb state={orbStateFor({ thinking: Boolean(thinking), steps: chat.steps, voice: chat.voice })} paused={reduced} size={32} theme={dark ? "dark" : "light"} className="size-8" />
       </button>
 
       {open && (
