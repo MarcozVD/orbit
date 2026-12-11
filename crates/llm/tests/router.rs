@@ -284,6 +284,149 @@ async fn transcribe_rejects_an_empty_body() {
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
 
+/// A temporary config path so tests never touch the real `%APPDATA%\orbit\llm.json`.
+fn temp_config() -> std::path::PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    std::env::temp_dir()
+        .join(format!("orbit-llm-test-{nanos}"))
+        .join("llm.json")
+}
+
+fn put(uri: &str, token: Option<&str>, body: Body) -> Request<Body> {
+    let mut builder = Request::builder()
+        .method("PUT")
+        .uri(uri)
+        .header("host", "127.0.0.1:8765")
+        .header("content-type", "application/json");
+    if let Some(token) = token {
+        builder = builder.header("x-orbit-token", token);
+    }
+    builder.body(body).expect("request")
+}
+
+#[tokio::test]
+async fn the_config_round_trips_and_never_carries_the_key() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let path = temp_config();
+    let state = LlmState::new(TOKEN, "openai/gpt-oss-120b", provider)
+        .expect("valid test token")
+        .with_config_path(path.clone());
+
+    let payload = json!({
+        "kind": "openai",
+        "base_url": "http://127.0.0.1:11434/v1",
+        "model": "qwen3",
+        "fallback_model": "qwen3-small",
+        "requests_per_minute": 60,
+        "tokens_per_minute": 20_000
+    });
+    let response = router(state.clone())
+        .oneshot(put(
+            "/api/assistant/config",
+            Some(TOKEN),
+            Body::from(payload.to_string()),
+        ))
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::OK);
+    let saved = json_body(response).await;
+    assert_eq!(saved["kind"], json!("openai"));
+    assert_eq!(saved["model"], json!("qwen3"));
+    assert_eq!(saved["tokens_per_minute"], json!(20_000));
+    assert!(
+        saved.get("key").is_none(),
+        "the key is never part of the config"
+    );
+
+    let response = router(state)
+        .oneshot(get("/api/assistant/config", Some(TOKEN)))
+        .await
+        .expect("response");
+    let current = json_body(response).await;
+    assert_eq!(current["base_url"], json!("http://127.0.0.1:11434/v1"));
+    assert_eq!(current["fallback_model"], json!("qwen3-small"));
+    assert!(current.get("key").is_none());
+
+    let text = std::fs::read_to_string(&path).expect("config written");
+    assert!(text.contains("qwen3"), "the saved file holds the model");
+    let _ = std::fs::remove_dir_all(path.parent().expect("parent"));
+}
+
+#[tokio::test]
+async fn the_config_rejects_a_plain_http_endpoint_on_a_foreign_host() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let state = LlmState::new(TOKEN, "openai/gpt-oss-120b", provider)
+        .expect("valid test token")
+        .with_config_path(temp_config());
+    let payload =
+        json!({ "kind": "openai", "base_url": "http://evil.example.com/v1", "model": "x" });
+    let response = router(state)
+        .oneshot(put(
+            "/api/assistant/config",
+            Some(TOKEN),
+            Body::from(payload.to_string()),
+        ))
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let body = json_body(response).await;
+    assert!(body["error"].as_str().expect("error").contains("https"));
+}
+
+#[tokio::test]
+async fn the_config_rejects_an_unknown_provider() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let state = LlmState::new(TOKEN, "openai/gpt-oss-120b", provider)
+        .expect("valid test token")
+        .with_config_path(temp_config());
+    let payload = json!({ "kind": "mystery", "base_url": "https://x.example/v1", "model": "x" });
+    let response = router(state)
+        .oneshot(put(
+            "/api/assistant/config",
+            Some(TOKEN),
+            Body::from(payload.to_string()),
+        ))
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_blank_key_is_rejected_before_the_keychain() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let state = LlmState::new(TOKEN, "openai/gpt-oss-120b", provider)
+        .expect("valid test token")
+        .with_config_path(temp_config());
+    let response = router(state)
+        .oneshot(post(
+            "/api/assistant/key",
+            Some(TOKEN),
+            Body::from(json!({ "key": "   " }).to_string()),
+        ))
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let body = json_body(response).await;
+    assert!(body["error"].as_str().expect("error").contains("clave"));
+}
+
+#[tokio::test]
+async fn status_carries_the_limits_the_queue_uses() {
+    let provider = Arc::new(FakeProvider::new(true, true));
+    let response = router(state(provider))
+        .oneshot(get("/api/assistant/status", Some(TOKEN)))
+        .await
+        .expect("response");
+    let body = json_body(response).await;
+    assert_eq!(body["requests_per_minute"], json!(1_000));
+    assert_eq!(body["tokens_per_minute"], json!(8_000));
+    assert_eq!(body["tool_calls"], json!(true));
+    assert_eq!(body["kind"], json!("groq"));
+}
+
 #[tokio::test]
 async fn chat_without_a_model_is_unavailable_but_safe() {
     // `NoModelProvider` is what the app mounts when there is no key (§13b): the route explains

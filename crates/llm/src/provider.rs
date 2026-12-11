@@ -44,7 +44,9 @@ fn safe_base_url(candidate: Option<String>) -> String {
     }
 }
 
-fn is_safe_base_url(url: &str) -> bool {
+/// Accepts HTTPS anywhere, or an explicit loopback endpoint with an optional port. Shared with
+/// the settings screen (T43), so the rule lives in one place.
+pub(crate) fn is_safe_base_url(url: &str) -> bool {
     let url = url.trim_end_matches('/');
     if url.starts_with("https://") {
         return true;
@@ -64,6 +66,15 @@ fn is_safe_base_url(url: &str) -> bool {
         }
     }
     false
+}
+
+/// A short unique suffix for temporary files, without pulling a random-number crate.
+pub(crate) fn random_suffix() -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    format!("{nanos:x}{:x}", std::process::id())
 }
 
 /// A chat-completions request, forwarded to the provider as-is when valid.
@@ -225,7 +236,11 @@ impl LlmProvider for GroqProvider {
                     {
                         let wait = retry_delay_ms(&response, attempt);
                         attempt += 1;
-                        tracing::warn!(attempt, wait_ms = wait, "model provider rate limited; retrying");
+                        tracing::warn!(
+                            attempt,
+                            wait_ms = wait,
+                            "model provider rate limited; retrying"
+                        );
                         tokio::time::sleep(Duration::from_millis(wait)).await;
                         continue;
                     }
@@ -234,7 +249,10 @@ impl LlmProvider for GroqProvider {
 
                 let status = response.status();
                 if status.is_success() {
-                    let mut body = response.json::<Value>().await.map_err(|_| LlmError::BadResponse)?;
+                    let mut body = response
+                        .json::<Value>()
+                        .await
+                        .map_err(|_| LlmError::BadResponse)?;
                     if index > 0 {
                         // Tell the app which model answered, so it can say so in plain Spanish.
                         body["orbit_fallback"] = json!(model);
@@ -276,7 +294,9 @@ impl LlmProvider for GroqProvider {
                                     .file_name(audio.filename.clone())
                                     .mime_str(&mime)
                                     .map_err(|_| {
-                                        LlmError::BadRequest("Tipo de audio no soportado.".to_string())
+                                        LlmError::BadRequest(
+                                            "Tipo de audio no soportado.".to_string(),
+                                        )
                                     })?,
                             )
                             .text("model", self.transcribe_model.clone())
@@ -291,7 +311,11 @@ impl LlmProvider for GroqProvider {
                 {
                     let wait = retry_delay_ms(&response, attempt);
                     attempt += 1;
-                    tracing::warn!(attempt, wait_ms = wait, "transcription rate limited; retrying");
+                    tracing::warn!(
+                        attempt,
+                        wait_ms = wait,
+                        "transcription rate limited; retrying"
+                    );
                     tokio::time::sleep(Duration::from_millis(wait)).await;
                     continue;
                 }
