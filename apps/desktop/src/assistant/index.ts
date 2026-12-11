@@ -54,7 +54,9 @@ export { buildSystemPrompt } from "./prompts.ts";
 export { assistantText } from "./messages.ts";
 
 export { isVoiceSupported, startRecording, transcribeRecording } from "./voice.ts";
-export type { VoiceRecorder, Transcriber } from "./voice.ts";
+export type { VoiceRecorder, Transcriber, VoiceState, VoiceEvent } from "./voice.ts";
+export { useVoiceInput } from "./useVoiceInput.ts";
+export type { VoiceInput } from "./useVoiceInput.ts";
 
 export type {
   AssistantArtifacts,

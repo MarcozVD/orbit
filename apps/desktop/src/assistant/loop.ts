@@ -40,6 +40,8 @@ export interface RunAssistantOptions {
   workflowStore?: WorkflowStore;
   /** The person confirmed an execution in this turn (T24). */
   confirmed?: boolean;
+  /** Spaces of the active profile (id + name) for `create_item` (T25). */
+  spaces?: Array<{ id: string; name: string }>;
   /** Called as each timeline row is completed, so the UI can paint it live. */
   onStep?: (step: AssistantStep) => void;
   signal?: AbortSignal;
@@ -99,6 +101,7 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
           trigger: workflow.trigger,
         })),
         confirmed: options.confirmed,
+        spaces: options.spaces,
       }),
     },
     { role: "user", content: options.prompt },

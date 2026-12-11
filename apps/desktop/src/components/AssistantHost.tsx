@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { AssistantLauncher } from "@orbit/ui";
 import { createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
-import { OrbitApiClient, OrbitChatProvider, useAssistantRun } from "../assistant/index.ts";
+import { OrbitApiClient, OrbitChatProvider, useAssistantRun, useVoiceInput } from "../assistant/index.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 
 function Connected({ api, provider, dark }: { api: OrbitApiClient; provider: OrbitChatProvider; dark: boolean }) {
-  const { reload, profile } = useOrbit();
-  const run = useAssistantRun({ provider, api, profileId: profile?.id });
+  const { reload, profile, spaces } = useOrbit();
+  const run = useAssistantRun({ provider, api, profileId: profile?.id, spaces: spaces.map((space) => ({ id: space.id, name: space.name })) });
   const [connected, setConnected] = useState<boolean | null>(null);
+  const voice = useVoiceInput({ transcriber: api, enabled: connected !== false });
 
   // Is there a model? Asked on mount and again after a failed run (the key may have been set meanwhile).
   useEffect(() => {
@@ -36,6 +37,13 @@ function Connected({ api, provider, dark }: { api: OrbitApiClient; provider: Orb
       steps={run.steps.map((s) => ({ id: s.id, label: s.label, status: s.status }))}
       answer={run.answer}
       error={run.error}
+      voice={{
+        state: voice.state,
+        level: voice.level,
+        error: voice.error,
+        toggle: voice.toggle,
+        transcript: voice.transcript,
+      }}
     />
   );
 }
@@ -56,3 +64,4 @@ export function AssistantHost({ dark }: { dark: boolean }) {
   }, []);
   return deps ? <Connected api={deps.api} provider={deps.provider} dark={dark} /> : null;
 }
+

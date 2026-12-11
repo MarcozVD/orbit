@@ -16,6 +16,8 @@ export interface SystemPromptOptions {
   workflows?: Array<{ id: string; name: string; trigger: string }>;
   /** The person just said yes to an execution: the model may call run_workflow with confirm. */
   confirmed?: boolean;
+  /** Spaces of the active profile, so the model can pick a `space_id` without asking. */
+  spaces?: Array<{ id: string; name: string }>;
 }
 
 export function buildSystemPrompt(options: SystemPromptOptions): string {
@@ -38,6 +40,14 @@ export function buildSystemPrompt(options: SystemPromptOptions): string {
     "- Si el pedido encaja con un flujo guardado, usas run_workflow: primero con confirm:false para mostrar el plan y pedir permiso; cuando la persona diga que sí, lo llamas con confirm:true y las variables que falten.",
     "- Si la persona nombra un flujo guardado, ejecútalo con run_workflow usando su id de la lista; no repitas sus pasos a mano.",
     "- Si falta un dato imprescindible (el espacio o la fecha), preguntas en texto en vez de inventarlo.",
+    "- Si falta el espacio, usa list_spaces y elige el que corresponda antes de preguntar.",
+    ...(options.spaces && options.spaces.length > 0
+      ? [
+          `Espacios de Orbit (id · nombre): ${options.spaces
+            .map((space) => `${space.id} · ${space.name}`)
+            .join(" | ")}. Usa el id que encaje; no lo inventes.`,
+        ]
+      : []),
     "- Nunca inventas identificadores ni afirmas haber hecho algo que una herramienta no confirmó.",
     "",
     workflows.length > 0

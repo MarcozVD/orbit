@@ -392,6 +392,20 @@ async function reminderSpace(context: ToolContext): Promise<string> {
   throw new Error("Necesito saber en qué espacio va el recordatorio. Dime el proceso o proyecto.");
 }
 
+const listSpaces: AssistantTool = {
+  name: "list_spaces",
+  label: "Buscando el espacio",
+  description:
+    "Lista los espacios de Orbit (id y nombre). Úsalo cuando falte el espacio para crear un ítem o un bloque; elige el que corresponda al pedido.",
+  parameters: { type: "object", properties: {}, additionalProperties: false },
+  schema: z.strictObject({}),
+  async run(_rawArgs, context) {
+    if (!context.api.listSpaces) return { spaces: [] };
+    const spaces = await context.api.listSpaces();
+    return { spaces: spaces.map((space) => ({ id: space.id, name: space.name })) };
+  },
+};
+
 const runWorkflow: AssistantTool = {
   name: "run_workflow",
   label: "Ejecutando el flujo",
@@ -479,6 +493,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   scheduleBlock,
   scheduleReminder,
   listToday,
+  listSpaces,
   runWorkflow,
 ];
 
@@ -498,3 +513,4 @@ export function toolDefinitions(tools: AssistantTool[] = ASSISTANT_TOOLS): ToolD
     },
   }));
 }
+
