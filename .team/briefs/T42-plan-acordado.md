@@ -27,3 +27,8 @@ Skills: `impeccable` (sistema + auditoría), `gsap`, `genjutsu` (movimiento). Co
 | 19 | Varias acciones del asistente: primera completa, resto en cascada rápida. |
 
 Transversal: skeletons en toda carga; aparición al hacer scroll; transiciones en todo (reduced-motion respetado); mismos datos y funciones (DEMO 2–6).
+
+## Añadido 2 (12-11 tarde, persona: "ok a todo")
+- **Q20** El bloque Chat de Hoy es el asistente en línea (caja, voz, respuestas), misma conversación que el panel; en Hoy no abre el panel.
+- **Q21** Inicio gira alrededor de la caja del asistente: caja grande arriba con saludo y plantillas por oficio; respuesta y pasos debajo de la caja (misma conversación del panel); KPI, gráfica, Recientes y proyectos debajo.
+- Visual sin consulta (mío): Agenda centrada, Mes con el mismo marco que Agenda; Sobre mí sin marcas «+»; Configuración compacta sin huecos.

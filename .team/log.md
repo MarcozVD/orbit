@@ -299,3 +299,4 @@
 12-11 15:23 · T42 builder-app HECHO · PR #49 feat/t42-refactor-app @ 6b84d86 · check.sh verde, 221/221 · handoff .team/handoffs/T42-builder-app.md
 - 14:38 · usuario · D70: todo funcional (Codex, T49, orbit-nucleo2 t11d, worktree t49-funcional) + visuales extra para Opus (T42-prompt-persona-app-2.md, enviado a t11b). Push de 3f5aa2c hecho (autorizado).
 - 14:45 · usuario · D71: T48 (nube/Vercel) en pausa hasta que empiece la landing; Codex t11c pausado con commit local; T49 y Opus siguen. No subir 017a97a aún.
+12-11 15:39 · T42 añadido 2: Q20 (chat en línea en Hoy) y Q21 (Inicio alrededor de la caja) acordados con la persona
