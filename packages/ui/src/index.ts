@@ -7,6 +7,7 @@ export { Input } from "./components/input";
 export { Select, Textarea } from "./components/select";
 export { Card } from "./components/card";
 export { Badge } from "./components/badge";
+export { Calendar, type CalendarProps } from "./components/calendar";
 export { Separator } from "./components/separator";
 export { Avatar } from "./components/avatar";
 export { Tooltip, TooltipProvider } from "./components/tooltip";
@@ -14,7 +15,7 @@ export { Dialog, DialogTrigger, DialogClose, DialogContent } from "./components/
 export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from "./components/dropdown-menu";
 export { ToastProvider, useToast } from "./components/toast";
 export { AppShell } from "./shell/AppShell";
-export { SidebarNav, type NavItemData, type NavGroupData, type WorkspaceData, type WorkspaceOption } from "./shell/sidebar-nav";
+export { SidebarNav, type NavItemData, type NavGroupData, type NavFooterCard, type WorkspaceData, type WorkspaceOption } from "./shell/sidebar-nav";
 export { DayPlan } from "./today/DayPlan";
 export { DeadlineCard, type DeadlineCardProps } from "./today/DeadlineCard";
 export { DeadlineExplanation } from "./today/DeadlineExplanation";

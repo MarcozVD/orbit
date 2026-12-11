@@ -85,33 +85,6 @@ body,
 .orbit-scroll > * {
   min-width: 0;
 }
-/* A box of a section board (D46): solid, 8 px, 1 px border, one thing per box. */
-.orbit-box {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-frame);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.react-grid-item.react-grid-placeholder {
-  background: var(--accent-soft);
-  border-radius: var(--radius-frame);
-  opacity: 0.7;
-}
-.react-grid-item > .react-resizable-handle::after {
-  border-color: var(--muted-foreground);
-}
-.react-grid-item.resizing,
-.react-grid-item.react-draggable-dragging {
-  border-color: var(--accent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .react-grid-item,
-  .react-grid-layout {
-    transition: none !important;
-  }
-}
 .orbit-panel .bg-surface {
   border: 1px solid var(--border);
 }
@@ -121,19 +94,4 @@ body,
 }
 .orbit-calendar .fc-button {
   border-radius: 6px;
-}
-
-/* A module arriving on the board: a short, sober fade (switched off by prefers-reduced-motion). */
-@keyframes orbit-module-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.orbit-box {
-  animation: orbit-module-in 180ms ease-out;
 }
