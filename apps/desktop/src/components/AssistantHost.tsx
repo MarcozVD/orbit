@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnimatedAIChat, AssistantLauncher, type OrbState } from "@orbit/ui";
-import { createClient } from "../api/client.ts";
+import { createClient, ASSISTANT_CONFIG_EVENT, type AssistantStatus } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { OrbitApiClient, OrbitChatProvider, useAssistantRun, useVoiceInput } from "../assistant/index.ts";
 import type { VoiceMode } from "../assistant/index.ts";
@@ -15,6 +15,8 @@ interface AssistantView {
   error: string | null;
   /** Why the run is waiting for the provider, in plain Spanish (T41). */
   waiting: string | null;
+  /** Non-blocking warning: the connected model cannot use tools (T43). */
+  notice?: string;
   /** Which Thinking Orb animation matches the current state (T41). */
   orbState: OrbState;
   /** Voice is two buttons: dictate into the composer, or talk to the assistant (T41). */
@@ -70,6 +72,8 @@ function orbStateFor(
 
 function Connected({ api, provider, children }: { api: OrbitApiClient; provider: OrbitChatProvider; children: ReactNode }) {
   const { reload, profile, spaces, projects } = useOrbit();
+  const [status, setStatus] = useState<AssistantStatus | null>(null);
+  const connected = status === null ? null : status.connected;
   const run = useAssistantRun({
     provider,
     api,
@@ -78,19 +82,34 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
     ruleIds: profile?.rule_ids,
     spaces: spaces.map((space) => ({ id: space.id, name: space.name })),
     projects: projects.map((project) => ({ id: project.id, name: project.name })),
+    // The queue paces itself with the limits of the provider the person connected (T43);
+    // before the status arrives it uses the measured Groq defaults.
+    ...(status && status.connected
+      ? {
+          limits: {
+            requestsPerMinute: status.requests_per_minute,
+            tokensPerMinute: status.tokens_per_minute,
+          },
+        }
+      : {}),
   });
-  const [connected, setConnected] = useState<boolean | null>(null);
-  const voice = useVoiceInput({ transcriber: api, enabled: connected !== false });
+  const voiceEnabled = connected !== false && status?.transcribes !== false;
+  const voice = useVoiceInput({ transcriber: api, enabled: voiceEnabled });
 
-  // Is there a model? Asked on mount and again after a failed run (the key may have been set meanwhile).
+  // Is there a model, and can it use tools? Asked on mount, after a failed run (the key may have
+  // been set meanwhile) and when Configuración saves a new provider (T43).
   useEffect(() => {
     let alive = true;
-    void resolveApiConfig()
-      .then((cfg) => createClient(cfg).assistantStatus())
-      .then((s) => alive && setConnected(s.connected))
-      .catch(() => alive && setConnected(null));
+    const load = () =>
+      void resolveApiConfig()
+        .then((cfg) => createClient(cfg).assistantStatus())
+        .then((s) => alive && setStatus(s))
+        .catch(() => alive && setStatus(null));
+    load();
+    window.addEventListener(ASSISTANT_CONFIG_EVENT, load);
     return () => {
       alive = false;
+      window.removeEventListener(ASSISTANT_CONFIG_EVENT, load);
     };
   }, [run.error]);
 
@@ -110,6 +129,19 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
       answer: run.answer,
       error: run.error,
       waiting: run.waiting,
+      notice:
+        status?.connected && (status.tool_calls === false || status.transcribes === false)
+          ? [
+              status.tool_calls === false
+                ? "Este modelo no acepta herramientas: puedo conversar y responder, pero no crear ni mover cosas por ti. Puedes probar otro en Configuración."
+                : null,
+              status.transcribes === false
+                ? "Este proveedor no puede pasar tu voz a texto: escribe tu petición en el cuadro de texto."
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" ")
+          : undefined,
       orbState: orbStateFor(run.status, run.steps, run.waiting, { mode: voice.mode, state: voice.state }),
       voice: {
         state: voice.state,
@@ -126,6 +158,7 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
     [
       run,
       connected,
+      status,
       voice.state,
       voice.level,
       voice.error,

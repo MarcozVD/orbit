@@ -11,6 +11,61 @@ export class ApiError extends Error {
   }
 }
 
+/** Event the settings screen fires after saving, so the assistant refetches its capabilities. */
+export const ASSISTANT_CONFIG_EVENT = "orbit:assistant-config";
+
+/** Provider the person connected (T43). Never carries the key, only the last four digits. */
+export interface AssistantConfig {
+  kind: "groq" | "openai" | "anthropic" | string;
+  base_url: string;
+  model: string;
+  fallback_model: string | null;
+  requests_per_minute: number;
+  tokens_per_minute: number;
+  tool_calls: boolean;
+  has_key: boolean;
+  /** `····1234`; never the whole key. */
+  key_hint: string | null;
+  /** Anthropic cannot transcribe audio; the settings card says so instead of failing. */
+  transcribes: boolean;
+}
+
+/** What the settings screen sends (T43). The key travels on its own route. */
+export interface AssistantConfigInput {
+  kind: string;
+  base_url: string;
+  model: string;
+  fallback_model?: string | null;
+  requests_per_minute?: number;
+  tokens_per_minute?: number;
+}
+
+export interface AssistantStatus extends AssistantConfig {
+  connected: boolean;
+}
+
+/** Validated view of `/api/assistant/config` and `/status` (L4.2): unknown fields get safe defaults. */
+function parseAssistantConfig(data: unknown): AssistantConfig {
+  const value = (data ?? {}) as Record<string, unknown>;
+  const text = (key: string, fallback = "") =>
+    typeof value[key] === "string" ? (value[key] as string) : fallback;
+  const count = (key: string, fallback: number) =>
+    typeof value[key] === "number" && Number.isFinite(value[key]) ? (value[key] as number) : fallback;
+  const hint = text("key_hint");
+  return {
+    kind: text("kind", "groq"),
+    base_url: text("base_url"),
+    model: text("model"),
+    fallback_model: typeof value.fallback_model === "string" ? value.fallback_model : null,
+    requests_per_minute: count("requests_per_minute", 1_000),
+    tokens_per_minute: count("tokens_per_minute", 8_000),
+    tool_calls: value.tool_calls !== false,
+    has_key: value.has_key === true || value.connected === true,
+    key_hint: hint === "" ? null : hint,
+    transcribes: value.transcribes !== false,
+  };
+}
+
 export interface ItemFilter {
   space_id?: string;
   project_id?: string;
@@ -60,7 +115,30 @@ export function createClient(config: ApiConfig, fetchImpl: Fetch = (...args) => 
     listQuestions: async (state?: string) => (await request<{ questions: Question[] }>("GET", `/api/questions${query({ state })}`)).questions,
     answerQuestion: async (id: string, answer: string) =>
       (await request<{ question: Question }>("POST", `/api/questions/${encodeURIComponent(id)}/answer`, { answer })).question,
-    assistantStatus: () => request<{ connected: boolean; model: string | null }>("GET", "/api/assistant/status"),
+    /** Connection indicator plus the saved provider and its limits (T41/T43). */
+    assistantStatus: async () => {
+      const data = await request<unknown>("GET", "/api/assistant/status");
+      const status = parseAssistantConfig(data);
+      return { ...status, connected: (data as { connected?: unknown })?.connected === true || status.has_key };
+    },
+    /** Proves the key and connection and detects whether the model accepts tools (T43). */
+    assistantTest: async () => {
+      const data = await request<{ connected?: unknown; model?: unknown; tool_calls?: unknown }>(
+        "POST",
+        "/api/assistant/test",
+      );
+      return {
+        connected: data.connected === true,
+        model: typeof data.model === "string" ? data.model : "",
+        toolCalls: data.tool_calls !== false,
+      };
+    },
+    getAssistantConfig: async () => parseAssistantConfig(await request<unknown>("GET", "/api/assistant/config")),
+    saveAssistantConfig: async (input: AssistantConfigInput) =>
+      parseAssistantConfig(await request<unknown>("PUT", "/api/assistant/config", input)),
+    /** Stores the key in the OS keychain through the local core; it never returns here. */
+    saveAssistantKey: async (key: string) => parseAssistantConfig(await request<unknown>("POST", "/api/assistant/key", { key })),
+    deleteAssistantKey: async () => parseAssistantConfig(await request<unknown>("DELETE", "/api/assistant/key")),
     health: () => request<{ status: string; version: string; db: string }>("GET", "/api/health"),
     listItems: async (filter: ItemFilter = {}) => (await request<{ items: Item[] }>("GET", `/api/items${query({ ...filter })}`)).items,
     getItem: (id: string) =>

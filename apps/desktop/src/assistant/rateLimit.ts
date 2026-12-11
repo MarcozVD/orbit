@@ -20,11 +20,17 @@ import { estimateTokens, messagesTokens, requestTokens, toolsTokens } from "./bu
 import type { AssistantMessage } from "./schemas.ts";
 import type { ChatMessage, ChatProvider, ToolDefinition } from "./types.ts";
 
+/** Requests and tokens allowed per minute by the connected provider (T43 keeps these configurable). */
+export interface RateLimits {
+  requestsPerMinute: number;
+  tokensPerMinute: number;
+}
+
 /** Verified limits of the free plan (`console.groq.com/docs/rate-limits`, 2026-12-11). */
 export const GROQ_FREE_LIMITS = {
   requestsPerMinute: 1_000,
   tokensPerMinute: 8_000,
-} as const;
+} as const satisfies RateLimits;
 
 const WINDOW_MS = 60_000;
 /** Minimum gap between two model calls; a chain is sequential by design. */
@@ -54,7 +60,7 @@ export interface RateLimitOptions {
   now?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /** Overridable for tests and for a paid plan with higher limits. */
-  limits?: Partial<typeof GROQ_FREE_LIMITS>;
+  limits?: Partial<RateLimits>;
   retryDelaysMs?: number[];
   maxAttempts?: number;
   onWaiting?: (info: RateLimitInfo) => void;
