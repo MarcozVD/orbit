@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Maximize2, MoreHorizontal, Minimize2 } from "lucide-react";
 import { ItemSheet } from "../components/ItemSheet.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
-import { pluralize } from "../lib/vocabulary.ts";
+import { capitalize, pluralize } from "../lib/vocabulary.ts";
 import { BoardContext, type BoardApi, type NewItemDefaults } from "./BoardContext.tsx";
 import {
   COLS,
@@ -43,6 +43,8 @@ export function titleFor(params: PanelParams, spaces: Space[], projects: Project
     return spaces.find((s) => s.id === params.spaceId)?.name ?? MODULE_TITLES.kanban;
   }
   if (params.module === "projects") return `Avance de ${pluralize(profile?.vocabulary.project ?? "proyecto")}`;
+  if (params.module === "entity" && profile) return `Ficha 360 · ${capitalize(profile.vocabulary.project)}`;
+  if (params.module === "semaphore" && profile) return `Semáforo de ${pluralize(profile.vocabulary.project)}`;
   if (params.module === "agenda" && profile) return `Agenda · ${pluralize(profile.vocabulary.event)}`;
   return MODULE_TITLES[params.module];
 }
@@ -101,7 +103,7 @@ export function SectionBoard({ section, handleRef, animateBuild = false, focusQu
   const { profile, spaces, projects } = useOrbit();
   const profileId = profile?.id ?? "";
   const saved = useMemo(() => loadBoxes(window.localStorage, profileId, section), [profileId, section]);
-  const [boxes, setBoxes] = useState<BoxSpec[]>(() => saved ?? defaultBoxes(section, projects, spaces));
+  const [boxes, setBoxes] = useState<BoxSpec[]>(() => saved ?? defaultBoxes(section, projects, spaces, profile));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [maximized, setMaximized] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ open: boolean; defaults?: NewItemDefaults }>({ open: false });
@@ -161,7 +163,7 @@ export function SectionBoard({ section, handleRef, animateBuild = false, focusQu
       reset: () => {
         if (profileId) resetBoxes(window.localStorage, profileId, section);
         setMaximized(null);
-        setBoxes(defaultBoxes(section, projects, spaces));
+        setBoxes(defaultBoxes(section, projects, spaces, profile));
       },
       params: () => boxes.map((b) => b.params),
     };

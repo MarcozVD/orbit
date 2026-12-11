@@ -13,7 +13,12 @@ export type ModuleKey =
   | "detail"
   | "calculator"
   | "agents"
-  | "chat";
+  | "chat"
+  | "entity"
+  | "semaphore"
+  | "week"
+  | "matrix"
+  | "tradecalc";
 
 export interface PanelParams {
   module: ModuleKey;
@@ -54,9 +59,14 @@ export const MODULE_TITLES: Record<ModuleKey, string> = {
   calculator: "Calculadora de términos",
   agents: "Agentes",
   chat: "Chat",
+  entity: "Ficha 360",
+  semaphore: "Semáforo",
+  week: "Semana académica",
+  matrix: "Matriz de obligaciones",
+  tradecalc: "Calculadora de oficio",
 };
 
-export const CATALOG: ModuleKey[] = ["due", "plan", "agenda", "kanban", "list", "calendar", "inbox", "projects", "detail", "calculator", "agents", "chat"];
+export const CATALOG: ModuleKey[] = ["due", "plan", "agenda", "kanban", "list", "calendar", "inbox", "projects", "detail", "calculator", "agents", "chat", "entity", "semaphore", "week", "matrix", "tradecalc"];
 
 export type SizeKey = "S" | "M" | "L" | "full";
 export const SIZES: Record<SizeKey, { label: string; w: number; h: number }> = {
@@ -77,12 +87,50 @@ export const projectOf = (key: SectionKey): string | null => (key.startsWith("pr
 
 const box = (id: string, params: PanelParams, x: number, y: number, w: number, h: number): BoxSpec => ({ id, params, x, y, w, h });
 
+/** What the board needs of a profile to pick its trade modules (T26): the id and the kind. */
+export interface TradeProfile {
+  id: string;
+  kind: string;
+}
+
+/**
+ * The "Hoy" board of each trade (D52). HUECO: the profile does not carry its modules yet (a
+ * `default_modules` field would be a contract change, see R1 §5.4), so the choice lives here, by
+ * profile id with the kind as fallback. A board saved before this change keeps its old boxes until
+ * the person uses "Restablecer".
+ */
+export function todayBoxes(profile: TradeProfile | null): BoxSpec[] {
+  const plan = box("plan", { module: "plan" }, 0, 0, 6, 9);
+  const due = box("due", { module: "due" }, 6, 0, 6, 9);
+  const agenda = box("agenda", { module: "agenda" }, 0, 9, 6, 9);
+  const chat = box("chat", { module: "chat" }, 6, 9, 6, 14);
+  const trade = profile?.id === "profile:doctor" ? "doctor" : (profile?.kind ?? "");
+  switch (trade) {
+    case "lawyer":
+      return [plan, due, box("semaphore", { module: "semaphore" }, 0, 9, 6, 9), box("entity", { module: "entity" }, 6, 9, 6, 13), { ...agenda, y: 18 }, box("chat", { module: "chat" }, 0, 27, 12, 12)];
+    case "student":
+      return [plan, due, box("week", { module: "week" }, 0, 9, 12, 14), { ...agenda, y: 23 }, box("chat", { module: "chat" }, 6, 23, 6, 14)];
+    case "accountant":
+      return [
+        box("matrix", { module: "matrix" }, 0, 0, 12, 8),
+        box("entity", { module: "entity" }, 0, 8, 6, 13),
+        box("semaphore", { module: "semaphore" }, 6, 8, 6, 9),
+        { ...plan, y: 21 },
+        box("kanban", { module: "kanban" }, 6, 21, 6, 13),
+      ];
+    case "doctor":
+      return [box("entity", { module: "entity" }, 0, 0, 6, 13), box("semaphore", { module: "semaphore" }, 6, 0, 6, 9), { ...agenda, y: 13 }, { ...plan, x: 6, y: 13 }];
+    default:
+      return [plan, due, agenda, chat];
+  }
+}
+
 /** Default arrangement of each section (D46). Pure data: the board turns it into boxes. */
-export function defaultBoxes(section: SectionKey, projects: Project[] = [], _spaces: Space[] = []): BoxSpec[] {
+export function defaultBoxes(section: SectionKey, projects: Project[] = [], _spaces: Space[] = [], profile: TradeProfile | null = null): BoxSpec[] {
   void _spaces;
   switch (section) {
     case "today":
-      return [box("plan", { module: "plan" }, 0, 0, 6, 9), box("due", { module: "due" }, 6, 0, 6, 9), box("agenda", { module: "agenda" }, 0, 9, 6, 9), box("chat", { module: "chat" }, 6, 9, 6, 14)];
+      return todayBoxes(profile);
     case "inbox":
       return [box("inbox", { module: "inbox" }, 0, 0, 7, 14), box("detail", { module: "detail" }, 7, 0, 5, 14)];
     case "calendar":
