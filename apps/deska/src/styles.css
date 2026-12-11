@@ -1,0 +1,74 @@
+@import "../../../packages/ui/src/styles.css";
+
+:root, .dark {
+  --radius-card: 3px;
+  --radius-control: 2px;
+  --radius-field: 2px;
+}
+
+:root { color-scheme: light; }
+:root.dark { color-scheme: dark; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: 400 14px/1.5 Geist, system-ui, sans-serif;
+}
+
+.panel { padding: clamp(12px, 3vw, 24px); max-width: 980px; margin-inline: auto; }
+.panel-heading { display: flex; align-items: center; gap: 10px; padding-block-end: 16px; }
+.panel-heading h1 { font-size: 17px; font-weight: 660; letter-spacing: -.025em; }
+.orbit-mark {
+  width: 17px;
+  height: 17px;
+  position: relative;
+  flex: none;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+}
+.orbit-mark::after {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: var(--accent);
+  inset: 4.5px;
+  border-radius: 50%;
+}
+
+.workspace { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 10px; }
+.pane { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 3px; min-width: 0; }
+.pane-heading { padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+.pane-heading h2 { font-size: 16px; font-weight: 650; letter-spacing: -.02em; }
+.pane-heading p, .pane-heading time { font-size: 13px; color: var(--muted-foreground); }
+form label { font-size: 13px; font-weight: 590; display: block; }
+.deadline-form, .today-form { display: grid; gap: 6px; }
+.deadline-form label:not(:first-child) { margin-top: 5px; }
+.calculate { margin-top: 7px; }
+.dark .calculate { background-color: #325fcb; color: #fff; }
+.today-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.today-fields button { padding-inline: 10px; }
+.today-content { margin-top: 14px; font-size: 13px; }
+.today-content > p { color: var(--muted-foreground); }
+.today-items li { border-top: 1px solid var(--border); padding-block: 9px; overflow-wrap: anywhere; }
+.error, .today-content > .error { color: var(--danger); }
+form + .error { margin-top: 8px; }
+:is(button, input, select, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.deadline-result { margin-top: 16px; padding: 10px 12px; border-left: 2px solid var(--accent); background: var(--surface-2); }
+.result-label { display: block; color: var(--muted-foreground); font-size: 12px; }
+.due-date { display: block; font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 650; letter-spacing: -.045em; }
+.deadline-result p { font-size: 13px; margin-top: 4px; }
+.deadline-result details { margin-top: 8px; font-size: 12px; }
+.deadline-result summary { cursor: pointer; font-weight: 600; }
+.deadline-result ul { max-height: 160px; overflow: auto; }
+.deadline-result li { display: grid; grid-template-columns: 78px 1fr; gap: 4px; padding-top: 4px; }
+.deadline-result li time { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 510px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 280px) {
+  .today-fields { grid-template-columns: minmax(0, 1fr); }
+}
