@@ -58,6 +58,11 @@ export type { VoiceRecorder, Transcriber, VoiceState, VoiceEvent } from "./voice
 export { useVoiceInput } from "./useVoiceInput.ts";
 export type { VoiceInput } from "./useVoiceInput.ts";
 
+export { lastNavigation, requestNavigation, subscribeNavigation } from "./navigation.ts";
+export type { AssistantNavigation } from "./navigation.ts";
+export { encodeWav, mergeSamples, startLiveVoice } from "./voiceLive.ts";
+export type { LiveVoice, LiveVoiceOptions } from "./voiceLive.ts";
+
 export type {
   AssistantArtifacts,
   AssistantRunResult,

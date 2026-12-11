@@ -137,3 +137,10 @@ body,
 .orbit-box {
   animation: orbit-module-in 180ms ease-out;
 }
+
+/* T34: the item the assistant just touched keeps a sober ring for a moment (no shadow or glow). */
+.orbit-arrived {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+  background-color: var(--accent-soft) !important;
+}

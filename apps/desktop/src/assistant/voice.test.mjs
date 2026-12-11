@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { assistantText } from "./messages.ts";
+import { encodeWav, mergeSamples } from "./voiceLive.ts";
 import {
   isVoiceSupported,
   levelPercent,
@@ -60,5 +61,19 @@ test("a transcript is trimmed and empty audio is rejected", async () => {
 
 test("no microphone in this runtime is reported as unsupported", () => {
   assert.equal(isVoiceSupported(), false);
+});
+
+
+test("live dictation sends valid WAV chunks", async () => {
+  const samples = mergeSamples([new Float32Array([0, 0.5]), new Float32Array([-0.5])]);
+  assert.equal(samples.length, 3);
+  const blob = encodeWav(samples, 8000);
+  assert.equal(blob.type, "audio/wav");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const ascii = (from, to) => String.fromCharCode(...bytes.slice(from, to));
+  assert.equal(ascii(0, 4), "RIFF");
+  assert.equal(ascii(8, 12), "WAVE");
+  assert.equal(ascii(36, 40), "data");
+  assert.equal(bytes.length, 44 + 3 * 2);
 });
 

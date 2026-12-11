@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from "react";
+import { gsap } from "gsap";
 import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
-import { Bot, CalendarDays, CreditCard, FolderKanban, Inbox, Layers, Moon, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Settings, Sun, Sunrise, User } from "lucide-react";
+import { Bot, CalendarDays, CreditCard, FolderKanban, House, Inbox, Layers, Moon, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Settings, Sun, Sunrise, User } from "lucide-react";
 import { insideTauri } from "./api/config.ts";
 import { NoticeBridge } from "./board/NoticeBridge.tsx";
 import { SectionBoard, type SectionBoardHandle } from "./board/SectionBoard.tsx";
 import { CATALOG, MODULE_TITLES, isBoardSection, projectOf, spaceOf } from "./board/sections.ts";
-import { AssistantOrb, AssistantProvider } from "./components/AssistantHost.tsx";
+import { AssistantActivity, AssistantOrb, AssistantProvider } from "./components/AssistantHost.tsx";
 import { NewProjectDialog } from "./components/NewProjectDialog.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
 import { LoadingBlock, gate } from "./components/States.tsx";
 import { TitleBar } from "./components/TitleBar.tsx";
+import { subscribeNavigation } from "./assistant/navigation.ts";
 import { OrbitProvider, useOrbit } from "./data/OrbitProvider.tsx";
 import { t } from "./i18n.ts";
 import { NoticeHost, useNoticePosition } from "./notify/notify.tsx";
 import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
+import { HomeView } from "./views/HomeView.tsx";
 
 const DARK_KEY = "orbit.dark";
 
@@ -23,12 +26,59 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const position = useNoticePosition();
   const board = useRef<SectionBoardHandle | null>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const [section, setSection] = useState("today");
+  const [section, setSection] = useState("home");
+  const [highlight, setHighlight] = useState<string | null>(null);
   const [questionId, setQuestionId] = useState<string | undefined>(undefined);
   const go = (target: { section: string; questionId?: string }) => {
     setQuestionId(target.questionId);
     setSection(target.section);
   };
+
+  // The assistant navigates while it works: switch the view and light up what it touched (T34).
+  useEffect(
+    () =>
+      subscribeNavigation((target) => {
+        setQuestionId(undefined);
+        setSection(target.section);
+        setHighlight(target.itemId ?? null);
+      }),
+    [],
+  );
+
+  // Once the target view has painted, bring the highlighted item into sight and reveal it.
+  const revealed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!highlight || revealed.current === highlight) return;
+    let attempts = 0;
+    let cancelled = false;
+    let settle: number | undefined;
+    const reveal = () => {
+      if (cancelled) return;
+      const element = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(highlight)}"]`);
+      if (!element) {
+        attempts += 1;
+        if (attempts < 40) settle = window.setTimeout(reveal, 250);
+        return;
+      }
+      revealed.current = highlight;
+      element.scrollIntoView({ block: "center", behavior: "smooth" });
+      element.classList.add("orbit-arrived");
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        gsap.fromTo(
+          element,
+          { autoAlpha: 0, y: 10, scale: 0.97 },
+          { autoAlpha: 1, y: 0, scale: 1, duration: 0.42, ease: "power2.out", clearProps: "opacity,visibility,transform" },
+        );
+      }
+      window.setTimeout(() => element.classList.remove("orbit-arrived"), 2800);
+    };
+    const timer = window.setTimeout(reveal, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (settle) window.clearTimeout(settle);
+    };
+  }, [highlight, section]);
   const [newProjectSpace, setNewProjectSpace] = useState<string | null>(null);
   // `choosing`: the onboarding is open on purpose (re-choosing a trade); `fresh`: the board was just chosen, so it builds in view.
   const [choosing, setChoosing] = useState(false);
@@ -39,7 +89,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
       () => {
         setChoosing(false);
         setFresh(true);
-        setSection("today");
+        setSection("home");
         toast(t("toast.profile"));
       },
       () => toast(t("toast.failed"), "error"),
@@ -51,6 +101,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const groups: NavGroupData[] = [
     {
       items: [
+        { id: "home", title: t("section.home"), icon: House },
         { id: "today", title: t("section.today"), icon: Sunrise },
         { id: "inbox", title: t("section.inbox"), icon: Inbox, badge: inbox || undefined },
         { id: "calendar", title: t("section.calendar"), icon: CalendarDays },
@@ -107,6 +158,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
 
   let body: React.ReactNode = null;
   if (blocked) body = <div className="h-full overflow-auto p-4">{blocked}</div>;
+  else if (section === "home") body = <HomeView />;
   else if (profile && isBoardSection(section)) body = <SectionBoard key={`${profile.id}:${section}`} section={section} handleRef={board} animateBuild={fresh && section === "today"} focusQuestionId={section === "agents" ? questionId : undefined} />;
   else if (section === "settings") body = <SettingsView dark={dark} onSetDark={onSetDark} />;
   else if (section === "about") body = <AboutView onChangeTrade={() => setChoosing(true)} />;
@@ -176,6 +228,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
           setSection(`project:${id}`);
         }}
       />
+      {section !== "home" ? <AssistantActivity /> : null}
       <AssistantOrb dark={dark} />
       <NoticeBridge boardRef={board} navigate={go} />
       <NoticeHost dark={dark} position={position} titleBar={insideTauri()} />

@@ -221,7 +221,7 @@ async function runCall(input: RunCallInput): Promise<void> {
     }
     emit({
       tool: name,
-      label: tool.label,
+      label: spokenLabel(tool, result),
       input: summarize(rawArgs),
       result: summarize(result),
       status: "ok",
@@ -251,5 +251,14 @@ function toolMessage(callId: string, name: string, content: unknown): ChatMessag
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   return "Algo falló al ejecutar la acción.";
+}
+
+/** A tool may answer with the short phrase the person reads in the timeline (T34). */
+function spokenLabel(tool: AssistantTool, result: unknown): string {
+  if (result && typeof result === "object") {
+    const spoken = (result as { spoken?: unknown }).spoken;
+    if (typeof spoken === "string" && spoken.trim().length > 0) return spoken;
+  }
+  return tool.label;
 }
 
