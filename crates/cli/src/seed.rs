@@ -98,6 +98,24 @@ pub async fn seed(store: &Store, rules_dir: &Path) -> Result<()> {
             None,
         ),
         (
+            "item:audiencia-martinez-expediente",
+            "Revisar expediente y pruebas",
+            ItemKind::Task,
+            "space:audiencias",
+            None,
+            Some(today),
+            None,
+        ),
+        (
+            "item:audiencia-martinez-citaciones",
+            "Confirmar citaciones y enlace",
+            ItemKind::Task,
+            "space:audiencias",
+            None,
+            Some(today),
+            None,
+        ),
+        (
             "item:audiencia-martinez",
             "Audiencia — Martínez vs. Andina S.A.S.",
             ItemKind::Event,
@@ -152,13 +170,31 @@ pub async fn seed(store: &Store, rules_dir: &Path) -> Result<()> {
             None,
         ),
         (
+            "item:obligacion-alfa-iva",
+            "IVA bimestral 11–12/2026",
+            ItemKind::Task,
+            "space:obligaciones",
+            Some("project:cliente-alfa"),
+            Some("2027-01-18".parse()?),
+            None,
+        ),
+        (
+            "item:obligacion-beta-rst",
+            "Anticipo de régimen simple 11–12/2026",
+            ItemKind::Task,
+            "space:obligaciones",
+            Some("project:cliente-beta"),
+            Some("2027-01-26".parse()?),
+            None,
+        ),
+        (
             "item:control-ar",
             "Control de seguimiento — A. R.",
             ItemKind::Event,
             "space:agenda-medica",
             Some("project:paciente-ar"),
             None,
-            Some((today, "10:00", "10:30")),
+            Some((tomorrow, "10:00", "10:30")),
         ),
         (
             "item:control-lm",
@@ -167,7 +203,7 @@ pub async fn seed(store: &Store, rules_dir: &Path) -> Result<()> {
             "space:agenda-medica",
             Some("project:paciente-lm"),
             None,
-            Some((today, "11:00", "11:30")),
+            Some((tomorrow, "11:00", "11:30")),
         ),
         (
             "item:control-lm-confirmar",
@@ -198,6 +234,15 @@ pub async fn seed(store: &Store, rules_dir: &Path) -> Result<()> {
             Some((tomorrow, "14:00", "16:00")),
         ),
         (
+            "item:asesoria-calculo",
+            "Asesoría — Cálculo II",
+            ItemKind::Event,
+            "space:materias",
+            Some("project:calculo"),
+            None,
+            Some((tomorrow, "09:30", "10:30")),
+        ),
+        (
             "item:estudio-grupo-calculo",
             "Estudio en grupo — Cálculo II",
             ItemKind::TimeBlock,
@@ -208,6 +253,20 @@ pub async fn seed(store: &Store, rules_dir: &Path) -> Result<()> {
         ),
     ];
     for (id, title, kind, space, project, due_date, schedule) in fixtures {
+        let mut tags = vec!["ejemplo".into()];
+        match id {
+            "item:obligacion-alfa-iva" => tags.push("dian:2026:iva-bimestral:11-12:4".into()),
+            "item:obligacion-beta-rst" => tags.push("dian:2026:rst-anticipo:11-12:0".into()),
+            _ => (),
+        }
+        let depends_on = if id == "item:audiencia-martinez" {
+            vec![
+                "item:audiencia-martinez-expediente".into(),
+                "item:audiencia-martinez-citaciones".into(),
+            ]
+        } else {
+            vec![]
+        };
         store
             .insert_item(&Item {
                 id: id.into(),
@@ -224,8 +283,8 @@ pub async fn seed(store: &Store, rules_dir: &Path) -> Result<()> {
                 calculation_id: None,
                 estimated_minutes: Some(60),
                 priority: ItemPriority::Medium,
-                tags: vec!["ejemplo".into()],
-                depends_on: vec![],
+                tags,
+                depends_on,
                 recurrence: None,
                 source: ItemSource::Manual,
                 created_by: person.clone(),
@@ -305,7 +364,7 @@ mod tests {
                 ["Clientes", "Obligaciones", "Documentos"],
                 "space:clientes-contables",
                 "space:obligaciones",
-                3,
+                5,
             ),
             (
                 "profile:doctor",
@@ -377,6 +436,19 @@ mod tests {
                 assert!(items
                     .iter()
                     .all(|item| item.starts_at.is_some() && item.ends_at.is_some()));
+            } else {
+                let dated_obligations: Vec<_> = items
+                    .iter()
+                    .filter_map(|item| {
+                        let reference = item.tags.iter().find(|tag| tag.starts_with("dian:"))?;
+                        Some((reference.as_str(), item.due_date.as_deref()))
+                    })
+                    .collect();
+                assert_eq!(dated_obligations.len(), 2);
+                assert!(dated_obligations
+                    .contains(&("dian:2026:iva-bimestral:11-12:4", Some("2027-01-18"),)));
+                assert!(dated_obligations
+                    .contains(&("dian:2026:rst-anticipo:11-12:0", Some("2027-01-26"),)));
             }
         }
         let controls = request(

@@ -1,3 +1,4 @@
+import { tradeCatalog } from "../lib/trade-catalog.ts";
 import type { Project } from "@orbit/shared";
 import { MODULE_TITLES, type KeyValueStore, type ModuleKey, type PanelParams, type SectionKey, projectOf, spaceOf } from "./sections.ts";
 
@@ -45,6 +46,16 @@ export const MODULE_META: Record<ModuleKey, Meta> = {
   matrix: { slot: "bottom", size: "M" },
   tradecalc: { slot: "side", size: "L" },
   workflows: { slot: "side", size: "M" },
+  "judicial-terms": { slot: "bottom", size: "M" },
+  "case-file": { slot: "side", size: "M" },
+  "hearing-prep": { slot: "bottom", size: "M" },
+  "study-load": { slot: "bottom", size: "M" },
+  "study-blocks": { slot: "bottom", size: "M" },
+  "required-grade": { slot: "side", size: "L" },
+  "dian-calendar": { slot: "bottom", size: "L" },
+  "client-status": { slot: "side", size: "M" },
+  "control-agenda": { slot: "bottom", size: "M" },
+  "patient-followup": { slot: "side", size: "M" },
 };
 
 /** What "Añadir módulo" offers: the extras. The theme of each view (kanban, calendar, inbox, agents…) is its tabs, not a module. */
@@ -63,21 +74,12 @@ export const slotOf = (module: ModuleKey): Slot => MODULE_META[module].slot;
 
 const mod = (module: ModuleKey, size?: ModuleSize, extra: Partial<PanelParams> = {}): ViewModule => ({ id: module, params: { module, ...extra }, size: size ?? MODULE_META[module].size });
 
-/** The modules each trade brings to its "Hoy" (D52), on top of the common ones. */
-function tradeModules(profile: { id: string; kind: string } | null): ViewModule[] {
-  const trade = profile?.id === "profile:doctor" ? "doctor" : (profile?.kind ?? "");
-  switch (trade) {
-    case "lawyer":
-      return [mod("entity"), mod("semaphore"), mod("workflows")];
-    case "student":
-      return [mod("week")];
-    case "accountant":
-      return [mod("matrix"), mod("entity"), mod("semaphore"), mod("workflows")];
-    case "doctor":
-      return [mod("entity"), mod("semaphore"), mod("workflows")];
-    default:
-      return [];
-  }
+function tradeModules(profileId: string | null | undefined): ModuleKey[] {
+  return (tradeCatalog(profileId)?.trade_modules ?? []).filter(known);
+}
+
+export function addableModules(profileId: string | null | undefined): ModuleKey[] {
+  return [...new Set([...ADDABLE, ...tradeModules(profileId)])];
 }
 
 /** The modules a view starts with. Pure data. */
@@ -85,7 +87,7 @@ export function defaultViewModules(section: SectionKey, profile: { id: string; k
   void projects;
   switch (section) {
     case "today":
-      return [mod("agenda"), mod("chat"), ...tradeModules(profile)];
+      return [mod("agenda"), mod("chat"), ...tradeModules(profile?.id).map((key) => mod(key))];
     case "inbox":
       return [mod("detail")];
     case "calendar":
@@ -133,7 +135,7 @@ export const storageKey = (profileId: string, section: SectionKey): string => `o
 /** The key of the free-board layout this replaces (T23); read once to migrate, then left alone. */
 export const legacyKey = (profileId: string, section: SectionKey): string => `orbit.board.${profileId}.${section}`;
 
-const known = (m: unknown): m is ModuleKey => typeof m === "string" && m in MODULE_TITLES;
+const known = (m: unknown): m is ModuleKey => typeof m === "string" && Object.hasOwn(MODULE_TITLES, m);
 
 const isViewModule = (m: unknown): m is ViewModule => {
   if (!m || typeof m !== "object") return false;
@@ -143,7 +145,7 @@ const isViewModule = (m: unknown): m is ViewModule => {
 };
 
 export function saveViewModules(store: KeyValueStore, profileId: string, section: SectionKey, list: ViewModule[]): void {
-  store.setItem(storageKey(profileId, section), JSON.stringify({ version: 2, modules: list }));
+  store.setItem(storageKey(profileId, section), JSON.stringify({ version: 3, modules: list }));
 }
 
 /** Boxes of the old free board → modules: theme modules are dropped (they are the tabs now), the rest keep their module and scope. */
@@ -164,6 +166,14 @@ export function migrateLegacyBoxes(section: SectionKey, boxes: unknown): ViewMod
   return out;
 }
 
+/** Show newly shipped trade tools once, while keeping custom arrangements and later removals. */
+function addNewTradeModules(list: ViewModule[], profileId: string, section: SectionKey): ViewModule[] {
+  if (section !== "today") return list;
+  return tradeModules(profileId)
+    .filter((key) => !ADDABLE.includes(key) && !list.some(({ params }) => params.module === key))
+    .reduce((modules, module) => addViewModule(modules, { module }), list);
+}
+
 /**
  * The saved modules of a view: the new layout if there is one, otherwise the old free board converted,
  * otherwise `null` (use the defaults). Never throws: a corrupt entry only means "use the defaults".
@@ -172,12 +182,17 @@ export function loadViewModules(store: KeyValueStore, profileId: string, section
   try {
     const raw = store.getItem(storageKey(profileId, section));
     if (raw) {
-      const parsed = JSON.parse(raw) as { modules?: unknown };
-      if (Array.isArray(parsed.modules) && parsed.modules.every(isViewModule)) return parsed.modules;
+      const parsed = JSON.parse(raw) as { version?: unknown; modules?: unknown };
+      if (Array.isArray(parsed.modules) && parsed.modules.every(isViewModule)) {
+        return parsed.version === 3 ? parsed.modules : addNewTradeModules(parsed.modules, profileId, section);
+      }
       return null;
     }
     const legacy = store.getItem(legacyKey(profileId, section));
-    if (legacy) return migrateLegacyBoxes(section, (JSON.parse(legacy) as { boxes?: unknown }).boxes);
+    if (legacy) {
+      const migrated = migrateLegacyBoxes(section, (JSON.parse(legacy) as { boxes?: unknown }).boxes);
+      if (migrated) return addNewTradeModules(migrated, profileId, section);
+    }
   } catch {
     // fall through to the defaults
   }
