@@ -19,6 +19,8 @@ interface AssistantView {
     error: string | null;
     toggle: () => void;
     transcript: { text: string; nonce: number } | null;
+    /** Text recognized while the person is still speaking (T34). */
+    partial: string;
   };
 }
 
@@ -27,7 +29,7 @@ const IDLE: AssistantView = {
   steps: [],
   answer: "",
   error: null,
-  voice: { state: "idle", level: 0, error: null, toggle: () => undefined, transcript: null },
+  voice: { state: "idle", level: 0, error: null, toggle: () => undefined, transcript: null, partial: "" },
 };
 const Ctx = createContext<AssistantView>(IDLE);
 
@@ -73,9 +75,10 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
         error: voice.error,
         toggle: voice.toggle,
         transcript: voice.transcript,
+        partial: voice.partial,
       },
     }),
-    [run, connected, voice.state, voice.level, voice.error, voice.toggle, voice.transcript],
+    [run, connected, voice.state, voice.level, voice.error, voice.toggle, voice.transcript, voice.partial],
   );
   return <Ctx.Provider value={view}>{children}</Ctx.Provider>;
 }
@@ -115,3 +118,50 @@ export function AssistantOrb({ dark }: { dark: boolean }) {
 export function ChatModule() {
   return <AnimatedAIChat embedded {...useContext(Ctx)} />;
 }
+
+/** Read the shared assistant from any view (Inicio, T34). */
+export function useAssistant(): AssistantView {
+  return useContext(Ctx);
+}
+
+/**
+ * The minimized timeline (T34): the last steps next to the orb, in plain language, while the
+ * assistant works after leaving Inicio. No ids, tool names or payloads reach the screen.
+ */
+export function AssistantActivity() {
+  const { thinking, steps } = useContext(Ctx);
+  if (!thinking && steps.length === 0) return null;
+  const latest = steps.slice(-3);
+  return (
+    <div
+      aria-live="polite"
+      className="fixed bottom-24 right-5 z-[1900] w-[19rem] rounded-card border border-border bg-card p-3 text-foreground"
+    >
+      <p className="label-mono mb-2 flex items-center gap-2 text-muted-foreground">
+        <span
+          className={thinking ? "size-1.5 animate-pulse rounded-full bg-accent" : "size-1.5 rounded-full bg-ok"}
+          aria-hidden
+        />
+        {thinking ? "Trabajando" : "Listo"}
+      </p>
+      <ol className="space-y-1.5 text-[13px] leading-snug">
+        {latest.map((step) => (
+          <li key={step.id} className="flex items-start gap-2">
+            <span
+              className={
+                step.status === "error"
+                  ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-danger"
+                  : step.status === "ok"
+                    ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-ok"
+                    : "mt-1.5 size-1.5 shrink-0 animate-pulse rounded-full bg-accent"
+              }
+              aria-hidden
+            />
+            <span>{step.label}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+

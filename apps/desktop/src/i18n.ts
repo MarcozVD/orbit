@@ -150,6 +150,7 @@ export const es = {
   "nav.soon": "Próximamente",
   "nav.expand": "Expandir menú",
   "nav.collapse": "Plegar menú",
+  "section.home": "Inicio",
   "section.today": "Hoy",
   "section.workflows": "Flujos",
   "agents.scope": "Filtrar actividad",

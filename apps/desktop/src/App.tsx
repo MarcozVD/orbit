@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
-import { Bot, CalendarDays, CreditCard, FolderKanban, Inbox, LayoutGrid, Moon, MoreHorizontal, Plus, RotateCcw, Settings, Sun, Sunrise, User, Workflow } from "lucide-react";
+import { Bot, CalendarDays, CreditCard, FolderKanban, House, Inbox, LayoutGrid, Moon, MoreHorizontal, Plus, RotateCcw, Settings, Sun, Sunrise, User, Workflow } from "lucide-react";
 import type { Item } from "@orbit/shared";
+import { subscribeNavigation } from "./assistant/navigation.ts";
 import { WorkflowsModule } from "./assistant/WorkflowsModule.tsx";
 import { AgentsView } from "./board/AgentsModule.tsx";
 import { NoticeBridge } from "./board/NoticeBridge.tsx";
 import { ViewScreen, type ViewHandle } from "./board/ViewScreen.tsx";
 import { ADDABLE } from "./board/view-layout.ts";
 import { MODULE_TITLES, isBoardSection, projectOf, spaceOf, type ModuleKey } from "./board/sections.ts";
-import { AssistantOrb, AssistantProvider } from "./components/AssistantHost.tsx";
+import { AssistantActivity, AssistantOrb, AssistantProvider } from "./components/AssistantHost.tsx";
 import { ItemSheet } from "./components/ItemSheet.tsx";
 import { NewProjectDialog } from "./components/NewProjectDialog.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
@@ -24,6 +25,7 @@ import { Kiosk } from "./shell/Kiosk.tsx";
 import { enterView, slideWidth } from "./shell/motion.ts";
 import { TopBar } from "./shell/TopBar.tsx";
 import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
+import { HomeView } from "./views/HomeView.tsx";
 
 const DARK_KEY = "orbit.dark";
 const noop = () => undefined;
@@ -38,8 +40,9 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const [itemSheet, setItemSheet] = useState<{ item: Item | null } | null>(null);
   const openItem = (item: Item | null) => setItemSheet({ item });
   const [collapsed, setCollapsed] = useState(false);
-  const [history, setHistory] = useState(() => startHistory({ section: "today" }));
+  const [history, setHistory] = useState(() => startHistory({ section: "home" }));
   const { section, questionId } = currentEntry(history);
+  const [highlight, setHighlight] = useState<string | null>(null);
   const go = useCallback((target: NavEntry) => {
     if (target.section === "inbox") {
       notices.current?.show();
@@ -59,11 +62,62 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
     selectProfile(id).then(
       () => {
         setChoosing(false);
-        setSection("today");
+        setSection("home");
         toast(t("toast.profile"));
       },
       () => toast(t("toast.failed"), "error"),
     );
+
+  // The assistant navigates while it works: switch the view and light up what it touched (T34).
+  useEffect(
+    () =>
+      subscribeNavigation((target) => {
+        setHistory((h) => pushEntry(h, { section: target.section }));
+        setHighlight(target.itemId ?? null);
+      }),
+    [],
+  );
+
+  // Once the target view has painted, bring the highlighted item into sight and reveal it.
+  const revealed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!highlight || revealed.current === highlight) return;
+    let attempts = 0;
+    let cancelled = false;
+    let settle: number | undefined;
+    const reveal = () => {
+      if (cancelled) return;
+      const element = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(highlight)}"]`);
+      if (!element) {
+        attempts += 1;
+        if (attempts < 40) settle = window.setTimeout(reveal, 250);
+        return;
+      }
+      revealed.current = highlight;
+      element.scrollIntoView({ block: "center", behavior: "smooth" });
+      element.classList.add("orbit-arrived");
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        // Loaded on demand so the first paint never waits for the animation library.
+        void import("gsap")
+          .then(({ gsap }) => {
+            if (cancelled) return;
+            gsap.fromTo(
+              element,
+              { autoAlpha: 0, y: 10, scale: 0.97 },
+              { autoAlpha: 1, y: 0, scale: 1, duration: 0.42, ease: "power2.out", clearProps: "opacity,visibility,transform" },
+            );
+          })
+          .catch(() => undefined);
+      }
+      window.setTimeout(() => element.classList.remove("orbit-arrived"), 2800);
+    };
+    const timer = window.setTimeout(reveal, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (settle) window.clearTimeout(settle);
+    };
+  }, [highlight, section]);
 
   const inbox = items.filter((i) => i.status === "backlog" && i.kind !== "time_block").length;
   const orderedSpaces = [...spaces].sort((a, b) => a.order - b.order);
@@ -71,6 +125,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const groups: NavGroupData[] = [
     {
       items: [
+        { id: "home", title: t("section.home"), icon: House },
         { id: "today", title: t("section.today"), icon: Sunrise },
         { id: "inbox", title: t("section.inbox"), icon: Inbox, badge: inbox || undefined },
         { id: "workflows", title: t("section.workflows"), icon: Workflow },
@@ -148,6 +203,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   const commands = useMemo<Command[]>(() => {
     const goto = t("palette.goto");
     const list: Command[] = [
+      { id: "go:home", title: t("section.home"), group: goto, keywords: ["inicio"] },
       { id: "go:today", title: t("section.today"), group: goto, keywords: ["inicio", "hoy"] },
       { id: "go:inbox", title: t("section.inbox"), group: goto },
       { id: "go:workflows", title: t("section.workflows"), group: goto },
@@ -189,6 +245,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
 
   let body: React.ReactNode = null;
   if (blocked) body = <div className="h-full overflow-auto p-4">{blocked}</div>;
+  else if (section === "home") body = <HomeView />;
   else if (profile && section === "agents") body = <AgentsView page questionId={questionId} selectedId={itemSheet?.item?.id} openItem={openItem} />;
   else if (profile && section === "workflows") body = <WorkflowsModule page />;
   else if (profile && isBoardSection(section)) body = <ViewScreen key={`${profile.id}:${section}`} section={section} handleRef={board} onNavigate={(id) => go({ section: id })} />;
@@ -204,7 +261,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
             canForward={canForward(history)}
             onBack={() => setHistory(back)}
             onForward={() => setHistory(forward)}
-            onHome={() => go({ section: "today" })}
+            onHome={() => go({ section: "home" })}
             onSearch={() => setPaletteOpen(true)}
             sidebarCollapsed={collapsed}
             onToggleSidebar={() => setCollapsed((v) => !v)}
@@ -271,6 +328,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
           setSection(`project:${id}`);
         }}
       />
+      {section !== "home" ? <AssistantActivity /> : null}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} onRun={runCommand} />
       <Kiosk />
       <ItemSheet item={itemSheet?.item ?? null} open={itemSheet !== null} onOpenChange={(open) => { if (!open) setItemSheet(null); }} />

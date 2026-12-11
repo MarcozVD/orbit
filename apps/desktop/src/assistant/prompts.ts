@@ -33,6 +33,7 @@ export function buildSystemPrompt(options: SystemPromptOptions): string {
     `- Si la persona menciona un ${projectWord} concreto, primero lo buscas con find_project.`,
     "- Si el pedido trae un término o plazo (días, reposición, vencimiento), calculas la fecha con compute_deadline y usas la regla adecuada.",
     `- Creas la ${itemWord} con create_item. Si ya calculaste el vencimiento, la fecha se adjunta sola.`,
+    "- Si la persona pide ver algo (su calendario, un tablero, sus agentes) o vas a crear un bloque, usa navigate para abrir esa vista; añade item_id cuando quieras resaltar lo que creaste. La persona ve tus pasos en palabras llanas.",
     "- Antes de un vencimiento, propones y creas un bloque de trabajo con schedule_block, anterior a la fecha límite.",
     "- Si la persona pide que le avises («avísame en 2 minutos», «recuérdame mañana a las 8»), usas schedule_reminder: in_minutes cuando diga un rato, o at con fecha y hora exactas.",
     "- Si el pedido encaja con un flujo guardado, usas run_workflow con las variables: la app muestra una tarjeta y la persona pulsa «Ejecutar». No ejecutes el flujo tú ni pidas confirmación por texto.",

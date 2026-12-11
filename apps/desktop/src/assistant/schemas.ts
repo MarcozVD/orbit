@@ -90,6 +90,32 @@ export const scheduleReminderArgs = z
     "Indica la hora del recordatorio o dentro de cuántos minutos.",
   );
 
+/** `navigate` arguments (T34): move to a view and, optionally, highlight an item. */
+export const navigateArgs = z
+  .strictObject({
+    view: z.enum([
+      "inicio",
+      "calendario",
+      "bandeja",
+      "agentes",
+      "espacio",
+      "proyecto",
+      "configuracion",
+    ]),
+    space_id: z.string().min(1).optional(),
+    project_id: z.string().min(1).optional(),
+    item_id: z.string().min(1).optional(),
+    spoken: z.string().min(1).max(120).optional(),
+  })
+  .refine((args) => args.view !== "espacio" || Boolean(args.space_id), {
+    message: "Para abrir un espacio, dime cuál.",
+    path: ["space_id"],
+  })
+  .refine((args) => args.view !== "proyecto" || Boolean(args.project_id), {
+    message: "Para abrir un proyecto, dime cuál.",
+    path: ["project_id"],
+  });
+
 /** `run_workflow` arguments (T24): a saved workflow plus the values its variables need. */
 export const runWorkflowArgs = z.strictObject({
   workflow_id: z.string().min(1),

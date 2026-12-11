@@ -20,6 +20,7 @@ export const assistantText = {
   micMissing: "No encontramos un micrófono en este equipo.",
   micBusy: "El micrófono está en uso por otra aplicación.",
   transcribeFailed: "No se pudo transcribir el audio. Inténtalo de nuevo.",
+  chunkFailed: "Se perdió un trozo de lo que dictabas. Si falta algo, repite esa parte.",
 } as const;
 
 export type AssistantTextKey = keyof typeof assistantText;

@@ -17,10 +17,12 @@ import {
   createItemArgs,
   findProjectArgs,
   listTodayArgs,
+  navigateArgs,
   runWorkflowArgs,
   scheduleBlockArgs,
   scheduleReminderArgs,
 } from "./schemas.ts";
+import { requestNavigation } from "./navigation.ts";
 import type { AssistantArtifacts, ToolDefinition } from "./types.ts";
 import { missingVariables, variablesIn } from "./workflows/model.ts";
 import type { WorkflowStore } from "./workflows/store.ts";
@@ -185,7 +187,12 @@ const createItem: AssistantTool = {
     context.artifacts.itemId = item.id;
     context.artifacts.spaceId = payload.space_id;
 
-    return { item_id: item.id, title: item.title, due_date: dueDate };
+    return {
+      item_id: item.id,
+      title: item.title,
+      due_date: dueDate,
+      spoken: `Creé «${item.title}»`,
+    };
   },
 };
 
@@ -314,7 +321,12 @@ const scheduleBlock: AssistantTool = {
     context.artifacts.blockId = item.id;
     context.artifacts.spaceId = spaceId;
 
-    return { block_id: item.id, starts_at: args.starts_at, ends_at: args.ends_at };
+    return {
+      block_id: item.id,
+      starts_at: args.starts_at,
+      ends_at: args.ends_at,
+      spoken: "Aparté un bloque en tu calendario",
+    };
   },
 };
 
@@ -461,6 +473,71 @@ const runWorkflow: AssistantTool = {
   },
 };
 
+const navigate: AssistantTool = {
+  name: "navigate",
+  mutates: false,
+  label: "Cambiando de vista",
+  description:
+    "Lleva a la persona a otra parte de Orbit mientras trabajas. Usa calendario para enseñar la agenda; espacio (con space_id) para su tablero, que es donde viven el kanban, los proyectos y los flujos; proyecto (con project_id) para uno concreto; bandeja, agentes, configuracion o inicio. Añade item_id solo si quieres resaltar algo que acabas de crear o encontrar.",
+  parameters: {
+    type: "object",
+    properties: {
+      view: {
+        type: "string",
+        enum: ["inicio", "calendario", "bandeja", "agentes", "espacio", "proyecto", "configuracion"],
+        description: "Parte de Orbit que se abre.",
+      },
+      space_id: { type: "string", description: "Espacio, cuando view es 'espacio'." },
+      project_id: { type: "string", description: "Proyecto, cuando view es 'proyecto'." },
+      item_id: { type: "string", description: "Ítem que se resalta al llegar." },
+      spoken: {
+        type: "string",
+        description: "Frase corta y llana para la persona, p. ej. «Abrí tu calendario».",
+      },
+    },
+    required: ["view"],
+    additionalProperties: false,
+  },
+  schema: navigateArgs,
+  async run(rawArgs, context) {
+    const args = navigateArgs.parse(rawArgs);
+    const goHome = () => {
+      requestNavigation("home");
+      return { section: "home", spoken: "No encontré esa parte de Orbit; volví al inicio." };
+    };
+
+    // Ids come from the model: only navigate to things that exist in the local store (L4.2).
+    if (args.space_id) {
+      const spaces = context.api.listSpaces ? await context.api.listSpaces() : [];
+      if (!spaces.some((space) => space.id === args.space_id)) return goHome();
+    }
+    if (args.project_id) {
+      const projects = await context.api.listProjects();
+      if (!projects.some((project) => project.id === args.project_id)) return goHome();
+    }
+    if (args.item_id) {
+      const items = await context.api.listItems({});
+      if (!items.some((item) => item.id === args.item_id)) return goHome();
+    }
+
+    const target: Record<string, { section: string; spoken: string }> = {
+      inicio: { section: "home", spoken: "Volví al inicio" },
+      calendario: { section: "calendar", spoken: "Abrí tu calendario" },
+      bandeja: { section: "inbox", spoken: "Abrí tu bandeja" },
+      agentes: { section: "agents", spoken: "Abrí tus agentes" },
+      configuracion: { section: "settings", spoken: "Abrí la configuración" },
+      espacio: { section: `space:${args.space_id ?? ""}`, spoken: "Abrí tu tablero" },
+      proyecto: { section: `project:${args.project_id ?? ""}`, spoken: "Abrí tu proyecto" },
+    };
+    const destination = target[args.view];
+    if (!destination || destination.section.endsWith(":")) {
+      throw new Error("Necesito saber qué parte de Orbit abrir.");
+    }
+    requestNavigation(destination.section, args.item_id);
+    return { section: destination.section, spoken: args.spoken ?? destination.spoken };
+  },
+};
+
 const listToday: AssistantTool = {
   name: "list_today",
   mutates: false,
@@ -488,6 +565,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   scheduleReminder,
   listToday,
   listSpaces,
+  navigate,
   runWorkflow,
 ];
 
@@ -507,3 +585,4 @@ export function toolDefinitions(tools: AssistantTool[] = ASSISTANT_TOOLS): ToolD
     },
   }));
 }
+
