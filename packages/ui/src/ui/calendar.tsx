@@ -6,6 +6,7 @@ import {
   type DayButton,
   type Locale,
 } from "react-day-picker"
+import { es } from "react-day-picker/locale"
 
 import { Button, buttonVariants } from "@/ui/button"
 import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon } from "lucide-react"
@@ -16,7 +17,8 @@ function Calendar({
   showOutsideDays = true,
   captionLayout = "label",
   buttonVariant = "ghost",
-  locale,
+  locale = es,
+  weekStartsOn = 1,
   formatters,
   components,
   ...props
@@ -36,6 +38,7 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       locale={locale}
+      weekStartsOn={weekStartsOn}
       formatters={{
         formatMonthDropdown: (date) =>
           date.toLocaleString(locale?.code, { month: "short" }),
