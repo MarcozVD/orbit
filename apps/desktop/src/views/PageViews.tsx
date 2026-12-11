@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button, ContactCard, Input, Label, PricingSection, useToast, type PricingPlan } from "@orbit/ui";
-import { BookOpen, Briefcase, CalendarDays, ExternalLink, HardDrive, Infinity, KeyRound, Layers, Minus, Plus, Scale, ScrollText, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { BookOpen, Briefcase, CalendarDays, ExternalLink, HardDrive, Infinity as InfinityIcon, KeyRound, Layers, Minus, Plus, Scale, ScrollText, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { LANDING_URL } from "../config.ts";
 import { resetAllViews } from "../board/view-layout.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
@@ -13,7 +13,7 @@ const NAME_KEY = "orbit.name";
 /** The page takes the width: cards in two columns on wide windows, one column on narrow ones. The view title lives in the bar above. */
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="orbit-scroll h-full px-6 pb-6 pt-1" aria-label={title}>
+    <div className="orbit-scroll h-full px-6 pb-6 pt-5" aria-label={title}>
       <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-2 2xl:grid-cols-3">{children}</div>
     </div>
   );
@@ -161,7 +161,7 @@ export function AccountView() {
       highlight: true,
       features: [
         { text: t("account.f.orbitModel"), icon: Sparkles },
-        { text: t("account.f.unlimited"), icon: Infinity },
+        { text: t("account.f.unlimited"), icon: InfinityIcon },
         { text: t("account.f.calendars"), icon: CalendarDays },
       ],
       includesTitle: t("account.inc.pro"),
