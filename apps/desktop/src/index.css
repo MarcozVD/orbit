@@ -67,9 +67,50 @@ body,
 
 /* Module bodies: the panel is the surface; cards inside sit one step down with a 1 px border. */
 .orbit-panel {
-  background: var(--dv-group-view-background-color);
   --surface: var(--surface-2);
   --surface-2: var(--muted);
+}
+/*
+ * Scroll containers of the board and of each box. A scrollbar that appears takes width, which can
+ * reflow the content, which can make the other bar appear or vanish and so on (the "temblor" seen
+ * at 100 % zoom with both bars). So: the gutter is always reserved (it never changes the width),
+ * and there is no horizontal scroll here (a module that needs it, like the kanban, scrolls inside
+ * itself). Children of flex/grid rows carry `min-w-0` so they never push the box wider.
+ */
+.orbit-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+}
+.orbit-scroll > * {
+  min-width: 0;
+}
+/* A box of a section board (D46): solid, 8 px, 1 px border, one thing per box. */
+.orbit-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-frame);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.react-grid-item.react-grid-placeholder {
+  background: var(--accent-soft);
+  border-radius: var(--radius-frame);
+  opacity: 0.7;
+}
+.react-grid-item > .react-resizable-handle::after {
+  border-color: var(--muted-foreground);
+}
+.react-grid-item.resizing,
+.react-grid-item.react-draggable-dragging {
+  border-color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .react-grid-item,
+  .react-grid-layout {
+    transition: none !important;
+  }
 }
 .orbit-panel .bg-surface {
   border: 1px solid var(--border);
@@ -80,12 +121,6 @@ body,
 }
 .orbit-calendar .fc-button {
   border-radius: 6px;
-}
-/* The Orbit theme draws its own focus ring on tabs and menu buttons. */
-.dockview-theme-orbit .dv-tab:focus-visible,
-.dockview-theme-orbit button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
 }
 
 /* A module arriving on the board: a short, sober fade (switched off by prefers-reduced-motion). */
@@ -99,6 +134,6 @@ body,
     transform: none;
   }
 }
-.orbit-panel {
+.orbit-box {
   animation: orbit-module-in 180ms ease-out;
 }
