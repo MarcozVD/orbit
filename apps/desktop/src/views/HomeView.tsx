@@ -144,7 +144,7 @@ export function HomeView() {
               ) : null}
               <textarea
                 ref={textarea}
-                value={dictating && assistant.voice.partial ? assistant.voice.partial : value}
+                value={talking ? "" : dictating && assistant.voice.partial ? assistant.voice.partial : value}
                 onChange={(event) => setValue(event.target.value)}
                 readOnly={talking}
                 onKeyDown={(event) => {
@@ -184,14 +184,21 @@ export function HomeView() {
                   >
                     <Sparkles className="size-4" />
                   </button>
-                  <span className="truncate" role="status">
-                    {talking
-                      ? assistant.waiting ?? (recording ? "Escuchando…" : "Hablando con el asistente")
-                      : dictating
-                        ? assistant.voice.partial || assistantText.recording
-                        : busy
-                          ? assistantText.transcribing
-                          : "Dicta o habla"}
+                  <span className="flex min-w-0 items-center gap-1.5 truncate" role="status">
+                    {assistant.waiting ? (
+                      <>
+                        <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden />
+                        <span className="truncate">{assistant.waiting}</span>
+                      </>
+                    ) : talking ? (
+                      recording ? "Escuchando…" : "Hablando con el asistente"
+                    ) : dictating ? (
+                      assistant.voice.partial || assistantText.recording
+                    ) : busy ? (
+                      assistantText.transcribing
+                    ) : (
+                      "Dicta o habla"
+                    )}
                   </span>
                 </div>
                 <button
@@ -216,7 +223,7 @@ export function HomeView() {
             </p>
           ) : null}
 
-          {assistant.steps.length > 0 || assistant.answer || assistant.error ? (
+          {assistant.steps.length > 0 || assistant.answer || assistant.error || assistant.waiting ? (
             <div aria-live="polite" className="mt-4 space-y-2 rounded-card border border-border bg-surface p-3 text-sm">
               {assistant.steps.length > 0 ? (
                 <ol className="space-y-1 text-xs text-muted-foreground">
@@ -238,7 +245,8 @@ export function HomeView() {
                 </ol>
               ) : null}
               {assistant.waiting ? (
-                <p role="status" className="text-xs text-muted-foreground">
+                <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden />
                   {assistant.waiting}
                 </p>
               ) : null}
