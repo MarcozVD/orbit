@@ -15,6 +15,7 @@ import { ListView } from "../views/ListView.tsx";
 import { ProjectsView } from "../views/ProjectsView.tsx";
 import { AgentsModule } from "./AgentsModule.tsx";
 import { ChatModule } from "../components/AssistantHost.tsx";
+import { WorkflowsModule } from "../assistant/WorkflowsModule.tsx";
 import { useBoard } from "./BoardContext.tsx";
 import type { PanelParams } from "./sections.ts";
 
@@ -203,6 +204,8 @@ export function ModuleBody({ params }: { params: PanelParams }) {
       return <AgentsModule questionId={focusQuestionId} />;
     case "chat":
       return <ChatModule />;
+    case "workflows":
+      return <WorkflowsModule />;
     default:
       return <ViewHeader title="" />;
   }

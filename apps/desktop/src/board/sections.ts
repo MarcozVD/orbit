@@ -13,7 +13,8 @@ export type ModuleKey =
   | "detail"
   | "calculator"
   | "agents"
-  | "chat";
+  | "chat"
+  | "workflows";
 
 export interface PanelParams {
   module: ModuleKey;
@@ -54,9 +55,10 @@ export const MODULE_TITLES: Record<ModuleKey, string> = {
   calculator: "Calculadora de términos",
   agents: "Agentes",
   chat: "Chat",
+  workflows: "Flujos",
 };
 
-export const CATALOG: ModuleKey[] = ["due", "plan", "agenda", "kanban", "list", "calendar", "inbox", "projects", "detail", "calculator", "agents", "chat"];
+export const CATALOG: ModuleKey[] = ["due", "plan", "agenda", "kanban", "list", "calendar", "inbox", "projects", "detail", "calculator", "agents", "chat", "workflows"];
 
 export type SizeKey = "S" | "M" | "L" | "full";
 export const SIZES: Record<SizeKey, { label: string; w: number; h: number }> = {

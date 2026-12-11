@@ -18,8 +18,8 @@ const IDLE: AssistantView = { thinking: false, steps: [], answer: "", error: nul
 const Ctx = createContext<AssistantView>(IDLE);
 
 function Connected({ api, provider, children }: { api: OrbitApiClient; provider: OrbitChatProvider; children: ReactNode }) {
-  const { reload } = useOrbit();
-  const run = useAssistantRun({ provider, api });
+  const { reload, profile } = useOrbit();
+  const run = useAssistantRun({ provider, api, profileId: profile?.id });
   const [connected, setConnected] = useState<boolean | null>(null);
 
   // Is there a model? Asked on mount and again after a failed run (the key may have been set meanwhile).
