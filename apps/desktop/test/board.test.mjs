@@ -1,117 +1,124 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COLS, CATALOG, addBox, defaultBoxes, isBoardSection, loadBoxes, moveBox, nextBoxId, projectOf, removeBox, resetAllBoxes, resetBoxes, resizeBox, saveBoxes, spaceOf, stackOrder, storageKey, viewingKeys } from "../src/board/sections.ts";
+import { CATALOG, MODULE_TITLES, isBoardSection, projectOf, spaceOf, viewingKeys } from "../src/board/sections.ts";
+import { ADDABLE, MODULE_META, SIZE_HEIGHT, addViewModule, defaultViewModules, legacyKey, loadViewModules, migrateLegacyBoxes, modulesInSlot, moveViewModule, nextModuleId, removeViewModule, resetAllViews, resetViewModules, resizeViewModule, saveViewModules, slotOf, storageKey, tabsFor, themeModules } from "../src/board/view-layout.ts";
 
 const fakeStore = () => {
   const m = new Map();
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k), get length() { return m.size; }, key: (i) => [...m.keys()][i] ?? null, m };
 };
-const mods = (boxes) => boxes.map((b) => b.params.module);
+const mods = (list) => list.map((m) => m.params.module);
 
-test("each section has its default board (D46)", () => {
-  assert.deepEqual(mods(defaultBoxes("today")), ["plan", "due", "agenda", "chat"]);
-  assert.deepEqual(mods(defaultBoxes("inbox")), ["inbox", "detail"]);
-  assert.deepEqual(mods(defaultBoxes("calendar")), ["calendar", "due"]);
-  assert.deepEqual(mods(defaultBoxes("agents")), ["agents", "detail"]);
-  assert.deepEqual(mods(defaultBoxes("space:space:procesos")), ["kanban", "due", "list", "detail"]);
+test("section keys", () => {
+  assert.equal(spaceOf("space:space:procesos"), "space:procesos");
+  assert.equal(projectOf("project:project:perez"), "project:perez");
+  assert.equal(spaceOf("today"), null);
+  assert.equal(isBoardSection("today") && isBoardSection("space:x") && isBoardSection("project:x"), true);
+  assert.equal(isBoardSection("settings"), false);
 });
 
-test("a space board is scoped to its space, a project board to its project and space", () => {
-  const space = defaultBoxes("space:space:procesos");
-  assert.equal(space[0].params.spaceId, "space:procesos");
-  assert.equal(space[0].params.projectId, undefined);
-  const project = defaultBoxes("project:project:perez", [{ id: "project:perez", space_id: "space:procesos" }]);
-  assert.equal(project[0].params.projectId, "project:perez");
-  assert.equal(project[0].params.spaceId, "space:procesos");
-  assert.equal(spaceOf("space:x"), "x");
-  assert.equal(projectOf("project:y"), "y");
-  assert.ok(isBoardSection("calendar") && isBoardSection("space:x") && !isBoardSection("settings"));
+test("every view has its tabs: one theme each, a space or project has board, list and due", () => {
+  assert.deepEqual(tabsFor("today").map((t) => t.id), ["summary"]);
+  assert.deepEqual(tabsFor("calendar").map((t) => t.id), ["agenda", "month"]);
+  assert.deepEqual(tabsFor("inbox").map((t) => t.id), ["inbox"]);
+  assert.deepEqual(tabsFor("agents").map((t) => t.id), ["agents"]);
+  assert.deepEqual(tabsFor("space:s1").map((t) => t.id), ["board", "list", "due"]);
+  assert.deepEqual(tabsFor("project:p1").map((t) => t.id), ["board", "list", "due"]);
+  assert.deepEqual(tabsFor("settings"), []);
 });
 
-test("default boxes fit the grid and do not overlap", () => {
+test("default modules: a few per view, never the theme itself", () => {
+  assert.deepEqual(mods(defaultViewModules("today")), ["agenda", "chat"]);
+  assert.deepEqual(mods(defaultViewModules("calendar")), ["due"]);
+  assert.deepEqual(mods(defaultViewModules("inbox")), ["detail"]);
+  assert.deepEqual(mods(defaultViewModules("space:s")), ["detail"]);
   for (const section of ["today", "inbox", "calendar", "agents", "space:s", "project:p"]) {
-    const boxes = defaultBoxes(section);
-    for (const b of boxes) assert.ok(b.x >= 0 && b.x + b.w <= COLS, `${section}/${b.id} inside the grid`);
-    for (const a of boxes) for (const c of boxes) {
-      if (a === c) continue;
-      const apart = a.x + a.w <= c.x || c.x + c.w <= a.x || a.y + a.h <= c.y || c.y + c.h <= a.y;
-      assert.ok(apart, `${section}: ${a.id} and ${c.id} overlap`);
-    }
+    for (const m of defaultViewModules(section)) assert.equal(themeModules(section).includes(m.params.module), false, `${section}: ${m.id}`);
   }
 });
 
-test("adding a module goes to the bottom with a unique id; removing takes it out", () => {
-  let boxes = defaultBoxes("calendar");
-  boxes = addBox(boxes, { module: "chat" });
-  boxes = addBox(boxes, { module: "kanban", spaceId: "s" });
-  boxes = addBox(boxes, { module: "kanban", spaceId: "t" });
-  assert.deepEqual(boxes.map((b) => b.id).slice(2), ["chat", "kanban", "kanban:2"]);
-  const bottom = Math.max(...defaultBoxes("calendar").map((b) => b.y + b.h));
-  assert.equal(boxes.find((b) => b.id === "chat").y, bottom);
-  assert.equal(removeBox(boxes, "chat").some((b) => b.id === "chat"), false);
-  assert.equal(nextBoxId("list", ["list", "list:2"]), "list:3");
+test("each module has a slot and a preset size; wide ones take the strip", () => {
+  for (const key of CATALOG) {
+    assert.ok(MODULE_META[key], key);
+    assert.ok(["side", "bottom"].includes(slotOf(key)), key);
+    assert.ok(SIZE_HEIGHT[MODULE_META[key].size] > 0, key);
+  }
+  assert.equal(slotOf("matrix"), "bottom");
+  assert.equal(slotOf("week"), "bottom");
+  assert.equal(slotOf("chat"), "side");
+  assert.ok(ADDABLE.every((k) => CATALOG.includes(k) && MODULE_TITLES[k]));
 });
 
-test("size presets and keyboard moves stay inside the grid", () => {
-  let boxes = [{ id: "a", params: { module: "list" }, x: 9, y: 4, w: 3, h: 5 }];
-  boxes = resizeBox(boxes, "a", "L");
-  assert.equal(boxes[0].w, 8);
-  assert.ok(boxes[0].x + boxes[0].w <= COLS);
-  boxes = resizeBox(boxes, "a", "full");
-  assert.deepEqual([boxes[0].x, boxes[0].w, boxes[0].h], [0, 12, 13]);
-  boxes = [{ id: "a", params: { module: "list" }, x: 0, y: 0, w: 6, h: 5 }];
-  assert.equal(moveBox(boxes, "a", "left")[0].x, 0);
-  assert.equal(moveBox(boxes, "a", "up")[0].y, 0);
-  assert.equal(moveBox(boxes, "a", "right")[0].x, 1);
-  assert.equal(moveBox(moveBox(boxes, "a", "right"), "a", "right").length, 1);
-  assert.equal(moveBox(boxes, "a", "down")[0].y, 2);
-  assert.equal(moveBox([{ ...boxes[0], x: 6 }], "a", "right")[0].x, 6);
+test("adding places the module in its slot with its preset size, with a unique id", () => {
+  let list = defaultViewModules("calendar");
+  list = addViewModule(list, { module: "week" });
+  list = addViewModule(list, { module: "due" });
+  assert.deepEqual(list.map((m) => m.id), ["due", "week", "due:2"]);
+  assert.equal(list[1].size, MODULE_META.week.size);
+  assert.deepEqual(modulesInSlot(list, "bottom").map((m) => m.id), ["week"]);
+  assert.deepEqual(modulesInSlot(list, "side").map((m) => m.id), ["due", "due:2"]);
+  assert.equal(nextModuleId("due", ["due", "due:2"]), "due:3");
 });
 
-test("narrow windows read the boxes top to bottom, left to right", () => {
-  const order = stackOrder(defaultBoxes("today")).map((b) => b.id);
-  assert.deepEqual(order, ["plan", "due", "agenda", "chat"]);
+test("resize, move among the slot and remove", () => {
+  let list = addViewModule(addViewModule([], { module: "due" }), { module: "chat" });
+  list = addViewModule(list, { module: "week" });
+  assert.equal(resizeViewModule(list, "due", "L")[0].size, "L");
+  assert.deepEqual(moveViewModule(list, "chat", "up").map((m) => m.id), ["chat", "due", "week"]);
+  assert.deepEqual(moveViewModule(list, "due", "up").map((m) => m.id), ["due", "chat", "week"], "first stays first");
+  assert.deepEqual(moveViewModule(list, "week", "down").map((m) => m.id), ["due", "chat", "week"], "only one in its slot");
+  assert.deepEqual(removeViewModule(list, "chat").map((m) => m.id), ["due", "week"]);
 });
 
-test("boards are saved per profile and per section", () => {
+test("coming back to a view finds the added modules again", () => {
   const store = fakeStore();
-  const boxes = addBox(defaultBoxes("calendar"), { module: "chat" });
-  saveBoxes(store, "profile:lawyer", "calendar", boxes);
-  assert.deepEqual(loadBoxes(store, "profile:lawyer", "calendar"), boxes);
-  assert.equal(loadBoxes(store, "profile:lawyer", "today"), null);
-  assert.equal(loadBoxes(store, "profile:student", "calendar"), null);
-  assert.equal(storageKey("profile:lawyer", "space:s"), "orbit.board.profile:lawyer.space:s");
-  resetBoxes(store, "profile:lawyer", "calendar");
-  assert.equal(loadBoxes(store, "profile:lawyer", "calendar"), null);
+  saveViewModules(store, "p", "calendar", addViewModule(defaultViewModules("calendar"), { module: "chat" }));
+  assert.deepEqual(mods(loadViewModules(store, "p", "calendar")), ["due", "chat"]);
+  resetViewModules(store, "p", "calendar");
+  assert.equal(loadViewModules(store, "p", "calendar"), null);
 });
 
-test("coming back to a section finds the added modules again", () => {
+test("an old free board is converted once: theme modules go, the extras stay with their scope", () => {
   const store = fakeStore();
-  saveBoxes(store, "p", "calendar", addBox(addBox(defaultBoxes("calendar"), { module: "chat" }), { module: "kanban", spaceId: "s" }));
-  const again = loadBoxes(store, "p", "calendar");
-  assert.deepEqual(mods(again), ["calendar", "due", "chat", "kanban"]);
+  const legacy = { version: 1, boxes: [
+    { id: "kanban", x: 0, y: 0, w: 8, h: 13, params: { module: "kanban", spaceId: "s" } },
+    { id: "due", x: 8, y: 0, w: 4, h: 7, params: { module: "due", spaceId: "s" } },
+    { id: "list", x: 0, y: 13, w: 8, h: 10, params: { module: "list" } },
+    { id: "chat", x: 8, y: 7, w: 4, h: 16, params: { module: "chat" } },
+    { id: "bad", x: 0, y: 0, w: 1, h: 1, params: { module: "nonsense" } },
+  ] };
+  store.setItem(legacyKey("p", "space:s"), JSON.stringify(legacy));
+  const migrated = loadViewModules(store, "p", "space:s");
+  assert.deepEqual(migrated.map((m) => [m.id, m.params.module]), [["due", "due"], ["chat", "chat"]]);
+  assert.equal(migrated[0].params.spaceId, "s");
+  assert.equal(migrateLegacyBoxes("today", "no"), null);
 });
 
-test("corrupt or foreign saved data is ignored", () => {
+test("corrupt or foreign saved data never breaks the start: the defaults are used", () => {
   const store = fakeStore();
   store.setItem(storageKey("p", "today"), "{nope");
-  assert.equal(loadBoxes(store, "p", "today"), null);
-  store.setItem(storageKey("p", "today"), JSON.stringify({ boxes: [{ id: "x", x: 0, y: 0, w: 1, h: 1, params: { module: "nonsense" } }] }));
-  assert.equal(loadBoxes(store, "p", "today"), null);
-  store.setItem(storageKey("p", "today"), JSON.stringify({ boxes: "no" }));
-  assert.equal(loadBoxes(store, "p", "today"), null);
+  assert.equal(loadViewModules(store, "p", "today"), null);
+  store.setItem(storageKey("p", "today"), JSON.stringify({ modules: [{ id: "x", size: "M", params: { module: "nonsense" } }] }));
+  assert.equal(loadViewModules(store, "p", "today"), null);
+  store.setItem(storageKey("p", "today"), JSON.stringify({ modules: [{ id: "x", size: "XL", params: { module: "chat" } }] }));
+  assert.equal(loadViewModules(store, "p", "today"), null);
+  store.removeItem(storageKey("p", "today"));
+  store.setItem(legacyKey("p", "today"), "{also nope");
+  assert.equal(loadViewModules(store, "p", "today"), null);
 });
 
-test("resetting every board of a profile leaves the others", () => {
+test("resetting every view of a profile leaves the others and unrelated keys", () => {
   const store = fakeStore();
-  saveBoxes(store, "a", "today", defaultBoxes("today"));
-  saveBoxes(store, "a", "inbox", defaultBoxes("inbox"));
-  saveBoxes(store, "b", "today", defaultBoxes("today"));
+  saveViewModules(store, "a", "today", defaultViewModules("today"));
+  saveViewModules(store, "a", "inbox", defaultViewModules("inbox"));
+  saveViewModules(store, "b", "today", defaultViewModules("today"));
+  store.setItem(legacyKey("a", "calendar"), "{}");
   store.setItem("orbit.dark", "1");
-  resetAllBoxes(store, "a");
-  assert.equal(loadBoxes(store, "a", "today"), null);
-  assert.equal(loadBoxes(store, "a", "inbox"), null);
-  assert.notEqual(loadBoxes(store, "b", "today"), null);
+  resetAllViews(store, "a");
+  assert.equal(loadViewModules(store, "a", "today"), null);
+  assert.equal(loadViewModules(store, "a", "inbox"), null);
+  assert.equal(store.getItem(legacyKey("a", "calendar")), null);
+  assert.notEqual(loadViewModules(store, "b", "today"), null);
   assert.equal(store.getItem("orbit.dark"), "1");
 });
 

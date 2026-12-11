@@ -89,3 +89,34 @@ test("palette: prefix matches come before the rest", () => {
   const list = [{ id: "x", title: "Nuevo calendario", group: "g" }, { id: "y", title: "Calendario", group: "g" }];
   assert.deepEqual(filterCommands(list, "cal").map((c) => c.id), ["y", "x"]);
 });
+
+import { buildStats, busyDays, entriesOn } from "../src/lib/summary.ts";
+
+const actor = { kind: "person", id: "person", name: "Ana", simulated: false };
+let n = 0;
+const it = (over) => ({ id: `s${++n}`, kind: "task", title: "x", description: null, status: "todo", space_id: "s", project_id: null, assignee: null, starts_at: null, ends_at: null, due_date: null, calculation_id: null, estimated_minutes: null, priority: "medium", tags: [], depends_on: [], recurrence: null, source: "manual", created_by: actor, updated_by: actor, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z", ...over });
+
+test("the four figures of Hoy", () => {
+  const items = [
+    it({ due_date: "2026-12-12" }),
+    it({ due_date: "2026-12-30" }),
+    it({ due_date: "2026-12-05" }),
+    it({ due_date: "2026-12-12", status: "done", updated_at: "2026-12-10T10:00:00Z" }),
+    it({ kind: "time_block", starts_at: "2026-12-11T10:00:00Z", ends_at: "2026-12-11T11:00:00Z" }),
+    it({ kind: "time_block", starts_at: "2026-12-11T12:00:00Z", ends_at: "2026-12-11T13:00:00Z", status: "cancelled" }),
+  ];
+  assert.deepEqual(buildStats(items, "2026-12-11"), { dueThisWeek: 2, plannedToday: 1, open: 3, doneThisWeek: 1 });
+});
+
+test("the agenda of a day lists events, blocks and due items in time order; busy days feed the dots", () => {
+  const items = [
+    it({ id: "due", due_date: "2026-12-11", title: "Vence" }),
+    it({ id: "ev", kind: "event", starts_at: "2026-12-11T15:00:00Z", ends_at: "2026-12-11T16:00:00Z", title: "Audiencia" }),
+    it({ id: "bl", kind: "time_block", starts_at: "2026-12-11T09:30:00Z", ends_at: "2026-12-11T10:30:00Z", title: "Repaso" }),
+    it({ id: "other", due_date: "2026-12-12" }),
+    it({ id: "gone", due_date: "2026-12-11", status: "cancelled" }),
+  ];
+  const entries = entriesOn(items, "2026-12-11");
+  assert.deepEqual(entries.map((e) => [e.item.id, e.kind, e.time]), [["bl", "block", "09:30"], ["ev", "event", "15:00"], ["due", "due", ""]]);
+  assert.deepEqual([...busyDays(items)].sort(), ["2026-12-11", "2026-12-12"]);
+});

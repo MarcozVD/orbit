@@ -7,6 +7,7 @@ export { Input } from "./components/input";
 export { Select, Textarea } from "./components/select";
 export { Card } from "./components/card";
 export { Badge } from "./components/badge";
+export { Calendar, type CalendarProps } from "./components/calendar";
 export { Separator } from "./components/separator";
 export { Avatar } from "./components/avatar";
 export { Tooltip, TooltipProvider } from "./components/tooltip";

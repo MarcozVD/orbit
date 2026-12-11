@@ -4,7 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { LANDING_URL } from "../config.ts";
-import { resetAllBoxes } from "../board/sections.ts";
+import { resetAllViews } from "../board/view-layout.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
 
@@ -79,7 +79,7 @@ export function SettingsView({ dark, onSetDark }: { dark: boolean; onSetDark: (d
             variant="outline"
             size="sm"
             onClick={() => {
-              resetAllBoxes(window.localStorage, profile.id);
+              resetAllViews(window.localStorage, profile.id);
               toast(t("settings.boards.done"));
             }}
           >
