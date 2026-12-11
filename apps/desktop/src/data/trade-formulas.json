@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "note": "Fórmulas como datos (D52). Cada paso es una expresión aritmética que Orbit evalúa sin eval; el resultado muestra el rastro con los valores reemplazados. Apoyo de cálculo: no reemplaza el criterio del profesional.",
+  "formulas": [
+    {
+      "id": "oee",
+      "title": "OEE (eficiencia global del equipo)",
+      "trades": ["industrial"],
+      "inputs": [
+        { "id": "planned", "label": "Tiempo planificado de producción", "unit": "min", "min": 1 },
+        { "id": "downtime", "label": "Paradas", "unit": "min", "min": 0 },
+        { "id": "ideal_cycle", "label": "Ciclo ideal por unidad", "unit": "min/unidad", "min": 0.0001 },
+        { "id": "total", "label": "Unidades producidas (total)", "unit": "unidades", "min": 1 },
+        { "id": "good", "label": "Unidades buenas", "unit": "unidades", "min": 0 }
+      ],
+      "checks": [
+        { "expr": "planned - downtime", "op": ">", "value": 0, "message": "Las paradas deben ser menores que el tiempo planificado." },
+        { "expr": "total - good", "op": ">=", "value": 0, "message": "Las unidades buenas no pueden superar las producidas." }
+      ],
+      "steps": [
+        { "id": "run_time", "label": "Tiempo en marcha", "expr": "planned - downtime", "unit": "min", "decimals": 1 },
+        { "id": "availability", "label": "Disponibilidad", "expr": "run_time / planned", "unit": "", "decimals": 3 },
+        { "id": "performance", "label": "Rendimiento", "expr": "(ideal_cycle * total) / run_time", "unit": "", "decimals": 3 },
+        { "id": "quality", "label": "Calidad", "expr": "good / total", "unit": "", "decimals": 3 },
+        { "id": "oee", "label": "OEE", "expr": "100 * availability * performance * quality", "unit": "%", "decimals": 1 }
+      ],
+      "result": "oee",
+      "warnings": [{ "step": "performance", "above": 1, "message": "El rendimiento pasa de 100 %: revisa el ciclo ideal o las unidades." }],
+      "source": "OEE = Disponibilidad × Rendimiento × Calidad (Nakajima, S., Introduction to TPM, 1988).",
+      "validation": "Fórmula estándar de la literatura de mantenimiento productivo total; pendiente de validar por un ingeniero industrial."
+    },
+    {
+      "id": "voltage-drop",
+      "title": "Caída de tensión en un conductor de cobre",
+      "trades": ["electrical"],
+      "inputs": [
+        { "id": "phase_factor", "label": "Sistema", "unit": "", "options": [{ "label": "Monofásico (factor 2)", "value": 2 }, { "label": "Trifásico (factor √3)", "value": 1.7320508 }] },
+        { "id": "current", "label": "Corriente", "unit": "A", "min": 0.0001 },
+        { "id": "length", "label": "Longitud (un solo sentido)", "unit": "m", "min": 0.0001 },
+        { "id": "section", "label": "Sección del conductor", "unit": "mm²", "min": 0.0001 },
+        { "id": "voltage", "label": "Tensión nominal", "unit": "V", "min": 1 }
+      ],
+      "constants": [{ "id": "rho", "label": "Resistividad del cobre", "value": 0.0175, "unit": "Ω·mm²/m", "note": "Valor de diseño habitual; 0,01724 a 20 °C." }],
+      "steps": [
+        { "id": "drop_v", "label": "Caída de tensión", "expr": "phase_factor * rho * length * current / section", "unit": "V", "decimals": 2 },
+        { "id": "drop_pct", "label": "Caída porcentual", "expr": "100 * drop_v / voltage", "unit": "%", "decimals": 2 }
+      ],
+      "result": "drop_pct",
+      "warnings": [{ "step": "drop_pct", "above": 3, "message": "Pasa de 3 %: es el criterio de referencia habitual para un circuito ramal; verifica la edición vigente de la norma aplicable." }],
+      "source": "R = ρ·L/S y ΔV = factor·I·R (resistencia de un conductor y ley de Ohm); referencia de límites: NTC 2050 (adopta el NEC), notas informativas de 210.19 y 215.2.",
+      "validation": "Fórmula estándar; los límites de la norma deben confirmarse en la edición vigente. Pendiente de validar por un ingeniero electricista."
+    },
+    {
+      "id": "weight-dose",
+      "title": "Dosificación por peso",
+      "trades": ["medical"],
+      "inputs": [
+        { "id": "weight", "label": "Peso", "unit": "kg", "min": 0.0001 },
+        { "id": "dose_per_kg", "label": "Dosis diaria indicada", "unit": "mg/kg/día", "min": 0.0001 },
+        { "id": "takes", "label": "Tomas al día", "unit": "tomas", "min": 1 },
+        { "id": "concentration", "label": "Concentración de la presentación", "unit": "mg/mL", "min": 0.0001 }
+      ],
+      "steps": [
+        { "id": "daily_mg", "label": "Dosis diaria", "expr": "weight * dose_per_kg", "unit": "mg/día", "decimals": 1 },
+        { "id": "take_mg", "label": "Dosis por toma", "expr": "daily_mg / takes", "unit": "mg", "decimals": 1 },
+        { "id": "take_ml", "label": "Volumen por toma", "expr": "take_mg / concentration", "unit": "mL", "decimals": 2 }
+      ],
+      "result": "take_ml",
+      "warnings": [],
+      "disclaimer": "Apoyo de cálculo aritmético: no reemplaza el criterio clínico ni la dosis máxima de la ficha del medicamento. Orbit no guarda estos datos.",
+      "source": "Dosis (mg) = peso (kg) × dosis indicada (mg/kg); volumen (mL) = dosis (mg) ÷ concentración (mg/mL).",
+      "validation": "Aritmética estándar de dosificación por peso; pendiente de validar por un profesional de la salud."
+    }
+  ]
+}
