@@ -64,7 +64,7 @@ export interface AnimatedAIChatProps {
   /** Closes the layer (not needed when `embedded`). */
   onClose?: () => void;
   /** Called with the text when the person sends. Without it (or with `unavailable`) sending is off. */
-  onSubmit?: (text: string, attachments: string[]) => void;
+  onSubmit?: (text: string) => void;
   /** The assistant is working on the last message: shows the "thinking" pill. */
   thinking?: boolean;
   /** Why the assistant cannot answer (no model connected); shown under the title and disables sending. */
@@ -79,13 +79,10 @@ export interface AnimatedAIChatProps {
 
 export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking = false, unavailable, steps = [], answer, error, embedded = false }: AnimatedAIChatProps) {
   const [value, setValue] = useState("");
-  const [attachments, setAttachments] = useState<string[]>([]);
   const [active, setActive] = useState(-1);
   const [palette, setPalette] = useState(false);
-  const [listening, setListening] = useState(false);
   const { ref, adjust } = useAutoResizeTextarea(60, 200);
   const paletteRef = useRef<HTMLDivElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const canSend = Boolean(onSubmit) && !unavailable && !thinking && value.trim().length > 0;
 
   useEffect(() => {
@@ -120,9 +117,8 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
 
   const send = () => {
     if (!canSend) return;
-    onSubmit?.(value.trim(), attachments);
+    onSubmit?.(value.trim());
     setValue("");
-    setAttachments([]);
     adjust(true);
   };
 
@@ -197,7 +193,7 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
                     >
                       <div className="flex size-5 items-center justify-center">{c.icon}</div>
                       <div className="font-medium">{c.label}</div>
-                      <div className="ml-1 text-xs text-muted-foreground/70">{c.prefix}</div>
+                      <div className="ml-1 text-xs text-muted-foreground">{c.prefix}</div>
                     </div>
                   ))}
                 </div>
@@ -220,25 +216,10 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
             />
           </div>
 
-          <AnimatePresence>
-            {attachments.length > 0 && (
-              <motion.div className="flex flex-wrap gap-2 px-4 pb-3" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
-                {attachments.map((file, index) => (
-                  <motion.div key={`${file}-${index}`} className="flex items-center gap-2 rounded-control bg-muted px-3 py-1.5 text-xs text-foreground/80" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}>
-                    <span>{file}</span>
-                    <button type="button" aria-label={`Quitar ${file}`} onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== index))} className="cursor-pointer text-muted-foreground hover:text-foreground">
-                      <XIcon className="size-3" />
-                    </button>
-                  </motion.div>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-
           <div className="flex items-center justify-between gap-4 border-t border-border p-3">
             <div className="flex items-center gap-1">
-              <input ref={fileRef} type="file" multiple hidden onChange={(e) => setAttachments((prev) => [...prev, ...Array.from(e.target.files ?? []).map((f) => f.name)])} />
-              <button type="button" aria-label="Adjuntar archivo" onClick={() => fileRef.current?.click()} className="cursor-pointer rounded-control p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+              {/* HUECO: adjuntar archivos no está conectado al asistente (T5 solo recibe texto); se muestra como próximamente. */}
+              <button type="button" disabled aria-label="Adjuntar archivo (próximamente)" title="Adjuntar archivo: próximamente" className="cursor-not-allowed rounded-control p-2 text-muted-foreground opacity-60">
                 <Paperclip className="size-4" />
               </button>
               <button
@@ -254,9 +235,11 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
               >
                 <Command className="size-4" />
               </button>
-              <button type="button" aria-label={listening ? "Dejar de escuchar" : "Hablar con el asistente"} aria-pressed={listening} onClick={() => setListening((v) => !v)} className={cn("cursor-pointer rounded-control p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground", listening && "bg-accent-soft text-accent")}>
+              {/* HUECO: voz (Whisper, T10) aún no está conectada al chat; se muestra como próximamente. */}
+              <button type="button" disabled aria-label="Hablar con el asistente (próximamente)" title="Voz: próximamente" className="cursor-not-allowed rounded-control p-2 text-muted-foreground opacity-60">
                 <Mic className="size-4" />
               </button>
+              <span className="ml-1 text-xs text-muted-foreground">Adjuntos y voz: próximamente</span>
             </div>
 
             <button
