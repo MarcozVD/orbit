@@ -28,7 +28,7 @@ function OfferCard({ offer }: { offer: WorkflowOffer }) {
 
   return (
     <section
-      className="pointer-events-auto w-full rounded-card border border-accent bg-surface p-3 text-foreground"
+      className="pointer-events-auto w-full rounded-card border border-border bg-surface-2 p-3 text-foreground"
       aria-label={`Flujo propuesto: ${offer.name}`}
       data-testid="workflow-offer"
     >
@@ -82,13 +82,13 @@ function OfferCard({ offer }: { offer: WorkflowOffer }) {
   );
 }
 
-/** Mounted once next to the toaster; only one proposal is shown at a time. */
+/** Workflow approvals awaiting an explicit click. */
 export function WorkflowOffers() {
   const offers = useWorkflowOffers();
   if (offers.length === 0) return null;
   return (
     <div
-      className="pointer-events-none fixed bottom-24 left-20 z-40 flex w-[min(24rem,calc(100vw-7rem))] flex-col gap-2"
+      className="flex flex-col gap-2"
       data-testid="workflow-offers"
     >
       {offers.map((offer) => (

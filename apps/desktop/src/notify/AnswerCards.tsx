@@ -120,16 +120,16 @@ function AnswerCard({ notice }: { notice: PendingNotice }) {
   );
 }
 
-/** Mounted once next to the toaster; shows the oldest notice first and never duplicates it. */
+/** Answerable scheduling notices, oldest first. */
 export function AnswerCards() {
   const pending = usePendingNotices();
   if (pending.length === 0) return null;
   return (
     <div
-      className="pointer-events-none fixed bottom-24 right-4 z-40 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
+      className="flex flex-col gap-2"
       data-testid="notice-answer-cards"
     >
-      {pending.slice(0, 2).map((notice) => (
+      {pending.map((notice) => (
         <AnswerCard key={notice.id} notice={notice} />
       ))}
     </div>

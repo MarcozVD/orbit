@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
 import { sileo, Toaster } from "sileo";
 import "sileo/styles.css";
-import { AnswerCards } from "./AnswerCards.tsx";
 import type { Notice } from "./mapping.ts";
 import { positionForWidth, type NoticePosition } from "./position.ts";
-import { WorkflowOffers } from "./WorkflowOffers.tsx";
 
 const MAX_VISIBLE = 3;
 const DEFAULT_MS = 6000;
@@ -36,15 +34,22 @@ export interface ShowOptions {
 export const notify = {
   show(notice: Notice, { position, onAction }: ShowOptions) {
     const duration = notice.persistent ? null : DEFAULT_MS;
+    const { target, actionLabel } = notice;
+    const button = target && actionLabel ? {
+      title: actionLabel,
+      onClick: () => {
+        onAction?.(target);
+        sileo.dismiss(id);
+      },
+    } : undefined;
     const options = {
       title: notice.title,
       description: notice.description,
       position,
       duration,
-      button:
-        notice.actionLabel && notice.target
-          ? { title: notice.actionLabel, onClick: () => onAction?.(notice.target as string) }
-          : undefined,
+      // Keep pending actions accessible without hovering over a collapsed toast (DEMO step 6).
+      autopilot: notice.persistent && button ? { expand: 0, collapse: 0 } : undefined,
+      button,
     };
     const id = sileo[notice.kind](options);
     reserve(id, duration);
@@ -93,8 +98,6 @@ export function NoticeHost({ dark, position, titleBar }: { dark: boolean; positi
         theme={dark ? "dark" : "light"}
         offset={{ top: titleBar ? 60 : 12, bottom: 92, right: 16, left: 64 }}
       />
-      <AnswerCards />
-      <WorkflowOffers />
       <LiveRegion />
     </>
   );

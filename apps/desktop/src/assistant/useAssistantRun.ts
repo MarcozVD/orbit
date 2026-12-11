@@ -239,7 +239,9 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
 
         const last = result.steps[result.steps.length - 1];
         const usedWorkflow = result.steps.some((step) => step.tool === "run_workflow");
-        let answer = result.answer;
+        let answer = usedWorkflow && last?.status === "ok"
+          ? "Tienes el flujo en Avisos. Revísalo y pulsa «Ejecutar» cuando quieras iniciar."
+          : result.answer;
         let pending: WorkflowDraft | null = null;
         if (!usedWorkflow) {
           const chain = chainSignature(result.steps);
@@ -304,4 +306,3 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
 
   return { ...state, run, cancel, reset, savePending, forgetChain, store };
 }
-

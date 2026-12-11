@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight, Home, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import type { ReactNode } from "react";
 import { insideTauri } from "../api/config.ts";
 import { t } from "../i18n.ts";
 import { NoticesPopover } from "./NoticesPopover.tsx";
@@ -17,13 +18,15 @@ export interface TopBarProps {
   onToggleSidebar: () => void;
   /** Before a trade is chosen only the drag area and the window controls are useful. */
   minimal?: boolean;
+  /** The bell: T35's approvals popover replaces the simple notices list when mounted. */
+  notices?: ReactNode;
 }
 
 /**
  * The only bar on top (D56, like R-spotify-barra): back / forward / home on the left, search in the
  * middle, notices and the window controls on the right. The empty parts drag the window.
  */
-export function TopBar({ canBack, canForward, onBack, onForward, onHome, onSearch, sidebarCollapsed, onToggleSidebar, minimal = false }: TopBarProps) {
+export function TopBar({ canBack, canForward, onBack, onForward, onHome, onSearch, sidebarCollapsed, onToggleSidebar, minimal = false, notices }: TopBarProps) {
   const drag = insideTauri() ? { "data-tauri-drag-region": true } : {};
   return (
     <header className="flex h-12 shrink-0 select-none items-stretch border-b border-border bg-background" data-testid="topbar">
@@ -55,7 +58,7 @@ export function TopBar({ canBack, canForward, onBack, onForward, onHome, onSearc
         )}
       </div>
       <div className="flex items-stretch gap-1" {...drag}>
-        <div className="flex items-center pr-1">{minimal ? null : <NoticesPopover />}</div>
+        <div className="flex items-center pr-1">{minimal ? null : (notices ?? <NoticesPopover />)}</div>
         <WindowControls />
       </div>
     </header>

@@ -94,5 +94,6 @@ export function sectionForTarget(target: string): TargetSection {
   if (target.startsWith("space:")) return { section: target };
   if (target.startsWith("agents:")) return { section: "agents", questionId: target.slice(7) };
   if (target === "inbox") return { section: "inbox" };
+  if (target === "agents") return { section: "agents" };
   return { section: "today" };
 }
