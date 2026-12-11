@@ -33,7 +33,7 @@ export function DeadlineCard({ deadline, selected, onSelect, loadCalculation }: 
     );
   };
   const card = (
-    <article className={`rounded-card border bg-surface p-3 ${selected ? "border-accent" : "border-border"}`} data-deadline-card onClick={onSelect}>
+    <article className={`rounded-card border bg-surface p-2.5 ${selected ? "border-accent" : "border-border"}`} data-deadline-card onClick={onSelect}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-[15px] font-semibold">{deadline.title}</h3>

@@ -64,6 +64,7 @@ test("vocabulary: plural of profile words", () => {
   assert.equal(plural("materia"), "Materias");
   assert.equal(pluralize("parcial"), "parciales");
   assert.equal(pluralize("lápiz"), "lápices");
+  assert.equal(pluralize("actuación"), "actuaciones");
 });
 
 test("board: groups by column order and drops items without a column", () => {

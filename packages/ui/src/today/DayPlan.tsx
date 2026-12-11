@@ -21,7 +21,7 @@ export function DayPlan({ blocks, onAccept, onMove, onDismiss }: DayPlanProps) {
       {visible.map((b) => (
         <li
           key={b.id}
-          className={cn("rounded-card border border-border bg-surface p-3", b.status === "accepted" && "ring-1 ring-ok/40")}
+          className={cn("rounded-card border border-border bg-surface p-2.5", b.status === "accepted" && "ring-1 ring-ok/40")}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[13px] font-medium">

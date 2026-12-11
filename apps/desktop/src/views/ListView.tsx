@@ -56,16 +56,16 @@ export function ListView({ projectId, onClearProject, onOpenItem }: Props) {
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
               <tr className="label-mono border-b border-border">
-                <th className="px-4 py-3 font-normal">{t("list.col.title")}</th>
-                <th className="px-4 py-3 font-normal">{t("list.col.status")}</th>
-                <th className="px-4 py-3 font-normal">{t("list.col.due")}</th>
-                <th className="px-4 py-3 font-normal">{t("list.col.priority")}</th>
+                <th className="px-3 py-1.5 font-normal">{t("list.col.title")}</th>
+                <th className="px-3 py-1.5 font-normal">{t("list.col.status")}</th>
+                <th className="px-3 py-1.5 font-normal">{t("list.col.due")}</th>
+                <th className="px-3 py-1.5 font-normal">{t("list.col.priority")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((i) => (
                 <tr key={i.id} className={`cursor-pointer border-b border-border last:border-0 hover:bg-muted/60 ${selectedId === i.id ? "bg-accent-soft" : ""}`} onClick={() => onOpenItem(i)}>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-1.5">
                     <button
                       type="button"
                       className="cursor-pointer text-left font-medium"
@@ -78,11 +78,11 @@ export function ListView({ projectId, onClearProject, onOpenItem }: Props) {
                     </button>
                     {i.project_id ? <div className="text-xs text-muted-foreground">{projectName.get(i.project_id)}</div> : null}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-1.5">
                     <Badge tone={i.status === "done" ? "ok" : "neutral"}>{tDynamic("status", i.status)}</Badge>
                   </td>
-                  <td className="px-4 py-3 font-mono text-[13px]">{i.due_date ? `${i.due_date} · ${dueLabel(i.due_date, today)}` : i.starts_at ? i.starts_at.slice(0, 16).replace("T", " ") : "—"}</td>
-                  <td className="px-4 py-3">{tDynamic("priority", i.priority)}</td>
+                  <td className="px-3 py-1.5 font-mono text-[13px]">{i.due_date ? `${i.due_date} · ${dueLabel(i.due_date, today)}` : i.starts_at ? i.starts_at.slice(0, 16).replace("T", " ") : "—"}</td>
+                  <td className="px-3 py-1.5">{tDynamic("priority", i.priority)}</td>
                 </tr>
               ))}
             </tbody>

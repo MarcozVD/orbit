@@ -37,7 +37,7 @@ function Lane({ status, title, count, children }: { status: ItemStatus; title: s
     <section
       ref={setNodeRef}
       aria-label={title}
-      className={cn("flex min-h-[320px] w-[260px] shrink-0 flex-col rounded-card bg-muted/60 p-2 transition-colors", isOver && "bg-accent-soft")}
+      className={cn("flex min-h-[200px] min-w-[200px] flex-1 flex-col rounded-card bg-muted/60 p-2 transition-colors", isOver && "bg-accent-soft")}
     >
       <h2 className="label-mono mb-3 flex items-center justify-between px-1">
         <span>{title}</span>
@@ -91,7 +91,7 @@ export function KanbanView({ spaceId, onOpenItem }: Props) {
       />
       <SpaceChips spaces={spaces} value={space.id} onChange={setSelected} />
       <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
-        <div className="flex gap-4 overflow-x-auto pb-2">
+        <div className="flex gap-3 overflow-x-auto pb-2">
           {lanes.map(({ column, items: laneItems }) => (
             <Lane key={column.id} status={column.status} title={column.title} count={laneItems.length}>
               {laneItems.length === 0 ? <p className="rounded-control border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{t("board.empty")}</p> : null}

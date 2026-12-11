@@ -6,6 +6,7 @@ use std::{
     sync::Arc,
 };
 
+use chrono::{DateTime, Local, SecondsFormat};
 use orbit_core::Question;
 
 const MAX_FILE: u64 = 2 * 1024 * 1024;
@@ -66,16 +67,33 @@ impl TeamFolder {
     }
 
     pub(super) fn append(&self, question: &Question, answer: &str, at: &str) -> io::Result<()> {
-        let mut file = self.0.open(OsStr::new("respuestas.md"), true)?;
-        let block = format!(
-            "\n\n### {at} · {}\n- **Pregunta:** {}\n- **De:** {}\n- **Respuesta:** {answer}\n- **Actor:** person\n",
+        let answered_at = DateTime::parse_from_rfc3339(at)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        let local = answered_at
+            .with_timezone(&Local)
+            .to_rfc3339_opts(SecondsFormat::Secs, false);
+        let body = format!(
+            " · {}\n- **Pregunta:** {}\n- **De:** {}\n- **Respuesta:** {answer}\n- **Actor:** person\n",
             question.id, question.text, question.from.name,
         );
+        let mut file = self.0.open(OsStr::new("respuestas.md"), true)?;
         let previous = read_bounded(&mut file, MAX_ANSWERS)?;
-        if !previous
-            .windows(block.len())
-            .any(|bytes| bytes == block.as_bytes())
-        {
+        // The original UTC heading and a local heading identify the same pending write.
+        let already_appended = previous
+            .windows(body.len())
+            .enumerate()
+            .any(|(offset, bytes)| {
+                bytes == body.as_bytes()
+                    && previous[..offset]
+                        .rsplit(|byte| *byte == b'\n')
+                        .next()
+                        .and_then(|line| line.strip_prefix(b"### "))
+                        .and_then(|stamp| std::str::from_utf8(stamp).ok())
+                        .and_then(|stamp| DateTime::parse_from_rfc3339(stamp).ok())
+                        .is_some_and(|stamp| stamp.timestamp() == answered_at.timestamp())
+            });
+        if !already_appended {
+            let block = format!("\n\n### {local}{body}");
             if previous.len() as u64 + block.len() as u64 > MAX_ANSWERS {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -334,4 +352,43 @@ fn link_count(file: &File) -> io::Result<u64> {
         return Err(io::Error::last_os_error());
     }
     Ok(u64::from(info.links))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use orbit_core::{Actor, ActorKind, QuestionSource, QuestionState};
+
+    #[test]
+    fn preserves_a_legacy_answer_written_before_recovery() {
+        let root =
+            std::env::temp_dir().join(format!("orbit-answer-local-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&root).unwrap();
+        let question = Question {
+            id: "question:legacy".into(),
+            from: Actor {
+                id: "agent:test".into(),
+                name: "QA".into(),
+                kind: ActorKind::Agent,
+                simulated: false,
+            },
+            text: "¿Avanzamos?".into(),
+            options: vec![],
+            project_id: None,
+            state: QuestionState::Pending,
+            asked_at: "2026-12-10T21:54:00Z".into(),
+            source: QuestionSource::Bridge,
+        };
+        let legacy = "\n\n### 2026-12-10T21:55:00.123456789Z · question:legacy\n- **Pregunta:** ¿Avanzamos?\n- **De:** QA\n- **Respuesta:** Sí\n- **Actor:** person\n";
+        let file = root.join("respuestas.md");
+        fs::write(&file, legacy).unwrap();
+        let folder = TeamFolder::open(&root).unwrap();
+        folder
+            .append(&question, "Sí", "2026-12-10T21:55:00.123456789Z")
+            .unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), legacy);
+        drop(folder);
+        fs::remove_file(file).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
 }

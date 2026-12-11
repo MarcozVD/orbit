@@ -31,24 +31,28 @@ export function ErrorBlock({ offline, onRetry }: { offline: boolean; onRetry: ()
 
 export function EmptyBlock({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-card bg-surface px-4 py-8 text-center">
-      <span className="flex size-12 items-center justify-center rounded-control bg-accent-soft text-accent">
-        <Inbox className="size-6" />
+    <div className="flex items-start gap-3 rounded-card border border-border bg-surface p-3">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
+        <Inbox className="size-4" />
       </span>
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="max-w-md text-sm text-muted-foreground">{body}</p>
-      {action}
+      <div className="min-w-0">
+        <h2 className="text-[13px] font-semibold">{title}</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">{body}</p>
+        {action ? <div className="mt-2">{action}</div> : null}
+      </div>
     </div>
   );
 }
 
+/**
+ * Toolbar of a module: filters and actions only. The tab already names the module, so the title is
+ * kept for screen readers and not drawn again (T20).
+ */
 export function ViewHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0">
-        <h1 className="truncate text-[13px] font-semibold">{title}</h1>
-        {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
-      </div>
+    <header className={subtitle || actions ? "mb-2 flex flex-wrap items-center justify-between gap-2" : undefined}>
+      <h1 className="sr-only">{title}</h1>
+      {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : <span />}
       {actions ? <div className="flex items-center gap-1.5">{actions}</div> : null}
     </header>
   );

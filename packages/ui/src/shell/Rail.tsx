@@ -23,6 +23,9 @@ export interface RailProps {
   profile: SidebarProfile;
   profiles: SidebarProfile[];
   onSelectProfile: (id: string) => void;
+  /** Opens the onboarding again to pick another trade. */
+  onChooseTrade?: () => void;
+  chooseTradeLabel?: string;
   dark: boolean;
   onToggleDark: () => void;
 }
@@ -89,6 +92,7 @@ export function Rail(p: RailProps) {
                 {pr.id === p.profile.id && <Check />}
               </DropdownMenuItem>
             ))}
+            {p.onChooseTrade ? <DropdownMenuItem onSelect={p.onChooseTrade}>{p.chooseTradeLabel ?? "Elegir oficio de nuevo…"}</DropdownMenuItem> : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
