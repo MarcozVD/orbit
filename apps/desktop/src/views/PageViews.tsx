@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { ThemeMode } from "../App.tsx";
 import { insideTauri } from "../api/config.ts";
 import { readDesktopPreferences, saveDesktopPreferences, type DesktopFont, type DesktopPreferences } from "../lib/desktop-preferences.ts";
-import { ACCENTS, DEFAULT_ZOOM, FONTS, ZOOMS, applyAppearance, readZoom, saveZoom } from "../shell/appearance.ts";
+import { ACCENTS, DEFAULT_ZOOM, accentHex, FONTS, ZOOMS, applyAppearance, readZoom, saveZoom } from "../shell/appearance.ts";
 import { Button, ContactCard, Input, Label, PricingSection, cn, useToast, type PricingPlan } from "@orbit/ui";
 import { BookOpen, Briefcase, CalendarDays, ExternalLink, HardDrive, Infinity as InfinityIcon, KeyRound, Layers, Minus, Plus, Scale, ScrollText, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { LANDING_URL } from "../config.ts";
@@ -96,7 +96,8 @@ function AppearanceSettings({ themeMode, onSetTheme }: { themeMode: ThemeMode; o
           <p className="text-[13px] font-medium">{t("settings.accent")}</p>
           <div role="radiogroup" aria-label={t("settings.accent")} className="flex flex-wrap gap-2">
             {ACCENTS.map((a) => {
-              const active = (prefs.accent ?? null) === a.hex;
+              const hex = accentHex(a);
+              const active = (prefs.accent ?? null) === hex;
               return (
                 <button
                   key={a.id}
@@ -105,13 +106,13 @@ function AppearanceSettings({ themeMode, onSetTheme }: { themeMode: ThemeMode; o
                   aria-checked={active}
                   aria-label={a.label}
                   title={a.label}
-                  onClick={() => update({ ...prefs, accent: a.hex })}
+                  onClick={() => update({ ...prefs, accent: hex })}
                   className={cn(
                     "flex cursor-pointer items-center gap-2 rounded-control border px-2.5 py-1.5 text-[13px] transition-colors",
                     active ? "border-foreground/40 bg-surface-2 text-foreground relief" : "border-border text-muted-foreground hover:bg-muted",
                   )}
                 >
-                  <span className="size-3.5 rounded-full border border-border" style={{ background: a.hex ?? "var(--foreground)" }} aria-hidden />
+                  <span className="size-3.5 rounded-full border border-border" style={{ background: a.token ? `var(${a.token})` : "var(--foreground)" }} aria-hidden />
                   {a.label}
                 </button>
               );

@@ -1,6 +1,7 @@
 /** T50 Q30: appearance presets and zoom. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { ACCENTS, DEFAULT_ZOOM, FONTS, ZOOMS, cssZoom, readZoom, saveZoom } from "./appearance.ts";
 
 const store = () => {
@@ -26,7 +27,9 @@ test("CSS zoom adds only the difference over the native WebView zoom", () => {
 });
 
 test("accents are presets with valid hex (or the theme ink) and the fonts match T49's store", () => {
-  for (const accent of ACCENTS) assert.ok(accent.hex === null || /^#[\da-f]{6}$/i.test(accent.hex), accent.id);
+  for (const accent of ACCENTS) assert.ok(accent.token === null || /^--accent-[a-z]+$/.test(accent.token), accent.id);
+  const css = readFileSync(new URL("../../../../packages/ui/src/styles.css", import.meta.url), "utf8");
+  for (const accent of ACCENTS.filter((a) => a.token)) assert.match(css, new RegExp(`${accent.token}:\\s*#[\\da-f]{6};`), accent.token);
   assert.deepEqual(FONTS.map((f) => f.id), ["geist", "system", "serif"]);
   assert.ok(ZOOMS.includes(DEFAULT_ZOOM));
 });

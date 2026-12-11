@@ -8,19 +8,26 @@ import type { DesktopFont, DesktopPreferences } from "../lib/desktop-preferences
 export interface AccentPreset {
   id: string;
   label: string;
-  /** `null` keeps the Mono ink of the theme. */
-  hex: string | null;
+  /** CSS token with the colour (styles.css); `null` keeps the Mono ink of the theme. */
+  token: string | null;
 }
 
-/** Each hex keeps 4.5:1 with white text in light mode; dark mode lightens it (see styles.css). */
+/** Colours live in the token file; the saved preference is the hex the token resolves to (T49 store). */
 export const ACCENTS: AccentPreset[] = [
-  { id: "mono", label: "Tinta", hex: null },
-  { id: "blue", label: "Azul", hex: "#2f5fb3" },
-  { id: "green", label: "Verde", hex: "#2e6a47" },
-  { id: "amber", label: "Ámbar", hex: "#8a5a0f" },
-  { id: "violet", label: "Violeta", hex: "#6b4fb0" },
-  { id: "terracotta", label: "Teja", hex: "#a63a30" },
+  { id: "mono", label: "Tinta", token: null },
+  { id: "blue", label: "Azul", token: "--accent-blue" },
+  { id: "green", label: "Verde", token: "--accent-green" },
+  { id: "amber", label: "Ámbar", token: "--accent-amber" },
+  { id: "violet", label: "Violeta", token: "--accent-violet" },
+  { id: "terracotta", label: "Teja", token: "--accent-terracotta" },
 ];
+
+/** The hex behind a preset, read from the stylesheet; `null` for the theme ink or when it cannot be read. */
+export function accentHex(preset: AccentPreset, root: HTMLElement = document.documentElement): string | null {
+  if (!preset.token) return null;
+  const value = getComputedStyle(root).getPropertyValue(preset.token).trim().toLowerCase();
+  return /^#[\da-f]{6}$/.test(value) ? value : null;
+}
 
 export const FONTS: { id: DesktopFont; label: string; sample: string }[] = [
   { id: "geist", label: "Geist", sample: "Geist, ui-sans-serif, sans-serif" },
