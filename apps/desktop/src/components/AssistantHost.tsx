@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { AnimatedAIChat, AssistantLauncher } from "@orbit/ui";
 import { createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
-import { OrbitApiClient, OrbitChatProvider, useAssistantRun } from "../assistant/index.ts";
+import { OrbitApiClient, OrbitChatProvider, useAssistantRun, useVoiceInput } from "../assistant/index.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 
 interface AssistantView {
@@ -12,15 +12,35 @@ interface AssistantView {
   steps: { id: string; label: string; status: "running" | "ok" | "error" }[];
   answer: string;
   error: string | null;
+  /** Microphone state shared by the orb and the chat box (T25). */
+  voice: {
+    state: "idle" | "recording" | "transcribing";
+    level: number;
+    error: string | null;
+    toggle: () => void;
+    transcript: { text: string; nonce: number } | null;
+  };
 }
 
-const IDLE: AssistantView = { thinking: false, steps: [], answer: "", error: null };
+const IDLE: AssistantView = {
+  thinking: false,
+  steps: [],
+  answer: "",
+  error: null,
+  voice: { state: "idle", level: 0, error: null, toggle: () => undefined, transcript: null },
+};
 const Ctx = createContext<AssistantView>(IDLE);
 
 function Connected({ api, provider, children }: { api: OrbitApiClient; provider: OrbitChatProvider; children: ReactNode }) {
-  const { reload } = useOrbit();
-  const run = useAssistantRun({ provider, api });
+  const { reload, profile, spaces } = useOrbit();
+  const run = useAssistantRun({
+    provider,
+    api,
+    profileId: profile?.id,
+    spaces: spaces.map((space) => ({ id: space.id, name: space.name })),
+  });
   const [connected, setConnected] = useState<boolean | null>(null);
+  const voice = useVoiceInput({ transcriber: api, enabled: connected !== false });
 
   // Is there a model? Asked on mount and again after a failed run (the key may have been set meanwhile).
   useEffect(() => {
@@ -47,8 +67,15 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
       steps: run.steps.map((s) => ({ id: s.id, label: s.label, status: s.status })),
       answer: run.answer,
       error: run.error,
+      voice: {
+        state: voice.state,
+        level: voice.level,
+        error: voice.error,
+        toggle: voice.toggle,
+        transcript: voice.transcript,
+      },
     }),
-    [run, connected],
+    [run, connected, voice.state, voice.level, voice.error, voice.toggle, voice.transcript],
   );
   return <Ctx.Provider value={view}>{children}</Ctx.Provider>;
 }

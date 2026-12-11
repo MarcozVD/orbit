@@ -10,7 +10,8 @@
 import type { AssistantApi } from "./api.ts";
 import { buildSystemPrompt } from "./prompts.ts";
 import { formatLocalDate, formatLocalTime } from "./tools.ts";
-import type { AssistantTool } from "./tools.ts";
+import type { AssistantTool, ToolContext } from "./tools.ts";
+import type { WorkflowStore } from "./workflows/store.ts";
 import type {
   AssistantArtifacts,
   AssistantRunResult,
@@ -35,6 +36,12 @@ export interface RunAssistantOptions {
   maxToolCalls?: number;
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
+  /** Saved workflows of the profile, offered to the model through `run_workflow` (T24). */
+  workflowStore?: WorkflowStore;
+  /** The person confirmed an execution in this turn (T24). */
+  confirmed?: boolean;
+  /** Spaces of the active profile (id + name) for `create_item` (T25). */
+  spaces?: Array<{ id: string; name: string }>;
   /** Called as each timeline row is completed, so the UI can paint it live. */
   onStep?: (step: AssistantStep) => void;
   signal?: AbortSignal;
@@ -75,7 +82,12 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
     return complete;
   };
 
-  const context = { api: options.api, artifacts, now };
+  const context: ToolContext = {
+    api: options.api,
+    artifacts,
+    now,
+    ...(options.workflowStore ? { workflows: options.workflowStore } : {}),
+  };
   const startedAt = now();
   const messages: ChatMessage[] = [
     {
@@ -83,6 +95,13 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
       content: buildSystemPrompt({
         today: formatLocalDate(startedAt),
         now: formatLocalTime(startedAt),
+        workflows: options.workflowStore?.list().map((workflow) => ({
+          id: workflow.id,
+          name: workflow.name,
+          trigger: workflow.trigger,
+        })),
+        confirmed: options.confirmed,
+        spaces: options.spaces,
       }),
     },
     { role: "user", content: options.prompt },
@@ -151,9 +170,39 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
 interface RunCallInput {
   call: { id: string; function: { name: string; arguments: string } };
   tools: AssistantTool[];
-  context: { api: AssistantApi; artifacts: AssistantArtifacts; now: () => Date };
+  context: ToolContext;
   messages: ChatMessage[];
   emit: (step: Omit<AssistantStep, "id">) => AssistantStep;
+}
+
+/** The sub-steps a `run_workflow` result carries, when the shape is trustworthy. */
+function workflowSubSteps(result: unknown): Array<{
+  tool: string;
+  label: string;
+  input: unknown;
+  result: unknown;
+  status: "ok" | "error";
+  error?: string | null;
+}> | null {
+  if (!result || typeof result !== "object") return null;
+  const steps = (result as { steps?: unknown }).steps;
+  if (!Array.isArray(steps)) return null;
+  return steps.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const step = entry as Record<string, unknown>;
+    if (typeof step.tool !== "string") return [];
+    const status = step.status === "error" ? "error" : "ok";
+    return [
+      {
+        tool: step.tool,
+        label: typeof step.label === "string" ? step.label : step.tool,
+        input: step.input ?? null,
+        result: step.result ?? null,
+        status: status as "ok" | "error",
+        error: typeof step.error === "string" ? step.error : null,
+      },
+    ];
+  });
 }
 
 /** Validates and executes one tool call, always answering the model with a tool message. */
@@ -195,6 +244,19 @@ async function runCall(input: RunCallInput): Promise<void> {
 
   try {
     const result = await tool.run(validation.data, context);
+    messages.push(toolMessage(call.id, name, result));
+    // A workflow run is shown step by step, not as one opaque row (T24).
+    if (name === "run_workflow") {
+      for (const sub of workflowSubSteps(result) ?? []) {
+        emit({
+          tool: sub.tool,
+          label: sub.label,
+          input: sub.input,
+          result: sub.error ?? sub.result,
+          status: sub.status,
+        });
+      }
+    }
     emit({
       tool: name,
       label: tool.label,
@@ -202,7 +264,6 @@ async function runCall(input: RunCallInput): Promise<void> {
       result: summarize(result),
       status: "ok",
     });
-    messages.push(toolMessage(call.id, name, result));
   } catch (error) {
     const reason = errorMessage(error);
     emit({

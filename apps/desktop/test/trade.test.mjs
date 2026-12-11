@@ -204,11 +204,11 @@ const mods = (boxes) => boxes.map((b) => b.params.module);
 
 test("each trade gets its own Hoy board (D52)", () => {
   const board = (id, kind) => mods(defaultBoxes("today", [], [], { id, kind }));
-  assert.deepEqual(board("profile:accountant", "accountant"), ["matrix", "entity", "semaphore", "plan", "kanban"]);
-  assert.deepEqual(board("profile:doctor", "custom"), ["entity", "semaphore", "agenda", "plan"]);
+  assert.deepEqual(board("profile:accountant", "accountant"), ["matrix", "entity", "semaphore", "plan", "kanban", "workflows"]);
+  assert.deepEqual(board("profile:doctor", "custom"), ["entity", "semaphore", "agenda", "plan", "workflows"]);
   assert.ok(board("profile:student", "student").includes("week"));
   const lawyer = board("profile:lawyer", "lawyer");
-  assert.ok(lawyer.includes("entity") && lawyer.includes("semaphore") && lawyer.includes("due"));
+  assert.ok(lawyer.includes("entity") && lawyer.includes("semaphore") && lawyer.includes("due") && lawyer.includes("workflows"));
   assert.deepEqual(mods(defaultBoxes("today")), ["plan", "due", "agenda", "chat"], "without a profile the generic board");
   assert.deepEqual(board("profile:other", "custom"), ["plan", "due", "agenda", "chat"]);
 });
@@ -226,7 +226,7 @@ test("trade boards do not overlap and fit 12 columns", () => {
 });
 
 test("the five trade modules are in the catalogue with a title", () => {
-  for (const m of ["entity", "semaphore", "week", "matrix", "tradecalc"]) {
+  for (const m of ["entity", "semaphore", "week", "matrix", "tradecalc", "workflows"]) {
     assert.ok(CATALOG.includes(m), m);
     assert.ok(MODULE_TITLES[m], m);
   }

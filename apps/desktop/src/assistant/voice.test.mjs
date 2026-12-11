@@ -1,0 +1,64 @@
+/**
+ * Voice input pieces that can run without a browser (T25): the recorder state machine, the
+ * Spanish error mapping, the silence rule and the transcript request. The MediaRecorder itself is
+ * exercised by hand in the app; audio never leaves memory.
+ */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { assistantText } from "./messages.ts";
+import {
+  isVoiceSupported,
+  levelPercent,
+  mapVoiceError,
+  nextVoiceState,
+  shouldStopForSilence,
+  transcribeRecording,
+} from "./voice.ts";
+
+test("the recorder only moves through its three states", () => {
+  assert.equal(nextVoiceState("idle", "start"), "recording");
+  assert.equal(nextVoiceState("recording", "stop"), "transcribing");
+  assert.equal(nextVoiceState("transcribing", "done"), "idle");
+  assert.equal(nextVoiceState("transcribing", "fail"), "idle");
+  assert.equal(nextVoiceState("recording", "cancel"), "idle");
+  assert.equal(nextVoiceState("idle", "stop"), "idle", "stopping twice does nothing");
+  assert.equal(nextVoiceState("idle", "done"), "idle");
+});
+
+test("microphone failures get a clear Spanish message", () => {
+  assert.equal(mapVoiceError({ name: "NotAllowedError" }), assistantText.micDenied);
+  assert.equal(mapVoiceError({ name: "PermissionDeniedError" }), assistantText.micDenied);
+  assert.equal(mapVoiceError({ name: "NotFoundError" }), assistantText.micMissing);
+  assert.equal(mapVoiceError({ name: "TrackStartError" }), assistantText.micBusy);
+  assert.equal(mapVoiceError(new Error("sin red")), "sin red");
+  assert.equal(mapVoiceError(undefined), assistantText.transcribeFailed);
+});
+
+test("silence only stops after the person spoke", () => {
+  assert.equal(shouldStopForSilence(false, 5000, 1600), false);
+  assert.equal(shouldStopForSilence(true, 1000, 1600), false);
+  assert.equal(shouldStopForSilence(true, 1600, 1600), true);
+});
+
+test("the level meter stays inside 0–100", () => {
+  assert.equal(levelPercent(0), 0);
+  assert.equal(levelPercent(0.5), 50);
+  assert.equal(levelPercent(-2), 0);
+  assert.equal(levelPercent(4), 100);
+  assert.equal(levelPercent(Number.NaN), 0);
+});
+
+test("a transcript is trimmed and empty audio is rejected", async () => {
+  const transcriber = { transcribe: async () => "  crea una entrega de Cálculo para el viernes  " };
+  assert.equal(
+    await transcribeRecording(transcriber, new Blob(["audio"], { type: "audio/webm" })),
+    "crea una entrega de Cálculo para el viernes",
+  );
+  await assert.rejects(() => transcribeRecording(transcriber, new Blob([])), /transcribir/);
+});
+
+test("no microphone in this runtime is reported as unsupported", () => {
+  assert.equal(isVoiceSupported(), false);
+});
+

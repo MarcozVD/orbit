@@ -18,7 +18,8 @@ export type ModuleKey =
   | "semaphore"
   | "week"
   | "matrix"
-  | "tradecalc";
+  | "tradecalc"
+  | "workflows";
 
 export interface PanelParams {
   module: ModuleKey;
@@ -64,9 +65,10 @@ export const MODULE_TITLES: Record<ModuleKey, string> = {
   week: "Semana académica",
   matrix: "Matriz de obligaciones",
   tradecalc: "Calculadora de oficio",
+  workflows: "Flujos",
 };
 
-export const CATALOG: ModuleKey[] = ["due", "plan", "agenda", "kanban", "list", "calendar", "inbox", "projects", "detail", "calculator", "agents", "chat", "entity", "semaphore", "week", "matrix", "tradecalc"];
+export const CATALOG: ModuleKey[] = ["due", "plan", "agenda", "kanban", "list", "calendar", "inbox", "projects", "detail", "calculator", "agents", "chat", "workflows", "entity", "semaphore", "week", "matrix", "tradecalc"];
 
 export type SizeKey = "S" | "M" | "L" | "full";
 export const SIZES: Record<SizeKey, { label: string; w: number; h: number }> = {
@@ -107,7 +109,7 @@ export function todayBoxes(profile: TradeProfile | null): BoxSpec[] {
   const trade = profile?.id === "profile:doctor" ? "doctor" : (profile?.kind ?? "");
   switch (trade) {
     case "lawyer":
-      return [plan, due, box("semaphore", { module: "semaphore" }, 0, 9, 6, 9), box("entity", { module: "entity" }, 6, 9, 6, 13), { ...agenda, y: 18 }, box("chat", { module: "chat" }, 0, 27, 12, 12)];
+      return [plan, due, box("semaphore", { module: "semaphore" }, 0, 9, 6, 9), box("entity", { module: "entity" }, 6, 9, 6, 13), { ...agenda, y: 18 }, box("workflows", { module: "workflows" }, 6, 22, 6, 9), box("chat", { module: "chat" }, 0, 31, 12, 12)];
     case "student":
       return [plan, due, box("week", { module: "week" }, 0, 9, 12, 14), { ...agenda, y: 23 }, box("chat", { module: "chat" }, 6, 23, 6, 14)];
     case "accountant":
@@ -117,9 +119,10 @@ export function todayBoxes(profile: TradeProfile | null): BoxSpec[] {
         box("semaphore", { module: "semaphore" }, 6, 8, 6, 9),
         { ...plan, y: 21 },
         box("kanban", { module: "kanban" }, 6, 21, 6, 13),
+        box("workflows", { module: "workflows" }, 0, 30, 6, 9),
       ];
     case "doctor":
-      return [box("entity", { module: "entity" }, 0, 0, 6, 13), box("semaphore", { module: "semaphore" }, 6, 0, 6, 9), { ...agenda, y: 13 }, { ...plan, x: 6, y: 13 }];
+      return [box("entity", { module: "entity" }, 0, 0, 6, 13), box("semaphore", { module: "semaphore" }, 6, 0, 6, 9), { ...agenda, y: 13 }, { ...plan, x: 6, y: 13 }, box("workflows", { module: "workflows" }, 0, 22, 12, 8)];
     default:
       return [plan, due, agenda, chat];
   }

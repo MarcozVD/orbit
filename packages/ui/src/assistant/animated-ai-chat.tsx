@@ -60,6 +60,16 @@ function TypingDots() {
   );
 }
 
+export interface ChatVoice {
+  state: "idle" | "recording" | "transcribing";
+  /** 0–1 microphone level while recording. */
+  level: number;
+  error: string | null;
+  toggle: () => void;
+  /** A finished transcript; the chat puts it in the input and sends it. */
+  transcript: { text: string; nonce: number } | null;
+}
+
 export interface AnimatedAIChatProps {
   /** Closes the layer (not needed when `embedded`). */
   onClose?: () => void;
@@ -73,11 +83,13 @@ export interface AnimatedAIChatProps {
   steps?: { id: string; label: string; status: "running" | "ok" | "error" }[];
   answer?: string;
   error?: string | null;
+  /** Microphone state and actions (T25); without it the mic stays off. */
+  voice?: ChatVoice;
   /** Inside a box of the board: compact title, no quick-action chips and no close button. */
   embedded?: boolean;
 }
 
-export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking = false, unavailable, steps = [], answer, error, embedded = false }: AnimatedAIChatProps) {
+export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking = false, unavailable, steps = [], answer, error, embedded = false, voice }: AnimatedAIChatProps) {
   const [value, setValue] = useState("");
   const [active, setActive] = useState(-1);
   const [palette, setPalette] = useState(false);
@@ -115,12 +127,28 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
     ref.current?.focus();
   };
 
-  const send = () => {
-    if (!canSend) return;
-    onSubmit?.(value.trim());
+  const submitText = (text: string) => {
+    if (!onSubmit || !text.trim()) return;
+    onSubmit(text.trim());
     setValue("");
     adjust(true);
+    setPalette(false);
   };
+
+  const send = () => {
+    if (!canSend) return;
+    submitText(value);
+  };
+
+  // A finished voice transcript goes into the input and is sent (T25).
+  const transcriptNonce = voice?.transcript?.nonce;
+  useEffect(() => {
+    if (!voice?.transcript) return;
+    setValue(voice.transcript.text);
+    adjust();
+    submitText(voice.transcript.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transcriptNonce]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (palette) {
@@ -235,11 +263,44 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
               >
                 <Command className="size-4" />
               </button>
-              {/* HUECO: voz (Whisper, T10) aún no está conectada al chat; se muestra como próximamente. */}
-              <button type="button" disabled aria-label="Hablar con el asistente (próximamente)" title="Voz: próximamente" className="cursor-not-allowed rounded-control p-2 text-muted-foreground opacity-60">
+              {/* Voz (T25): graba, transcribe con Whisper y envía; el estado y el error vienen del host. */}
+              <button
+                type="button"
+                onClick={() => voice?.toggle()}
+                disabled={!voice || voice.state === "transcribing"}
+                aria-label={voice?.state === "recording" ? "Detener y enviar" : "Hablar con el asistente"}
+                title={voice?.state === "recording" ? "Detener y enviar" : "Hablar (se transcribe y se envía)"}
+                className={cn(
+                  "rounded-control p-2 transition-colors",
+                  voice?.state === "recording"
+                    ? "cursor-pointer bg-danger-soft text-danger"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  (!voice || voice.state === "transcribing") && "cursor-not-allowed opacity-60",
+                )}
+              >
                 <Mic className="size-4" />
               </button>
-              <span className="ml-1 text-xs text-muted-foreground">Adjuntos y voz: próximamente</span>
+              {voice?.state === "recording" ? (
+                <span className="flex h-1 w-14 overflow-hidden rounded-full bg-border" aria-hidden>
+                  <span
+                    className="block h-full bg-danger transition-[width] duration-100"
+                    style={{ width: `${Math.max(2, Math.min(100, Math.round(voice.level * 100)))}%` }}
+                  />
+                </span>
+              ) : null}
+              <span
+                className={cn("ml-1 text-xs", voice?.error ? "text-danger" : "text-muted-foreground")}
+                role={voice?.error ? "alert" : undefined}
+                aria-live="polite"
+              >
+                {voice?.error
+                  ? voice.error
+                  : voice?.state === "recording"
+                    ? "Escuchando… clic para enviar"
+                    : voice?.state === "transcribing"
+                      ? "Transcribiendo…"
+                      : "Adjuntos: próximamente"}
+              </span>
             </div>
 
             <button

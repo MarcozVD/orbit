@@ -27,7 +27,8 @@ pub fn read_or_create_token(path: &Path) -> io::Result<String> {
     }
 }
 
-fn read_token(path: &Path) -> io::Result<String> {
+/// Reads a token from an existing private file without creating one.
+pub fn read_token(path: &Path) -> io::Result<String> {
     if !fs::symlink_metadata(path)?.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,

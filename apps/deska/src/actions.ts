@@ -97,7 +97,7 @@ export function createActions(
           return { ok: true, due_date, rule, explanation_es, excluded_count: excluded_days.length };
         }
         case "list_today": {
-          objectWithKeys(input, []);
+          objectWithKeys(input === undefined ? {} : input, []);
           const { date, items } = await listToday();
           return { ok: true, date, total: items.length, items: items.slice(-maxResultItems) };
         }

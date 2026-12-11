@@ -17,6 +17,8 @@ export const assistantText = {
   thinking: "Pensando…",
   voiceUnsupported: "Este entorno no permite grabar audio. Escribe tu pedido.",
   micDenied: "No se pudo usar el micrófono. Revisa los permisos.",
+  micMissing: "No encontramos un micrófono en este equipo.",
+  micBusy: "El micrófono está en uso por otra aplicación.",
   transcribeFailed: "No se pudo transcribir el audio. Inténtalo de nuevo.",
 } as const;
 

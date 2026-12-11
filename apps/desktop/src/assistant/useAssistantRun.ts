@@ -1,15 +1,28 @@
 /**
- * React hook that publishes an assistant run: status, the live timeline and the answer.
+ * React hook that publishes an assistant run and owns the workflow conversation (T24): writing a
+ * flow, confirming its save, learning from a finished chain and listing the saved ones.
  *
- * The view (builder-app) only paints `steps` and refreshes the views named in `artifacts`; it
- * does not know how the loop works. The loop itself is plain TypeScript and tested without React.
+ * The view (builder-app) only paints `steps`/`answer` and refreshes the views named in
+ * `artifacts`; it does not know how the loop or the workflows work. Everything here is plain
+ * TypeScript and tested without React.
  */
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { AssistantApi } from "./api.ts";
 import { runAssistant } from "./loop.ts";
+import { ASSISTANT_TOOLS } from "./tools.ts";
 import type { AssistantArtifacts, AssistantStep, ChatProvider } from "./types.ts";
+import { planWorkflow, createIntent } from "./workflows/plan.ts";
+import { clearChainAttempt, chainSignature, draftFromChain, recordChainAttempt } from "./workflows/learn.ts";
+import {
+  savedSteps,
+  toWorkflow,
+  variablesIn,
+  type Workflow,
+  type WorkflowDraft,
+} from "./workflows/model.ts";
+import { createWorkflowStore, type WorkflowStore } from "./workflows/store.ts";
 
 export type AssistantStatus = "idle" | "running" | "done" | "error";
 
@@ -19,13 +32,10 @@ export interface AssistantRunState {
   answer: string;
   error: string | null;
   artifacts: AssistantArtifacts;
-}
-
-export interface UseAssistantRunOptions {
-  provider: ChatProvider;
-  api: AssistantApi;
-  maxSteps?: number;
-  now?: () => Date;
+  /** Saved workflows of this profile, for the Flujos module and the answer text. */
+  workflows: Workflow[];
+  /** A workflow waiting for "guardar flujo". */
+  pending: WorkflowDraft | null;
 }
 
 const initialState: AssistantRunState = {
@@ -34,23 +44,147 @@ const initialState: AssistantRunState = {
   answer: "",
   error: null,
   artifacts: {},
+  workflows: [],
+  pending: null,
 };
 
-/** Starts runs, shows the timeline and lets the person cancel. */
+const CONFIRM = /^(?:s[ií],?\s*)?(?:guardar|guarda|gu[aá]rdalo)\b(?:\s+flujo)?/i;
+const DISCARD = /^(?:no|cancelar|cancela|olv[ií]dalo|descartar)\b/i;
+const LIST = /^\/flujos?\b/i;
+
+export interface UseAssistantRunOptions {
+  provider: ChatProvider;
+  api: AssistantApi;
+  /** Profile whose workflows are used (`orbit.workflows.<id>`). */
+  profileId?: string;
+  /** Storage override for tests. */
+  storage?: Storage;
+  /** Spaces of the profile, so the model can pick a `space_id`. */
+  spaces?: Array<{ id: string; name: string }>;
+  maxSteps?: number;
+  now?: () => Date;
+}
+
+function preview(draft: WorkflowDraft, kind: "escrito" | "aprendido", repeated: boolean): string {
+  const steps = draft.steps
+    .map((step, index) => `${index + 1}. ${ASSISTANT_TOOLS.find((tool) => tool.name === step.tool)?.label ?? step.tool}`)
+    .join("\n");
+  return [
+    `He preparado el flujo «${draft.name}» (${draft.steps.length} pasos) con el disparador «${draft.trigger}».`,
+    steps,
+    variablesIn(draft.steps).length > 0
+      ? `Usa las variables ${variablesIn(draft.steps).map((name) => `{{${name}}}`).join(", ")}.`
+      : "No necesita datos extra.",
+    repeated
+      ? "Ya has hecho esta cadena dos veces; guárdala para no repetirla."
+      : kind === "aprendido"
+        ? "¿Guardo esto como flujo?"
+        : "¿Lo guardo?",
+    "Responde «guardar flujo» o edítalo luego en el módulo Flujos.",
+  ].join("\n");
+}
+
+/** Starts runs, shows the timeline and owns the workflow conversation. */
 export function useAssistantRun(options: UseAssistantRunOptions) {
-  const { provider, api, maxSteps, now } = options;
+  const { provider, api, profileId, storage, maxSteps, now, spaces } = options;
+  const profile = profileId || "default";
+  const store = useMemo<WorkflowStore>(
+    () => createWorkflowStore(storage ?? localStorage, profile),
+    [profile, storage],
+  );
   const [state, setState] = useState<AssistantRunState>(initialState);
   const controller = useRef<AbortController | null>(null);
+  const pendingRef = useRef<WorkflowDraft | null>(null);
+  const pendingKind = useRef<Workflow["createdFrom"]>("escrito");
+  const pendingSignature = useRef<string | null>(null);
+
+  const finish = useCallback(
+    (patch: Partial<AssistantRunState>) => {
+      setState((previous) => ({
+        ...previous,
+        ...patch,
+        workflows: store.list(),
+        pending: pendingRef.current,
+      }));
+    },
+    [store],
+  );
 
   const run = useCallback(
     async (prompt: string) => {
       controller.current?.abort();
       const current = new AbortController();
       controller.current = current;
+      const text = prompt.trim();
+      setState((previous) => ({ ...previous, status: "running", error: null }));
 
-      setState({ ...initialState, status: "running" });
+      // 1. Save the workflow the person just confirmed.
+      if (pendingRef.current && CONFIRM.test(text)) {
+        const kind = pendingKind.current;
+        const workflow = toWorkflow(pendingRef.current, kind);
+        store.save(workflow);
+        if (kind === "aprendido" && pendingSignature.current) {
+          clearChainAttempt(storage ?? localStorage, profile, pendingSignature.current);
+        }
+        pendingRef.current = null;
+        pendingSignature.current = null;
+        finish({
+          status: "done",
+          answer: `Guardado «${workflow.name}». Lo ejecutas desde Flujos o pidiéndomelo cuando encaje.`,
+          steps: [],
+          artifacts: {},
+        });
+        return;
+      }
+      if (pendingRef.current && DISCARD.test(text)) {
+        pendingRef.current = null;
+        finish({ status: "done", answer: "Vale, no lo guardo.", steps: [], artifacts: {} });
+        return;
+      }
 
+      // 2. List the saved workflows.
+      if (LIST.test(text)) {
+        const workflows = store.list();
+        finish({
+          status: "done",
+          steps: [],
+          answer:
+            workflows.length === 0
+              ? "Todavía no hay flujos guardados. Escríbeme «crea un flujo: …» o guarda una cadena al terminar."
+              : [
+                  `Tienes ${workflows.length} flujo${workflows.length === 1 ? "" : "s"}:`,
+                  ...workflows.map(
+                    (workflow) =>
+                      `- ${workflow.name} (${workflow.createdFrom}, ${workflow.steps.length} pasos, ${workflow.runs} usos, ${savedSteps(workflow)} pasos ahorrados) — «${workflow.trigger}»`,
+                  ),
+                ].join("\n"),
+          artifacts: {},
+        });
+        return;
+      }
+
+      // 3. Write a workflow from natural language.
+      const intent = createIntent(text);
+      if (intent !== null) {
+        try {
+          const draft = await planWorkflow(provider, intent, ASSISTANT_TOOLS);
+          pendingRef.current = draft;
+          pendingKind.current = "escrito";
+          pendingSignature.current = null;
+          finish({ status: "done", steps: [], answer: preview(draft, "escrito", false), artifacts: {} });
+        } catch (error) {
+          const message =
+            error instanceof Error && error.message
+              ? error.message
+              : "No pude preparar el flujo.";
+          finish({ status: "error", error: message, answer: message, steps: [], artifacts: {} });
+        }
+        return;
+      }
+
+      // 4. A normal run; afterwards, offer to learn the chain.
       try {
+        const confirmed = /^(sí|si|dale|confirmo|adelante)\b[,\s]/i.test(text);
         const result = await runAssistant({
           prompt,
           provider,
@@ -58,15 +192,34 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
           maxSteps,
           now,
           signal: current.signal,
+          workflowStore: store,
+          confirmed,
+          spaces,
           onStep: (step) =>
             setState((previous) => ({ ...previous, steps: [...previous.steps, step] })),
         });
 
         const last = result.steps[result.steps.length - 1];
-        setState({
+        const usedWorkflow = result.steps.some((step) => step.tool === "run_workflow");
+        let answer = result.answer;
+        let pending: WorkflowDraft | null = null;
+        if (!usedWorkflow) {
+          const chain = chainSignature(result.steps);
+          const draft = draftFromChain(result.steps, prompt, ASSISTANT_TOOLS);
+          if (draft) {
+            const count = recordChainAttempt(storage ?? localStorage, profile, chain);
+            pendingRef.current = draft;
+            pendingKind.current = "aprendido";
+            pendingSignature.current = chain;
+            pending = draft;
+            answer = `${answer}\n\n${preview(draft, "aprendido", count >= 2)}`;
+          }
+        }
+        pendingRef.current = pending;
+        finish({
           status: last?.status === "error" ? "error" : "done",
           steps: result.steps,
-          answer: result.answer,
+          answer,
           error: last?.status === "error" ? result.answer : null,
           artifacts: result.artifacts,
         });
@@ -75,10 +228,10 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
           error instanceof Error && error.message
             ? error.message
             : "El asistente no pudo completar el pedido.";
-        setState((previous) => ({ ...previous, status: "error", error: message, answer: message }));
+        finish({ status: "error", error: message, answer: message, artifacts: {} });
       }
     },
-    [api, maxSteps, now, provider],
+    [api, finish, maxSteps, now, profile, provider, spaces, storage, store],
   );
 
   const cancel = useCallback(() => {
@@ -87,8 +240,30 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
 
   const reset = useCallback(() => {
     controller.current?.abort();
-    setState(initialState);
-  }, []);
+    pendingRef.current = null;
+    setState({ ...initialState, workflows: store.list() });
+  }, [store]);
 
-  return { ...state, run, cancel, reset };
+  /** Saves the pending draft from code (the module can offer it too). */
+  const savePending = useCallback(
+    (kind: Workflow["createdFrom"]) => {
+      const draft = pendingRef.current;
+      if (!draft) return null;
+      const workflow = toWorkflow(draft, kind);
+      store.save(workflow);
+      pendingRef.current = null;
+      finish({ status: "done", answer: `Guardado «${workflow.name}».`, steps: [], artifacts: {} });
+      return workflow;
+    },
+    [finish, store],
+  );
+
+  /** Called when a chain is saved from the module: its repetition counter resets. */
+  const forgetChain = useCallback(
+    (signature: string) => clearChainAttempt(storage ?? localStorage, profile, signature),
+    [profile, storage],
+  );
+
+  return { ...state, run, cancel, reset, savePending, forgetChain, store };
 }
+
