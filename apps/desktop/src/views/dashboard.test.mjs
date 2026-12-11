@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { dashboardStats, projectProgress, recentItems, weekStart, weeklySeries } from "./dashboard.ts";
+import { dashboardStats, profileFigures, projectProgress, recentItems, weekStart, weeklySeries } from "./dashboard.ts";
 
 const item = (over) => ({
   id: over.id ?? "i",
@@ -77,4 +77,17 @@ test("recent and progress", () => {
   assert.equal(p.done, 1);
   assert.equal(p.total, 3);
   assert.equal(p.next, "2026-12-14");
+});
+
+test("profile header figures (T50 Q31): done this month, due in 7 days, open", () => {
+  const items = [
+    item({ id: "a", status: "done", updated_at: "2026-12-05T10:00:00Z" }),
+    item({ id: "b", status: "done", updated_at: "2026-11-28T10:00:00Z" }),
+    item({ id: "c", due_date: "2026-12-11" }),
+    item({ id: "d", due_date: "2026-12-18" }),
+    item({ id: "e", due_date: "2026-12-30" }),
+    item({ id: "f", due_date: "2026-12-10" }),
+    item({ id: "g", kind: "time_block", status: "done", updated_at: "2026-12-05T10:00:00Z" }),
+  ];
+  assert.deepEqual(profileFigures(items, now), { doneMonth: 1, dueSoon: 2, open: 4 });
 });

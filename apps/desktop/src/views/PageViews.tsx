@@ -11,6 +11,7 @@ import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
 import { QuietHoursSettings } from "../notify/QuietHoursSettings.tsx";
 import { AssistantSettings } from "../assistant/AssistantSettings.tsx";
+import { ProfileHeader, RecentActivity } from "./ProfileHeader.tsx";
 
 const NAME_KEY = "orbit.name";
 
@@ -181,7 +182,8 @@ export function AboutView({ onChangeTrade }: { onChangeTrade: () => void }) {
   const [name, setName] = useState(() => window.localStorage.getItem(NAME_KEY) ?? "");
   return (
     <div className="orbit-scroll h-full px-6 py-6" aria-label={t("section.about")}>
-      <div className="mx-auto max-w-6xl" data-reveal>
+      <div className="mx-auto flex max-w-[1500px] flex-col gap-4" data-reveal>
+        <ProfileHeader name={name} />
         <ContactCard
           title={name.trim() ? name : t("about.title")}
           description={t("about.body")}
@@ -215,6 +217,7 @@ export function AboutView({ onChangeTrade }: { onChangeTrade: () => void }) {
             </div>
           </div>
         </ContactCard>
+        <RecentActivity />
       </div>
     </div>
   );
@@ -302,7 +305,10 @@ export function AccountView() {
   ];
   return (
     <div className="orbit-scroll h-full px-6 py-6" aria-label={t("section.account")}>
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-[1500px]">
+        <div className="mb-5">
+          <ProfileHeader name={window.localStorage.getItem(NAME_KEY) ?? ""} aside={<span className="rounded-field border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium">{t("account.plan.free")} · {t("account.plan.current")}</span>} />
+        </div>
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3" data-reveal>
           <div>
             <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.015em]">{t("account.plans.title")}</h1>

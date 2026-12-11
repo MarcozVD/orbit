@@ -37,6 +37,19 @@ export function dashboardStats(items: Item[], now: Date): DashboardStats {
   };
 }
 
+/** The three figures of the profile header (T50 Q31): done this month, due in the next 7 days, open. */
+export function profileFigures(items: Item[], now: Date): { doneMonth: number; dueSoon: number; open: number } {
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const today = dayKey(now);
+  const endKey = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7));
+  const live = items.filter(open);
+  return {
+    doneMonth: items.filter((i) => i.status === "done" && i.kind !== "time_block" && i.updated_at.slice(0, 7) === month).length,
+    dueSoon: live.filter((i) => i.due_date !== null && i.due_date >= today && i.due_date <= endKey).length,
+    open: live.length,
+  };
+}
+
 export interface WeekPoint {
   /** Short label, e.g. "7 dic". */
   label: string;
