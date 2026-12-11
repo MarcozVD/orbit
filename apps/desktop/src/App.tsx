@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AppShell, AssistantBar, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
+import { AppShell, AssistantLauncher, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
 import { Bot, Hash, Inbox, LayoutDashboard, Moon, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Sun, Sunrise } from "lucide-react";
 import { insideTauri } from "./api/config.ts";
 import { Onboarding } from "./components/Onboarding.tsx";
@@ -85,7 +85,6 @@ function Workspace({ dark, onToggleDark }: { dark: boolean; onToggleDark: () => 
             />
           </div>
         }
-        bottom={<AssistantBar unavailable={t("assistant.none")} />}
       >
         <div className="flex h-full flex-col">
           <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3 text-[13px] text-muted-foreground" aria-label={t("nav.path")}>
@@ -99,6 +98,7 @@ function Workspace({ dark, onToggleDark }: { dark: boolean; onToggleDark: () => 
           </div>
         </div>
       </AppShell>
+      <AssistantLauncher dark={dark} unavailable={t("assistant.none")} />
       <NoticeHost dark={dark} position={position} titleBar={insideTauri()} />
     </>
   );

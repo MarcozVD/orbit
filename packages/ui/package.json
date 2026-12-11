@@ -24,7 +24,9 @@
     "clsx": "^2.1.1",
     "geist": "^1.10.0",
     "lucide-react": "^1.89.0",
-    "tailwind-merge": "^3.7.3"
+    "motion": "^15.0.2",
+    "tailwind-merge": "^3.7.3",
+    "thinking-orbs": "^0.3.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

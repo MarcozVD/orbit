@@ -19,4 +19,5 @@ export { DayPlan } from "./today/DayPlan";
 export { DeadlineCard, type DeadlineCardProps } from "./today/DeadlineCard";
 export { DeadlineExplanation } from "./today/DeadlineExplanation";
 export { AgendaList } from "./today/AgendaList";
-export { AssistantBar } from "./today/AssistantBar";
+export { AssistantLauncher, type AssistantLauncherProps } from "./assistant/AssistantLauncher";
+export { AnimatedAIChat, type AnimatedAIChatProps } from "./assistant/animated-ai-chat";
