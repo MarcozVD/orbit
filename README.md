@@ -39,6 +39,7 @@ Planned layout (being scaffolded during the hackathon):
 
 ```
 /apps/desktop          → Tauri + React
+/apps/deska            → panel estático Orbit Lite para Deska
 /crates
   /core                → domain types (source of the generated TS types)
   /store /events /rules /api /mcp /bridge /notify /voice /sandbox /cli
@@ -55,6 +56,17 @@ Orbit is built by a team of AI agents — a leader, an integrator, builders, QA,
 ## Getting started
 
 `<coming soon>` — a single command will start the app with sample data.
+
+## Orbit en Deska
+
+Orbit Lite calcula vencimientos del calendario judicial colombiano y guarda pendientes para Hoy (hora de Bogotá). Funciona sin un servidor Orbit y conserva los pendientes en el almacenamiento local del panel de Deska.
+
+1. Instala la aplicación de escritorio de Deska. Usa una versión que admita paneles de la comunidad (1.26 o posterior) y MCP de paneles (SDK 4).
+2. Desde la raíz de Orbit, ejecuta `pnpm install --frozen-lockfile` y `pnpm --filter orbit-deska build`. La carpeta lista para cargar es `apps/deska/dist/`.
+3. En Deska abre **Marketplace → Tuyos → Mis paneles → Crear un panel → Cargar una carpeta**. Selecciona `apps/deska/dist/`, donde está `panel.json`, y abre Orbit Lite en el lienzo. En versiones con el flujo anterior, busca **Crear un panel** en la biblioteca de paneles.
+4. Para probar el MCP, abre una tarea supervisada local y permite las acciones del panel. Pídele al agente que calcule cuándo vence una reposición iniciada el 7 de diciembre de 2026. En una carpeta cargada, el agente puede descubrir el panel con `panels_connected` y llamar `panel_action` con `action: "compute_deadline"` e `input: { "start_date": "2026-12-07", "rule_id": "reposicion" }`. Resultado esperado: `2026-12-11`.
+
+`compute_deadline` y `list_today` leen datos. `add_item` guarda un pendiente de hoy y recibe `{ "title": "Revisar el expediente" }`. Si tu versión de Deska conecta paneles por tarea, primero usa **Conectar a una tarea**. [Guía de Deska para cargar un panel](https://www.deska.dev/docs/panel-debugging) · [MCP para paneles](https://deska.dev/es/docs/panel-mcp).
 
 ## License
 

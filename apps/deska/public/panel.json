@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "id": "orbit-lite",
+  "name": "Orbit Lite",
+  "version": "0.1.0",
+  "description": "Calcula términos judiciales de Colombia y guarda tus pendientes de hoy en Deska.",
+  "author": "Orbit",
+  "category": "productivity",
+  "permissions": ["agent"],
+  "sdk": 4,
+  "contributes": {
+    "panel": { "entry": "index.html", "scope": "global", "size": { "width": 620, "height": 560 } }
+  },
+  "agent": {
+    "actions": [
+      {
+        "name": "compute_deadline",
+        "kind": "read",
+        "description": "Calcula un término judicial colombiano. Usa start_date (AAAA-MM-DD) y un rule_id como reposicion, apelacion-auto, ejecutoria o contestacion-verbal. Para un conteo libre, usa start_date, amount, unit y calendar (co-judicial).",
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "start_date": { "type": "string", "maxLength": 10 },
+            "rule_id": { "type": "string", "maxLength": 80 },
+            "amount": { "type": "integer", "minimum": 1, "maximum": 36600 },
+            "unit": { "type": "string", "maxLength": 13, "enum": ["business_days", "calendar_days", "months"] },
+            "calendar": { "type": "string", "maxLength": 11, "enum": ["co-judicial"] }
+          },
+          "required": ["start_date"]
+        },
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ok": { "type": "boolean" },
+            "due_date": { "type": "string", "maxLength": 10 },
+            "rule": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string", "maxLength": 80 },
+                "name": { "type": "string", "maxLength": 200 },
+                "norm": { "type": "string", "maxLength": 200 }
+              },
+              "required": ["id", "name", "norm"]
+            },
+            "explanation_es": { "type": "string", "maxLength": 1000 },
+            "excluded_count": { "type": "integer", "minimum": 0 },
+            "error": { "type": "string", "maxLength": 200 }
+          },
+          "required": ["ok"]
+        }
+      },
+      {
+        "name": "list_today",
+        "kind": "read",
+        "description": "Indica cuántos pendientes hay para hoy en Bogotá y devuelve hasta los 80 más recientes.",
+        "input": { "type": "object", "properties": {}, "additionalProperties": false },
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ok": { "type": "boolean" },
+            "date": { "type": "string", "maxLength": 10 },
+            "total": { "type": "integer", "minimum": 0 },
+            "items": {
+              "type": "array",
+              "maxItems": 80,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": { "type": "string", "maxLength": 36 },
+                  "title": { "type": "string", "maxLength": 160 }
+                },
+                "required": ["id", "title"]
+              }
+            },
+            "error": { "type": "string", "maxLength": 200 }
+          },
+          "required": ["ok"]
+        }
+      },
+      {
+        "name": "add_item",
+        "kind": "write",
+        "description": "Guarda un pendiente en la lista Hoy de Orbit Lite. title es el texto del pendiente.",
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "title": { "type": "string", "maxLength": 160 } },
+          "required": ["title"]
+        }
+      }
+    ]
+  }
+}
