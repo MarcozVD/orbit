@@ -209,14 +209,11 @@ const computeDeadline: AssistantTool = {
   async run(rawArgs, context) {
     const args = computeDeadlineArgs.parse(rawArgs);
     const request: DeadlineRequest = {
-      start_date: args.start_date,
-      // HUECO: the engine contract requires amount/unit even with a rule_id. The API (T3)
-      // should resolve them from the rule; until then these placeholders are sent and the rule
-      // wins when rule_id is present.
-      amount: args.amount ?? 1,
-      unit: args.unit ?? "business_days",
       calendar: args.calendar ?? "co-judicial",
       rule_id: args.rule_id ?? null,
+      // A named rule resolves its own amount/unit (D40): sending made-up values would make the
+      // engine answer RuleMismatch (422). Only forward what the model actually provided.
+      ...args,
     };
 
     // When the item already exists, the per-item route persists the Calculation, writes

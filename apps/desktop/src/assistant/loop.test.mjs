@@ -286,6 +286,30 @@ test("schedule_reminder refuses a time in the past", async () => {
   assert.equal(result.steps.find((step) => step.tool === "schedule_reminder").status, "error");
 });
 
+test("compute_deadline with only a rule never invents amount or unit", async () => {
+  const api = makeApi();
+  const provider = makeProvider([
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        toolCall("c1", "compute_deadline", {
+          start_date: "2026-12-07",
+          rule_id: "co.cgp.318.reposicion",
+        }),
+      ],
+    },
+    { role: "assistant", content: "Listo." },
+  ]);
+
+  await runAssistant({ prompt: "reposición notificada hoy", provider, api, now: () => TODAY });
+
+  const request = api.calls.deadline[0];
+  assert.equal("amount" in request, false, "a named rule supplies its own amount (D40)");
+  assert.equal("unit" in request, false, "a named rule supplies its own unit (D40)");
+  assert.equal(request.rule_id, "co.cgp.318.reposicion");
+});
+
 test("without the per-item route, a deadline computed first travels with create_item", async () => {
   const api = makeApi();
   delete api.calculateItemDeadline;
