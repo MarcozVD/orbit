@@ -1,6 +1,12 @@
-# T48 — builder-nucleo — HECHO
+# T48 — builder-nucleo — EN PAUSA
 
 **Tiempo usado:** ~35 de 300 min · **Rama / commit:** `feat/t48-cloud` @ `204cf8a` · [PR #48 en borrador](https://github.com/MarcozVD/orbit/pull/48).
+
+## Pausa
+
+T48 queda en pausa por orden de la persona. El trabajo disponible está guardado en el commit local `204cf8a` de `feat/t48-cloud`. Ese commit ya estaba publicado en el PR #48 en borrador antes de la orden de pausa. Al recibir la orden, se actualizó este handoff como punto de reanudación.
+
+Al reanudar, retomar desde ese commit. La implementación, sus decisiones y la evidencia están abajo. Quedan por hacer el despliegue Vercel por la persona, el smoke test Stripe alojado y la repetición de PostgreSQL que pidió P2 para la fusión. El líder avisará cuando la persona pase al frontend de la landing.
 
 ## Qué se hizo
 
