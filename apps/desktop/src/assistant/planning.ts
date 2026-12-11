@@ -39,6 +39,8 @@ export interface PlanInput {
   workStartHour?: number;
   workEndHour?: number;
   quiet?: QuietHours;
+  /** Maximum blocks for one call; 24 by default. */
+  maxBlocks?: number;
 }
 
 export interface PlannedBlock {
@@ -65,6 +67,9 @@ const MINUTES = 60_000;
 const SLOT_MINUTES = 30;
 const MIN_BLOCK = 60;
 const MAX_BLOCK = 120;
+/** Safety caps: a plan is a plan, not a calendar dump. */
+export const MAX_HORIZON_DAYS = 366;
+export const MAX_BLOCKS = 24;
 
 const DEFAULT_QUIET: QuietHours = { enabled: true, start_hour: 22, end_hour: 7 };
 
@@ -151,7 +156,9 @@ export function planWork(input: PlanInput): PlanResult {
   const quiet = input.quiet ?? DEFAULT_QUIET;
   const workStart = input.workStartHour ?? 8;
   const workEnd = input.workEndHour ?? 22;
-  const cap = input.dailyMaxMinutes ?? 4 * 60;
+  // The code enforces the daily cap, not the model: 4 h is the ceiling whatever it asks for.
+  const cap = Math.min(input.dailyMaxMinutes ?? 4 * 60, 4 * 60);
+  const maxBlocks = input.maxBlocks ?? MAX_BLOCKS;
   const now = input.now;
   const blocks: PlannedBlock[] = [];
   const unscheduled: UnscheduledCommitment[] = [];
@@ -166,10 +173,24 @@ export function planWork(input: PlanInput): PlanResult {
       unscheduled.push({ title: commitment.title, minutes: remaining, reason: "Menos de una hora: no hace falta un bloque." });
       continue;
     }
+    if (blocks.length >= maxBlocks) {
+      unscheduled.push({
+        title: commitment.title,
+        minutes: remaining,
+        reason: `Límite de ${maxBlocks} bloques por plan.`,
+      });
+      continue;
+    }
+    let limitHit = false;
 
-    // Only days strictly before the deadline; today counts from "now".
+    // Only days strictly before the deadline; today counts from "now", with a safety horizon.
+    const horizonStart = localDay(dayKey(now));
     const days: Date[] = [];
-    for (let day = addDays(due, -1); day.getTime() >= localDay(dayKey(now)).getTime(); day = addDays(day, -1)) {
+    for (
+      let day = addDays(due, -1), checked = 0;
+      day.getTime() >= horizonStart.getTime() && checked < MAX_HORIZON_DAYS;
+      day = addDays(day, -1), checked += 1
+    ) {
       days.push(day);
     }
 
@@ -198,6 +219,10 @@ export function planWork(input: PlanInput): PlanResult {
           if (remaining <= 0) break;
           let cursor = alignUp(new Date(segment.start), SLOT_MINUTES).getTime();
           while (remaining > 0) {
+            if (blocks.length >= maxBlocks) {
+              limitHit = true;
+              break;
+            }
             const roomToday = cap - focusedExisting - plannedToday;
             if (roomToday < MIN_BLOCK) break;
             const size = Math.min(nextChunk(remaining), Math.floor((segment.end - cursor) / MINUTES), roomToday);
@@ -216,8 +241,9 @@ export function planWork(input: PlanInput): PlanResult {
     }
 
     if (remaining > 0) {
-      const reason =
-        days.length === 0
+      const reason = limitHit
+        ? `Límite de ${maxBlocks} bloques por plan.`
+        : days.length === 0
           ? `La fecha ${commitment.due_date} es hoy o ya pasó: no queda tiempo antes.`
           : `No cabe todo antes del ${commitment.due_date}: faltan ${Math.round((remaining / 60) * 10) / 10} h.`;
       unscheduled.push({ title: commitment.title, minutes: remaining, reason });

@@ -129,19 +129,26 @@ test("a deadline that is today cannot be planned and says so", () => {
   assert.match(plan.unscheduled[0].reason, /hoy o ya pasó/);
 });
 
-function fakeApi(seed = []) {
+function fakeApi(seed = [], options = {}) {
   const items = [...seed];
+  let created = 0;
   return {
     items,
+    createdItems: () => created,
     async listItems() {
       return items.map((item) => ({ ...item }));
     },
     async listSpaces() {
       return [{ id: "space:entregas", name: "Entregas" }];
     },
+    async listProjects() {
+      return [{ id: "project:software", name: "Software" }];
+    },
     async createItem(input) {
+      created += 1;
+      if (options.failOn && created === options.failOn) throw new Error("falló la API");
       const item = {
-        id: "item:",
+        id: `item:${created}`,
         title: input.title,
         kind: input.kind,
         status: input.status,
@@ -201,4 +208,131 @@ test("plan_blocks validates hours and required fields", () => {
     true,
   );
 });
+
+
+test("the code enforces the 4 h daily cap even if the caller asks for 8", () => {
+  const plan = planWork({
+    now: at(9, 8),
+    commitments: [{ title: "Repasar", due_date: "2026-12-12", hours: 16 }],
+    busy: [],
+    dailyMaxMinutes: 480,
+  });
+  const perDay = new Map();
+  for (const block of plan.blocks) {
+    const key = block.start.toDateString();
+    perDay.set(key, (perDay.get(key) ?? 0) + block.minutes);
+  }
+  for (const minutes of perDay.values()) assert.ok(minutes <= 240, "never more than 4 h of new work per day");
+});
+
+test("one call never creates more than 24 blocks", () => {
+  const plan = planWork({
+    now: at(9, 8),
+    commitments: [{ title: "Plan largo", due_date: "2026-12-31", hours: 60 }],
+    busy: [],
+    dailyMaxMinutes: 240,
+  });
+  assert.equal(plan.blocks.length, 24);
+  assert.ok(plan.unscheduled.some((entry) => /Límite de 24 bloques/.test(entry.reason)));
+});
+
+test("the schema rejects impossible dates", () => {
+  assert.equal(
+    planBlocksArgs.safeParse({ commitments: [{ title: "X", due_date: "2026-02-31", hours: 2 }] }).success,
+    false,
+  );
+  assert.equal(
+    planBlocksArgs.safeParse({ commitments: [{ title: "X", due_date: "2026-12-11", hours: 2 }] }).success,
+    true,
+  );
+  assert.equal(
+    planBlocksArgs.safeParse({ commitments: [{ title: "X", due_date: "2026-12-11", hours: 2 }], daily_max_hours: 8 }).success,
+    false,
+  );
+});
+
+test("a far-away date is rejected before touching the store", async () => {
+  const api = fakeApi();
+  const tool = findTool("plan_blocks");
+  const context = { api, artifacts: {}, now: () => new Date(2026, 11, 9, 9, 0, 0) };
+  for (const due of ["9999-12-31", "2025-12-01"]) {
+    await assert.rejects(
+      () => tool.run({ commitments: [{ title: "X", due_date: due, hours: 2 }] }, context),
+      /entre ayer y dentro de un año|fecha/i,
+    );
+  }
+  assert.equal(api.createdItems(), 0);
+});
+
+test("unknown space or project ids are rejected before creating anything", async () => {
+  const tool = findTool("plan_blocks");
+  const contextFor = () => ({ api: fakeApi(), artifacts: {}, now: () => new Date(2026, 11, 9, 9, 0, 0) });
+  for (const commitment of [
+    { title: "X", due_date: "2026-12-11", hours: 2, space_id: "space:inventado" },
+    { title: "X", due_date: "2026-12-11", hours: 2, project_id: "project:inventado" },
+  ]) {
+    const context = contextFor();
+    await assert.rejects(() => tool.run({ commitments: [commitment] }, context), /no existe/);
+    assert.equal(context.api.createdItems(), 0);
+  }
+});
+
+test("identical commitments are planned once", async () => {
+  const api = fakeApi();
+  const tool = findTool("plan_blocks");
+  const context = { api, artifacts: {}, now: () => new Date(2026, 11, 9, 9, 0, 0) };
+  const result = await tool.run(
+    {
+      commitments: [
+        { title: "Parcial", due_date: "2026-12-11", hours: 2 },
+        { title: "Parcial", due_date: "2026-12-11", hours: 2 },
+      ],
+    },
+    context,
+  );
+  assert.equal(result.ignored_duplicates, 1);
+  assert.equal(result.blocks.length, 1);
+});
+
+
+
+test("an absurd due date is capped instead of freezing the planner", () => {
+  const started = Date.now();
+  const plan = planWork({
+    now: at(9, 8),
+    commitments: [{ title: "Lejano", due_date: "9999-12-31", hours: 2 }],
+    busy: [],
+  });
+  assert.ok(Date.now() - started < 1000);
+  assert.ok(plan.blocks.length >= 1);
+});
+
+test("with no room, the deadline is still created and the message says what is missing", async () => {
+  const api = fakeApi([
+    { id: "busy", title: "Clases", kind: "event", status: "todo", starts_at: "2026-12-10T08:00:00-05:00", ends_at: "2026-12-10T22:00:00-05:00" },
+  ]);
+  const tool = findTool("plan_blocks");
+  const context = { api, artifacts: {}, now: () => new Date(2026, 11, 9, 20, 0, 0) };
+  const result = await tool.run(
+    { commitments: [{ title: "Audiencia", due_date: "2026-12-10", hours: 4 }] },
+    context,
+  );
+  assert.equal(result.commitments[0].created, true);
+  assert.equal(result.unscheduled.length, 1);
+  assert.match(result.message, /Pendientes creados/);
+});
+
+test("a failure while creating blocks reports what was already created", async () => {
+  const api = fakeApi([], { failOn: 2 });
+  const tool = findTool("plan_blocks");
+  const context = { api, artifacts: {}, now: () => new Date(2026, 11, 9, 9, 0, 0) };
+  await assert.rejects(
+    () => tool.run({ commitments: [{ title: "Parcial", due_date: "2026-12-11", hours: 2 }] }, context),
+    /Se crearon los pendientes «Parcial» y 0 bloque/ ,
+  );
+  assert.equal(api.items.length, 1);
+});
+
+
+
 
