@@ -134,7 +134,10 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
       const current = new AbortController();
       controller.current = current;
       const text = prompt.trim();
-      setState((previous) => ({ ...previous, status: "running", error: null, waiting: null }));
+      setState((previous) => ({
+        ...previous, status: "running", steps: [], answer: "", artifacts: {}, error: null, waiting: null,
+      }));
+      const isCurrent = () => controller.current === current && !current.signal.aborted;
 
       // Every model call goes through the queue: one at a time, spaced by the free plan's
       // limits, retried with a wait and resumed where it stopped (T41). The wait is shown.
@@ -149,17 +152,25 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
         ...(limits?.tokensPerDay
           ? { dailyUsage: dailyUsageIn(storage ?? localStorage, formatLocalDate((now ?? (() => new Date()))())) }
           : {}),
-        onWaiting: (info) =>
-          setState((previous) => ({ ...previous, waiting: waitLabel(info) })),
-        onResumed: () =>
-          setState((previous) => (previous.waiting ? { ...previous, waiting: null } : previous)),
+        onWaiting: (info) => {
+          if (isCurrent()) setState((previous) => ({ ...previous, waiting: waitLabel(info) }));
+        },
+        onResumed: () => {
+          if (isCurrent()) setState((previous) => ({ ...previous, waiting: null }));
+        },
       });
 
       // 1. Save the workflow the person just confirmed.
       if (pendingRef.current && CONFIRM.test(text)) {
         const kind = pendingKind.current;
         const workflow = toWorkflow(pendingRef.current, kind);
-        store.save(workflow);
+        try {
+          store.save(workflow);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "No se pudo guardar el flujo.";
+          finish({ status: "error", error: message, answer: message, steps: [], artifacts: {} });
+          return;
+        }
         if (kind === "aprendido" && pendingSignature.current) {
           clearChainAttempt(storage ?? localStorage, profile, pendingSignature.current);
         }
@@ -222,11 +233,13 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
       if (intent !== null) {
         try {
           const draft = await planWorkflow(scheduled, intent, ASSISTANT_TOOLS);
+          if (!isCurrent()) return;
           pendingRef.current = draft;
           pendingKind.current = "escrito";
           pendingSignature.current = null;
           finish({ status: "done", steps: [], answer: preview(draft, "escrito", false), artifacts: {} });
         } catch (error) {
+          if (!isCurrent()) return;
           const message =
             error instanceof Error && error.message
               ? error.message
@@ -295,9 +308,11 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
               },
             });
           },
-          onStep: (step) =>
-            setState((previous) => ({ ...previous, steps: [...previous.steps, step] })),
+          onStep: (step) => {
+            if (isCurrent()) setState((previous) => ({ ...previous, steps: [...previous.steps, step] }));
+          },
         });
+        if (!isCurrent()) return;
 
         const last = result.steps[result.steps.length - 1];
         const usedWorkflow = result.steps.some((step) => step.tool === "run_workflow");
@@ -326,6 +341,7 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
           artifacts: result.artifacts,
         });
       } catch (error) {
+        if (!isCurrent()) return;
         const message =
           error instanceof Error && error.message
             ? error.message
@@ -338,6 +354,9 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
 
   const cancel = useCallback(() => {
     controller.current?.abort();
+    setState((previous) => previous.status === "running" ? {
+      ...previous, status: "idle", waiting: null, answer: "Solicitud cancelada. Los pasos que ya empezaron pueden completarse.",
+    } : previous);
   }, []);
 
   const reset = useCallback(() => {

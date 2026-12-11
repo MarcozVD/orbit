@@ -37,6 +37,13 @@ export interface VoiceTranscript {
   mode: VoiceMode;
 }
 
+interface CaptureSession {
+  mode: VoiceMode;
+  startup: AbortController;
+  recorder?: LiveVoice;
+  finishing?: boolean;
+}
+
 export interface VoiceInput {
   state: VoiceState;
   /** 0–1 microphone level while recording. */
@@ -60,13 +67,11 @@ export function useVoiceInput(options: { transcriber: Transcriber; enabled: bool
   const [partial, setPartial] = useState("");
   const [transcript, setTranscript] = useState<VoiceTranscript | null>(null);
   const [mode, setMode] = useState<VoiceMode | null>(null);
-  const recorder = useRef<LiveVoice | null>(null);
-  const modeRef = useRef<VoiceMode | null>(null);
+  const capture = useRef<CaptureSession | null>(null);
   const timer = useRef<number | null>(null);
   const spoke = useRef(false);
   const quietMs = useRef(0);
   const nonce = useRef(0);
-  const alive = useRef(true);
 
   const clearTimer = () => {
     if (timer.current !== null) {
@@ -76,72 +81,79 @@ export function useVoiceInput(options: { transcriber: Transcriber; enabled: bool
   };
 
   const stop = useCallback(async () => {
-    const active = recorder.current;
-    if (!active) return;
-    const finishedMode = modeRef.current;
-    recorder.current = null;
+    const session = capture.current;
+    if (!session?.recorder || session.finishing) return;
+    session.finishing = true;
     clearTimer();
     setLevel(0);
     setState((current) => nextVoiceState(current, "stop"));
     try {
-      const text = await active.stop();
-      if (!alive.current) return;
+      const text = await session.recorder.stop();
+      if (capture.current !== session) return;
       setPartial("");
       if (!text) {
         setError(assistantText.transcribeFailed);
         setState((current) => nextVoiceState(current, "fail"));
-        modeRef.current = null;
         setMode(null);
         return;
       }
       nonce.current += 1;
-      setTranscript({ text, nonce: nonce.current, mode: finishedMode ?? "dictate" });
+      setTranscript({ text, nonce: nonce.current, mode: session.mode });
       setState((current) => nextVoiceState(current, "done"));
       // Dictation ends with its text; conversation stays open for the next turn.
-      if (finishedMode !== "talk") {
-        modeRef.current = null;
-        setMode(null);
-      }
+      if (session.mode !== "talk") setMode(null);
     } catch (caught) {
-      if (!alive.current) return;
+      if (capture.current !== session) return;
       setPartial("");
       setError(mapVoiceError(caught));
       setState((current) => nextVoiceState(current, "fail"));
-      modeRef.current = null;
       setMode(null);
+    } finally {
+      if (capture.current === session) capture.current = null;
     }
   }, []);
 
   const start = useCallback(
     (next: VoiceMode) => {
-      if (recorder.current) return;
+      if (capture.current) return;
       if (!options.enabled) {
         setError(assistantText.noModel);
         return;
       }
       setError(null);
       setPartial("");
-      modeRef.current = next;
+      const session: CaptureSession = { mode: next, startup: new AbortController() };
+      capture.current = session;
+      setTranscript(null);
       setMode(next);
+      const fail = (caught: unknown) => {
+        if (capture.current !== session) return;
+        capture.current = null;
+        clearTimer();
+        setLevel(0);
+        setPartial("");
+        setError(mapVoiceError(caught));
+        setState((current) => nextVoiceState(current, "fail"));
+        setMode(null);
+      };
       void (async () => {
         try {
           const active = await startLiveVoice({
-            transcribe: (audio) => options.transcriber.transcribe(audio),
+            signal: session.startup.signal,
+            transcribe: (audio, signal) => options.transcriber.transcribe(audio, signal),
             onPartial: (text) => {
-              if (alive.current) {
+              if (capture.current === session) {
                 setPartial(text);
                 setError(null);
               }
             },
-            onChunkError: () => {
-              if (alive.current) setError(assistantText.chunkFailed);
-            },
+            onError: fail,
           });
-          if (!alive.current) {
+          if (capture.current !== session) {
             active.cancel();
             return;
           }
-          recorder.current = active;
+          session.recorder = active;
           spoke.current = false;
           quietMs.current = 0;
           setState((current) => nextVoiceState(current, "start"));
@@ -160,11 +172,7 @@ export function useVoiceInput(options: { transcriber: Transcriber; enabled: bool
             }
           }, TICK_MS);
         } catch (caught) {
-          if (!alive.current) return;
-          setError(mapVoiceError(caught));
-          setState((current) => nextVoiceState(current, "fail"));
-          modeRef.current = null;
-          setMode(null);
+          fail(caught);
         }
       })();
     },
@@ -173,22 +181,23 @@ export function useVoiceInput(options: { transcriber: Transcriber; enabled: bool
 
   const cancel = useCallback(() => {
     clearTimer();
-    recorder.current?.cancel();
-    recorder.current = null;
+    capture.current?.startup.abort();
+    capture.current?.recorder?.cancel();
+    capture.current = null;
     setPartial("");
+    setTranscript(null);
+    setError(null);
     setLevel(0);
     setState("idle");
-    modeRef.current = null;
     setMode(null);
   }, []);
 
   useEffect(() => {
-    alive.current = true;
     return () => {
-      alive.current = false;
       clearTimer();
-      recorder.current?.cancel();
-      recorder.current = null;
+      capture.current?.startup.abort();
+      capture.current?.recorder?.cancel();
+      capture.current = null;
     };
   }, []);
 
