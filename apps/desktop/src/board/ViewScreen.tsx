@@ -29,7 +29,7 @@ import {
   type ViewModule,
 } from "./view-layout.ts";
 import { CalendarAgenda } from "../views/CalendarAgenda.tsx";
-import { CalendarView } from "../views/CalendarView.tsx";
+import { CalendarMonth } from "../views/CalendarMonth.tsx";
 import { InboxView } from "../views/InboxView.tsx";
 import { KanbanView } from "../views/KanbanView.tsx";
 import { ListView } from "../views/ListView.tsx";
@@ -198,7 +198,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
       {tab === "summary" ? <SummaryScreen /> : null}
       {tab === "inbox" ? <InboxView onOpenItem={openItem} /> : null}
       {tab === "agenda" ? <CalendarAgenda /> : null}
-      {tab === "month" ? <CalendarView onOpenItem={openItem} /> : null}
+      {tab === "month" ? <CalendarMonth onOpenDay={() => setTab("agenda")} /> : null}
       {tab === "agents" ? <AgentsModule questionId={focusQuestionId} /> : null}
       {tab === "board" ? <KanbanView spaceId={scope.spaceId ?? null} projectId={scope.projectId ?? null} onOpenItem={openItem} /> : null}
       {tab === "list" ? <ListView projectId={scope.projectId ?? null} spaceId={scope.spaceId ?? null} onClearProject={() => undefined} onOpenItem={openItem} /> : null}
