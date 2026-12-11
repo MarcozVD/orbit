@@ -21,6 +21,10 @@ export const assistantText = {
   micBusy: "El micrófono está en uso por otra aplicación.",
   transcribeFailed: "No se pudo transcribir el audio. Inténtalo de nuevo.",
   chunkFailed: "Se perdió un trozo de lo que dictabas. Si falta algo, repite esa parte.",
+  /** Shown while the provider rate limits the assistant (T41). */
+  waitingRate: "El servicio va lento; espero un momento y sigo…",
+  /** Shown while the queue spaces two calls or a temporary failure is retried. */
+  waitingPace: "Un momento; organizo las llamadas para no pasarme del límite…",
 } as const;
 
 export type AssistantTextKey = keyof typeof assistantText;

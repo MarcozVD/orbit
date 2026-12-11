@@ -8,7 +8,8 @@
  */
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { ArrowUp, CalendarClock, CircleDot, House, Mic, Square, Sunrise } from "lucide-react";
+import { ArrowUp, CalendarClock, CircleDot, House, Mic, Sparkles, Square, Sunrise } from "lucide-react";
+import { AssistantTalkPanel } from "@orbit/ui";
 import { useAssistant } from "../components/AssistantHost.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { clockOf, dueLabel, isoDay } from "../lib/dates.ts";
@@ -51,11 +52,18 @@ export function HomeView() {
     textarea.current?.focus();
   }, []);
 
-  // A finished transcription goes into the composer and is sent, like the chat (T25/T34).
+  // Dictation writes into the composer and never sends; conversation sends (T41).
   const nonce = assistant.voice.transcript?.nonce;
   useEffect(() => {
-    if (!assistant.voice.transcript || !assistant.onSubmit) return;
-    assistant.onSubmit(assistant.voice.transcript.text);
+    const finished = assistant.voice.transcript;
+    if (!finished) return;
+    if (finished.mode === "dictate") {
+      setValue(finished.text);
+      textarea.current?.focus();
+      return;
+    }
+    if (!assistant.onSubmit) return;
+    assistant.onSubmit(finished.text);
     setValue("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nonce]);
@@ -70,6 +78,8 @@ export function HomeView() {
   const today = isoDay(new Date());
   const recording = assistant.voice.state === "recording";
   const busy = assistant.voice.state === "transcribing";
+  const talking = assistant.voice.mode === "talk";
+  const dictating = recording && assistant.voice.mode === "dictate";
 
   return (
     <div className="h-full overflow-auto">
@@ -121,10 +131,22 @@ export function HomeView() {
             }}
           >
             <div className="rounded-card border border-border bg-surface p-3">
+              {talking ? (
+                <AssistantTalkPanel
+                  className="mb-3 border-b border-border pb-3"
+                  orbState={assistant.orbState}
+                  recording={recording}
+                  status={recording ? "Escuchando…" : busy ? "Transcribiendo…" : "Pulsa el orbe para hablar"}
+                  partial={assistant.voice.partial}
+                  waiting={assistant.waiting}
+                  onToggle={() => (recording ? assistant.voice.stop() : assistant.voice.start("talk"))}
+                />
+              ) : null}
               <textarea
                 ref={textarea}
-                value={recording && assistant.voice.partial ? assistant.voice.partial : value}
+                value={talking ? "" : dictating && assistant.voice.partial ? assistant.voice.partial : value}
                 onChange={(event) => setValue(event.target.value)}
+                readOnly={talking}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
@@ -138,27 +160,50 @@ export function HomeView() {
               />
               <div className="mt-2 flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                  {/* Dictar (T41): transcribe into the composer, never sends. */}
                   <button
                     type="button"
-                    onClick={assistant.voice.toggle}
-                    disabled={!assistant.onSubmit || Boolean(assistant.unavailable) || busy}
-                    aria-pressed={recording}
-                    aria-label={recording ? assistantText.stop : "Hablar"}
+                    onClick={() => (dictating ? assistant.voice.stop() : assistant.voice.start("dictate"))}
+                    disabled={!assistant.onSubmit || Boolean(assistant.unavailable) || busy || talking}
+                    aria-pressed={dictating}
+                    aria-label={dictating ? "Detener dictado" : "Dictar"}
+                    title={dictating ? "Detener dictado (no se envía)" : "Dictar: el texto aparece aquí, tú decides cuándo enviar"}
                     className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {recording ? <Square className="size-3.5" /> : <Mic className="size-4" />}
+                    {dictating ? <Square className="size-3.5" /> : <Mic className="size-4" />}
                   </button>
-                  <span className="truncate" role="status">
-                    {recording
-                      ? assistant.voice.partial || assistantText.recording
-                      : busy
-                        ? assistantText.transcribing
-                        : "Micrófono o texto"}
+                  {/* Hablar (T41): conversation mode with the Thinking Orb; same button or Esc exits. */}
+                  <button
+                    type="button"
+                    onClick={() => (talking ? assistant.voice.cancel() : assistant.voice.start("talk"))}
+                    disabled={!assistant.onSubmit || Boolean(assistant.unavailable) || busy || dictating}
+                    aria-pressed={talking}
+                    aria-label={talking ? "Terminar conversación" : "Hablar con el asistente"}
+                    title={talking ? "Terminar conversación (Esc)" : "Hablar con el asistente"}
+                    className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Sparkles className="size-4" />
+                  </button>
+                  <span className="flex min-w-0 items-center gap-1.5 truncate" role="status">
+                    {assistant.waiting ? (
+                      <>
+                        <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden />
+                        <span className="truncate">{assistant.waiting}</span>
+                      </>
+                    ) : talking ? (
+                      recording ? "Escuchando…" : "Hablando con el asistente"
+                    ) : dictating ? (
+                      assistant.voice.partial || assistantText.recording
+                    ) : busy ? (
+                      assistantText.transcribing
+                    ) : (
+                      "Dicta o habla"
+                    )}
                   </span>
                 </div>
                 <button
                   type="submit"
-                  disabled={!assistant.onSubmit || Boolean(assistant.unavailable) || assistant.thinking || value.trim().length === 0}
+                  disabled={!assistant.onSubmit || Boolean(assistant.unavailable) || assistant.thinking || talking || value.trim().length === 0}
                   className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-accent text-accent-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label={assistantText.send}
                 >
@@ -178,7 +223,7 @@ export function HomeView() {
             </p>
           ) : null}
 
-          {assistant.steps.length > 0 || assistant.answer || assistant.error ? (
+          {assistant.steps.length > 0 || assistant.answer || assistant.error || assistant.waiting ? (
             <div aria-live="polite" className="mt-4 space-y-2 rounded-card border border-border bg-surface p-3 text-sm">
               {assistant.steps.length > 0 ? (
                 <ol className="space-y-1 text-xs text-muted-foreground">
@@ -198,6 +243,12 @@ export function HomeView() {
                     </li>
                   ))}
                 </ol>
+              ) : null}
+              {assistant.waiting ? (
+                <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden />
+                  {assistant.waiting}
+                </p>
               ) : null}
               {assistant.error ? (
                 <p role="alert" className="text-danger">

@@ -16,7 +16,11 @@ export interface ChatTransport {
 
 /** Talks to the model through the core bridge, so the key never reaches the webview. */
 export class OrbitChatProvider implements ChatProvider {
-  constructor(private readonly transport: ChatTransport) {}
+  private readonly transport: ChatTransport;
+
+  constructor(transport: ChatTransport) {
+    this.transport = transport;
+  }
 
   async chat(input: {
     messages: ChatMessage[];
@@ -27,6 +31,11 @@ export class OrbitChatProvider implements ChatProvider {
     if (!parsed.success) {
       throw new Error("El modelo devolvió una respuesta que no se pudo interpretar.");
     }
-    return parsed.data.choices[0].message;
+    const message = parsed.data.choices[0].message;
+    // A fallback model answered: carry it to the loop, which tells the person (T41).
+    if (parsed.data.orbit_fallback) {
+      return { ...message, orbit_fallback: parsed.data.orbit_fallback };
+    }
+    return message;
   }
 }
