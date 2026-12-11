@@ -242,8 +242,12 @@
     "profile": {
       "id": "profile:accountant",
       "kind": "accountant",
-      "name": "Contador",
-      "space_ids": [],
+      "name": "Contador público",
+      "space_ids": [
+        "space:clientes-contables",
+        "space:obligaciones",
+        "space:documentos"
+      ],
       "vocabulary": {
         "project": "cliente",
         "item": "obligación",
@@ -252,26 +256,188 @@
       "pre_actions": [],
       "rule_ids": [],
       "default_view": "today",
-      "available": false
+      "available": true
     },
-    "spaces": []
+    "spaces": [
+      {
+        "id": "space:clientes-contables",
+        "profile_id": "profile:accountant",
+        "name": "Clientes",
+        "order": 0,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "id": "space:obligaciones",
+        "profile_id": "profile:accountant",
+        "name": "Obligaciones",
+        "order": 1,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "id": "space:documentos",
+        "profile_id": "profile:accountant",
+        "name": "Documentos",
+        "order": 2,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      }
+    ]
   },
   {
     "profile": {
       "id": "profile:doctor",
       "kind": "custom",
       "name": "Médica",
-      "space_ids": [],
+      "space_ids": [
+        "space:pacientes",
+        "space:agenda-medica",
+        "space:controles"
+      ],
       "vocabulary": {
         "project": "paciente",
-        "item": "tarea",
+        "item": "pendiente",
         "event": "cita"
       },
       "pre_actions": [],
       "rule_ids": [],
       "default_view": "today",
-      "available": false
+      "available": true
     },
-    "spaces": []
+    "spaces": [
+      {
+        "id": "space:pacientes",
+        "profile_id": "profile:doctor",
+        "name": "Pacientes",
+        "order": 0,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "id": "space:agenda-medica",
+        "profile_id": "profile:doctor",
+        "name": "Agenda",
+        "order": 1,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "id": "space:controles",
+        "profile_id": "profile:doctor",
+        "name": "Controles",
+        "order": 2,
+        "columns": [
+          {
+            "id": "col-0",
+            "title": "Pendiente",
+            "status": "todo",
+            "order": 0
+          },
+          {
+            "id": "col-1",
+            "title": "En curso",
+            "status": "in_progress",
+            "order": 1
+          },
+          {
+            "id": "col-2",
+            "title": "Hecho",
+            "status": "done",
+            "order": 2
+          }
+        ]
+      }
+    ]
   }
 ]
