@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AssistantLauncher } from "@orbit/ui";
+import { createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { OrbitApiClient, OrbitChatProvider, useAssistantRun } from "../assistant/index.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
@@ -7,6 +8,19 @@ import { useOrbit } from "../data/OrbitProvider.tsx";
 function Connected({ api, provider, dark }: { api: OrbitApiClient; provider: OrbitChatProvider; dark: boolean }) {
   const { reload } = useOrbit();
   const run = useAssistantRun({ provider, api });
+  const [connected, setConnected] = useState<boolean | null>(null);
+
+  // Is there a model? Asked on mount and again after a failed run (the key may have been set meanwhile).
+  useEffect(() => {
+    let alive = true;
+    void resolveApiConfig()
+      .then((cfg) => createClient(cfg).assistantStatus())
+      .then((s) => alive && setConnected(s.connected))
+      .catch(() => alive && setConnected(null));
+    return () => {
+      alive = false;
+    };
+  }, [run.error]);
 
   // The assistant may have created or changed things: refresh the views when a run ends.
   useEffect(() => {
@@ -17,6 +31,7 @@ function Connected({ api, provider, dark }: { api: OrbitApiClient; provider: Orb
     <AssistantLauncher
       dark={dark}
       thinking={run.status === "running"}
+      unavailable={connected === false ? "Asistente sin conectar · configúralo en Configuración" : undefined}
       onSubmit={(text) => void run.run(text)}
       steps={run.steps.map((s) => ({ id: s.id, label: s.label, status: s.status }))}
       answer={run.answer}
