@@ -1,31 +1,43 @@
 import { useEffect, useRef, useState } from "react";
 import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
-import { Bot, CalendarDays, CreditCard, FolderKanban, Inbox, Layers, Moon, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Settings, Sun, Sunrise, User } from "lucide-react";
+import { Bot, CalendarDays, CreditCard, FolderKanban, Layers, Moon, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Settings, Sun, Sunrise, User, Workflow } from "lucide-react";
+import type { Item } from "@orbit/shared";
 import { insideTauri } from "./api/config.ts";
+import { WorkflowsModule } from "./assistant/WorkflowsModule.tsx";
+import { AgentsView } from "./board/AgentsModule.tsx";
 import { NoticeBridge } from "./board/NoticeBridge.tsx";
 import { SectionBoard, type SectionBoardHandle } from "./board/SectionBoard.tsx";
 import { CATALOG, MODULE_TITLES, isBoardSection, projectOf, spaceOf } from "./board/sections.ts";
 import { AssistantOrb, AssistantProvider } from "./components/AssistantHost.tsx";
+import { ItemSheet } from "./components/ItemSheet.tsx";
 import { NewProjectDialog } from "./components/NewProjectDialog.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
 import { LoadingBlock, gate } from "./components/States.tsx";
 import { TitleBar } from "./components/TitleBar.tsx";
 import { OrbitProvider, useOrbit } from "./data/OrbitProvider.tsx";
 import { t } from "./i18n.ts";
+import { NoticePopover, type NoticePopoverHandle } from "./notify/NoticePopover.tsx";
 import { NoticeHost, useNoticePosition } from "./notify/notify.tsx";
 import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
 
 const DARK_KEY = "orbit.dark";
 
 function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boolean) => void }) {
-  const { phase, offline, profile, profiles, spaces, projects, items, reload, selectProfile } = useOrbit();
+  const { phase, offline, profile, profiles, spaces, projects, reload, selectProfile } = useOrbit();
   const toast = useToast();
   const position = useNoticePosition();
   const board = useRef<SectionBoardHandle | null>(null);
+  const notices = useRef<NoticePopoverHandle | null>(null);
+  const [itemSheet, setItemSheet] = useState<{ item: Item | null } | null>(null);
+  const openItem = (item: Item | null) => setItemSheet({ item });
   const [collapsed, setCollapsed] = useState(false);
   const [section, setSection] = useState("today");
   const [questionId, setQuestionId] = useState<string | undefined>(undefined);
   const go = (target: { section: string; questionId?: string }) => {
+    if (target.section === "inbox") {
+      notices.current?.show();
+      return;
+    }
     setQuestionId(target.questionId);
     setSection(target.section);
   };
@@ -45,14 +57,13 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
       () => toast(t("toast.failed"), "error"),
     );
 
-  const inbox = items.filter((i) => i.status === "backlog" && i.kind !== "time_block").length;
   const orderedSpaces = [...spaces].sort((a, b) => a.order - b.order);
 
   const groups: NavGroupData[] = [
     {
       items: [
         { id: "today", title: t("section.today"), icon: Sunrise },
-        { id: "inbox", title: t("section.inbox"), icon: Inbox, badge: inbox || undefined },
+        { id: "workflows", title: t("section.workflows"), icon: Workflow },
         { id: "calendar", title: t("section.calendar"), icon: CalendarDays },
         { id: "agents", title: t("section.agents"), icon: Bot },
       ],
@@ -105,9 +116,12 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
     );
   }
 
+  const isBoard = section !== "agents" && isBoardSection(section);
   let body: React.ReactNode = null;
   if (blocked) body = <div className="h-full overflow-auto p-4">{blocked}</div>;
-  else if (profile && isBoardSection(section)) body = <SectionBoard key={`${profile.id}:${section}`} section={section} handleRef={board} animateBuild={fresh && section === "today"} focusQuestionId={section === "agents" ? questionId : undefined} />;
+  else if (profile && section === "agents") body = <AgentsView page questionId={questionId} selectedId={itemSheet?.item?.id} openItem={openItem} />;
+  else if (profile && section === "workflows") body = <WorkflowsModule page />;
+  else if (profile && isBoard) body = <SectionBoard key={`${profile.id}:${section}`} section={section} handleRef={board} animateBuild={fresh && section === "today"} />;
   else if (section === "settings") body = <SettingsView dark={dark} onSetDark={onSetDark} />;
   else if (section === "about") body = <AboutView onChangeTrade={() => setChoosing(true)} />;
   else if (section === "account") body = <AccountView />;
@@ -115,7 +129,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   return (
     <>
       <AppShell
-        titleBar={<TitleBar />}
+        titleBar={<TitleBar actions={<NoticePopover handleRef={notices} onOpenItem={openItem} />} />}
         sidebar={
           <div className={`h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${collapsed ? "w-0" : "w-[260px]"}`} inert={collapsed}>
             <SidebarNav
@@ -142,7 +156,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
             <span className="truncate">{profile?.name ?? "Orbit"}</span>
             <span>/</span>
             <span className="truncate text-foreground">{sectionTitle}</span>
-            {!blocked && isBoardSection(section) ? (
+            {!blocked && isBoard ? (
               <div className="ml-auto flex items-center gap-1.5">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -152,7 +166,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuLabel>{t("board.add").toUpperCase()}</DropdownMenuLabel>
-                    {CATALOG.map((key) => (
+                    {CATALOG.filter((key) => key !== "inbox").map((key) => (
                       <DropdownMenuItem key={key} onSelect={() => board.current?.addModule(key)}>
                         {MODULE_TITLES[key]}
                       </DropdownMenuItem>
@@ -176,8 +190,9 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
           setSection(`project:${id}`);
         }}
       />
+      <ItemSheet item={itemSheet?.item ?? null} open={itemSheet !== null} onOpenChange={(open) => { if (!open) setItemSheet(null); }} />
       <AssistantOrb dark={dark} />
-      <NoticeBridge boardRef={board} navigate={go} />
+      <NoticeBridge boardRef={board} navigate={go} section={section} />
       <NoticeHost dark={dark} position={position} titleBar={insideTauri()} />
     </>
   );

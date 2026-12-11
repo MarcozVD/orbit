@@ -37,6 +37,7 @@ export function createWorkflowStore(storage: Storage, profileId: string): Workfl
   const write = (workflows: Workflow[]) => {
     try {
       storage.setItem(key, JSON.stringify(workflows));
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("orbit:workflows"));
     } catch {
       // Quota or private mode: the in-memory list still works for this session.
     }

@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
 import { sileo, Toaster } from "sileo";
 import "sileo/styles.css";
-import { AnswerCards } from "./AnswerCards.tsx";
 import type { Notice } from "./mapping.ts";
 import { positionForWidth, type NoticePosition } from "./position.ts";
-import { WorkflowOffers } from "./WorkflowOffers.tsx";
 
 const MAX_VISIBLE = 3;
 const DEFAULT_MS = 6000;
@@ -93,8 +91,6 @@ export function NoticeHost({ dark, position, titleBar }: { dark: boolean; positi
         theme={dark ? "dark" : "light"}
         offset={{ top: titleBar ? 44 : 12, bottom: 92, right: 16, left: 64 }}
       />
-      <AnswerCards />
-      <WorkflowOffers />
       <LiveRegion />
     </>
   );
