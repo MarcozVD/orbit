@@ -35,6 +35,8 @@
   --warn-soft: #fff1dc;
   --ok: #1d7a4a;
   --ok-soft: #e3f5ec;
+  --scroll-thumb: #c9ccd6;
+  --scroll-thumb-hover: #a9adba;
   --sky-from: #2a5ce6;
   --sky-via: #8eaaf0;
   --sky-to: #ffffff;
@@ -61,6 +63,8 @@
   --warn-soft: #3a2a14;
   --ok: #6fd6a0;
   --ok-soft: #173325;
+  --scroll-thumb: #3a3a41;
+  --scroll-thumb-hover: #4d4d56;
   --sky-from: #2a5ce6;
   --sky-via: #3a4a86;
   --sky-to: #1c1c1f;
@@ -107,6 +111,34 @@
   }
   html { font-size: 14px; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
+/*
+ * Own scrollbars (T32): thin, flat, following the theme (light and dark). The gutter stays reserved
+ * by `.orbit-scroll` in the app, so a bar appearing never changes the width (no shaking).
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-thumb-hover);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .label-mono {
