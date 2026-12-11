@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ASSISTANT_TOOLS, findTool } from "../tools.ts";
+import { runWorkflowArgs } from "../schemas.ts";
 import { runAssistant } from "../loop.ts";
 import { executeWorkflow } from "./execute.ts";
 import {
@@ -161,6 +162,7 @@ test("learning turns dates and titles into variables and keeps the chain signatu
   const learned = draftFromChain(steps, "me notificaron un auto", ASSISTANT_TOOLS);
   assert.equal(learned.name, "Recurso de reposición");
   assert.equal(learned.steps[0].args.title, "{{titulo}}");
+  assert.equal(learned.steps[0].args.space_id, "{{space_id}}");
   assert.equal(learned.steps[1].args.start_date, "{{fecha}}");
   assert.equal(learned.steps[2].args.starts_at, "{{fecha}}T09:00:00-05:00");
 
@@ -172,17 +174,41 @@ test("learning turns dates and titles into variables and keeps the chain signatu
   assert.equal(recordChainAttempt(storage, "p", signature), 1);
 });
 
+test("learning never keeps sensitive literals in the steps", () => {
+  const steps = [
+    {
+      id: "s1",
+      tool: "create_item",
+      label: "Crear",
+      input: {
+        title: "Recurso de reposición",
+        space_id: "space:procesos",
+        description: "Cliente Pérez: diagnóstico reservado",
+        tags: ["Pérez"],
+      },
+      result: {},
+      status: "ok",
+    },
+    { id: "s2", tool: "list_today", label: "Listo", input: {}, result: {}, status: "ok" },
+  ];
+  const learned = draftFromChain(steps, "auto", ASSISTANT_TOOLS);
+  const create = learned.steps.find((step) => step.tool === "create_item");
+  assert.equal(create.args.description, "{{description}}");
+  assert.equal(create.args.space_id, "{{space_id}}");
+  assert.ok(!JSON.stringify(learned).includes("Pérez"), "no client names are stored");
+});
+
 test("executing a workflow validates and runs each step in order", async () => {
   const api = makeApi();
   const workflow = toWorkflow(parseDraft(draft(), ASSISTANT_TOOLS), "escrito", "w1");
-  const missing = await executeWorkflow(workflow, { fecha: "2026-12-10" }, { api, artifacts: {}, now: () => new Date("2026-12-10T08:00:00-05:00") }, ASSISTANT_TOOLS);
+  const missing = await executeWorkflow(workflow, { fecha: "2026-12-10" }, { api, artifacts: {}, now: () => new Date("2026-12-10T08:00:00-05:00"), confirmed: true }, ASSISTANT_TOOLS);
   assert.equal(missing.ok, false);
   assert.match(missing.error, /Faltan datos: \{\{proceso\}\}/);
 
   const run = await executeWorkflow(
     workflow,
     { proceso: "perez", titulo: "Recurso de reposición", fecha: "2026-12-10" },
-    { api, artifacts: {}, now: () => new Date("2026-12-10T08:00:00-05:00") },
+    { api, artifacts: {}, now: () => new Date("2026-12-10T08:00:00-05:00"), confirmed: true },
     ASSISTANT_TOOLS,
   );
   assert.equal(run.ok, true);
@@ -221,7 +247,7 @@ test("invented variable names are normalized and ids come from the earlier steps
   const run = await executeWorkflow(
     toWorkflow(parsed, "escrito", "w2"),
     { proceso: "perez", titulo: "Recurso", fecha: "2026-12-10" },
-    { api, artifacts: {}, now: () => new Date("2026-12-10T08:00:00-05:00") },
+    { api, artifacts: {}, now: () => new Date("2026-12-10T08:00:00-05:00"), confirmed: true },
     ASSISTANT_TOOLS,
   );
   assert.equal(run.ok, true);
@@ -229,7 +255,7 @@ test("invented variable names are normalized and ids come from the earlier steps
   assert.equal(api.calls.createItem[0].project_id, "project:perez");
 });
 
-test("run_workflow asks for confirmation before touching anything", async () => {
+test("run_workflow only proposes and never executes", async () => {
   const storage = new MemoryStorage();
   const store = createWorkflowStore(storage, "p");
   const workflow = toWorkflow(parseDraft(draft(), ASSISTANT_TOOLS), "escrito", "w1");
@@ -239,42 +265,83 @@ test("run_workflow asks for confirmation before touching anything", async () => 
   const context = { api, artifacts: {}, now: () => new Date("2026-12-10T08:00:00-05:00"), workflows: store };
 
   const preview = await tool.run(
-    { workflow_id: "w1", variables: { proceso: "perez", titulo: "Recurso", fecha: "2026-12-10" }, confirm: false },
+    { workflow_id: "w1", variables: { proceso: "perez", titulo: "Recurso", fecha: "2026-12-10" } },
     context,
   );
   assert.equal(preview.requires_confirmation, true);
   const byName = await tool.run(
-    { workflow_id: "Auto notificado", variables: { proceso: "perez", titulo: "Recurso", fecha: "2026-12-10" }, confirm: false },
+    { workflow_id: "Auto notificado", variables: { proceso: "perez", titulo: "Recurso", fecha: "2026-12-10" } },
     context,
   );
   assert.equal(byName.requires_confirmation, true, "the model may send the name instead of the id");
-  assert.equal(api.calls.createItem.length, 0, "nothing runs without confirmation");
+  assert.equal(api.calls.createItem.length, 0, "the tool never executes");
+  assert.equal(store.find("w1").runs, 0);
 
-  const executed = await tool.run(
-    { workflow_id: "w1", variables: { proceso: "perez", titulo: "Recurso", fecha: "2026-12-10" }, confirm: true },
-    context,
-  );
-  assert.equal(executed.ok, true);
-  assert.ok(api.calls.createItem.length > 0);
-  assert.equal(store.find("w1").runs, 1);
+  // The model cannot even ask for execution: there is no confirm field in the schema.
+  assert.equal(runWorkflowArgs.safeParse({ workflow_id: "w1", confirm: true }).success, false);
 });
 
-test("the loop expands a workflow run into its timeline steps", async () => {
+test("executeWorkflow refuses to mutate without the app's confirmation", async () => {
+  const api = makeApi();
+  const workflow = toWorkflow(parseDraft(draft(), ASSISTANT_TOOLS), "escrito", "w1");
+  const variables = { proceso: "perez", titulo: "Recurso", fecha: "2026-12-10" };
+  const context = { api, artifacts: {}, now: () => new Date("2026-12-10T08:00:00-05:00") };
+
+  const blocked = await executeWorkflow(workflow, variables, context, ASSISTANT_TOOLS);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error, /Ejecutar/);
+  assert.equal(api.calls.createItem.length, 0, "nothing is created without the click");
+
+  const allowed = await executeWorkflow(workflow, variables, { ...context, confirmed: true }, ASSISTANT_TOOLS);
+  assert.equal(allowed.ok, true);
+  assert.ok(api.calls.createItem.length > 0);
+});
+
+test("the loop turns run_workflow into a proposal without touching data", async () => {
+  const storage = new MemoryStorage();
+  const store = createWorkflowStore(storage, "p");
+  store.save(toWorkflow(parseDraft(draft(), ASSISTANT_TOOLS), "escrito", "w1"));
+  const api = makeApi();
+  const proposals = [];
+  const provider = {
+    turns: [
+      { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "run_workflow", arguments: JSON.stringify({ workflow_id: "w1", variables: { proceso: "perez", titulo: "Recurso", fecha: "2026-12-10" } }) } }] },
+      { role: "assistant", content: "Preparé el flujo." },
+    ],
+    async chat() {
+      return this.turns.shift();
+    },
+  };
+  const result = await runAssistant({
+    prompt: "ejecuta el flujo",
+    provider,
+    api,
+    workflowStore: store,
+    now: () => new Date("2026-12-10T08:00:00-05:00"),
+    onWorkflowProposal: (proposal) => proposals.push(proposal),
+  });
+  assert.equal(proposals.length, 1);
+  assert.equal(proposals[0].workflow.id, "w1");
+  assert.equal(api.calls.createItem.length, 0, "the proposal does not run steps");
+  assert.ok(!result.steps.some((step) => step.tool === "create_item"));
+});
+
+test("a model that sends confirm:true is rejected before the tool runs", async () => {
   const storage = new MemoryStorage();
   const store = createWorkflowStore(storage, "p");
   store.save(toWorkflow(parseDraft(draft(), ASSISTANT_TOOLS), "escrito", "w1"));
   const api = makeApi();
   const provider = {
     turns: [
-      { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "run_workflow", arguments: JSON.stringify({ workflow_id: "w1", variables: { proceso: "perez", titulo: "Recurso", fecha: "2026-12-10" }, confirm: true }) } }] },
-      { role: "assistant", content: "Ejecuté el flujo." },
+      { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "run_workflow", arguments: JSON.stringify({ workflow_id: "w1", confirm: true }) } }] },
+      { role: "assistant", content: "No pude." },
     ],
     async chat() {
       return this.turns.shift();
     },
   };
-  const result = await runAssistant({ prompt: "ejecuta el flujo", provider, api, workflowStore: store, now: () => new Date("2026-12-10T08:00:00-05:00") });
-  const tools = result.steps.map((step) => step.tool);
-  assert.ok(tools.includes("create_item"), "the sub-steps are visible in the timeline");
-  assert.ok(tools.indexOf("run_workflow") > tools.indexOf("create_item"));
+  const result = await runAssistant({ prompt: "ejecuta", provider, api, workflowStore: store, now: () => new Date("2026-12-10T08:00:00-05:00") });
+  assert.ok(result.steps.some((step) => step.tool === "run_workflow" && step.status === "error"));
+  assert.equal(api.calls.createItem.length, 0);
 });
+

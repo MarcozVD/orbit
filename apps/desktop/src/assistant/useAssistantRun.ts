@@ -15,6 +15,7 @@ import { ASSISTANT_TOOLS } from "./tools.ts";
 import type { AssistantArtifacts, AssistantStep, ChatProvider } from "./types.ts";
 import { planWorkflow, createIntent } from "./workflows/plan.ts";
 import { clearChainAttempt, chainSignature, draftFromChain, recordChainAttempt } from "./workflows/learn.ts";
+import { executeWorkflow } from "./workflows/execute.ts";
 import {
   savedSteps,
   toWorkflow,
@@ -23,6 +24,7 @@ import {
   type WorkflowDraft,
 } from "./workflows/model.ts";
 import { createWorkflowStore, type WorkflowStore } from "./workflows/store.ts";
+import { addWorkflowOffer } from "../notify/pending.ts";
 
 export type AssistantStatus = "idle" | "running" | "done" | "error";
 
@@ -184,7 +186,6 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
 
       // 4. A normal run; afterwards, offer to learn the chain.
       try {
-        const confirmed = /^(sí|si|dale|confirmo|adelante)\b[,\s]/i.test(text);
         const result = await runAssistant({
           prompt,
           provider,
@@ -193,8 +194,45 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
           now,
           signal: current.signal,
           workflowStore: store,
-          confirmed,
           spaces,
+          onWorkflowProposal: (proposal) => {
+            const workflow = store.find(proposal.workflow.id);
+            if (!workflow) return;
+            addWorkflowOffer({
+              id: workflow.id,
+              name: workflow.name,
+              steps: proposal.steps.map((step) => step.label),
+              variables: proposal.variables,
+              values: proposal.values,
+              onExecute: async (values) => {
+                const run = await executeWorkflow(
+                  workflow,
+                  values,
+                  { api, artifacts: {}, now: now ?? (() => new Date()), workflows: store, confirmed: true },
+                  ASSISTANT_TOOLS,
+                );
+                if (!run.ok) throw new Error(run.error ?? "El flujo no se pudo completar.");
+                store.incrementRuns(workflow.id);
+                setState((previous) => ({
+                  ...previous,
+                  status: "done",
+                  steps: run.steps.map((step, index) => ({
+                    id: `flow-${workflow.id}-${index}`,
+                    tool: step.tool,
+                    label: step.label,
+                    input: step.input,
+                    result: step.error ?? step.result,
+                    status: step.status,
+                  })),
+                  answer: `Ejecuté «${workflow.name}» (${run.steps.length} pasos).`,
+                  error: null,
+                  artifacts: {},
+                  workflows: store.list(),
+                }));
+                window.dispatchEvent(new Event("orbit:refresh"));
+              },
+            });
+          },
           onStep: (step) =>
             setState((previous) => ({ ...previous, steps: [...previous.steps, step] })),
         });

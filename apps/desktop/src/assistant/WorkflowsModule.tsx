@@ -39,7 +39,7 @@ function WorkflowCard({ workflow, store, onChanged }: { workflow: Workflow; stor
       const result = await executeWorkflow(
         workflow,
         values,
-        { api, artifacts: {}, now: () => new Date() },
+        { api, artifacts: {}, now: () => new Date(), confirmed: true },
         ASSISTANT_TOOLS,
       );
       if (result.ok) store.incrementRuns(workflow.id);

@@ -23,6 +23,19 @@ export function chainSignature(steps: AssistantStep[]): string {
   return successfulChain(steps).join(">");
 }
 
+const SAFE_LITERAL_KEYS = new Set(["rule_id", "kind", "unit", "calendar", "priority", "status"]);
+const ID_VARIABLES: Record<string, string> = {
+  space_id: "space_id",
+  project_id: "project_id",
+  item_id: "item_id",
+  calculation_id: "calculation_id",
+};
+
+function variableName(key: string): string {
+  const name = key.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 24);
+  return name === "" ? "texto" : name;
+}
+
 function variableize(value: unknown, key: string): unknown {
   if (typeof value === "string") {
     if (value.includes("{{")) return value;
@@ -31,7 +44,10 @@ function variableize(value: unknown, key: string): unknown {
     if (dateTime) return `{{fecha}}${dateTime[2]}`;
     if (key === "title") return "{{titulo}}";
     if (key === "query") return "{{proceso}}";
-    return value;
+    // Literals that carry no personal data can stay; ids and free text never do (T24b).
+    if (SAFE_LITERAL_KEYS.has(key)) return value;
+    if (ID_VARIABLES[key]) return `{{${ID_VARIABLES[key]}}}`;
+    return `{{${variableName(key)}}}`;
   }
   if (Array.isArray(value)) return value.map((item) => variableize(item, key));
   if (value && typeof value === "object") {

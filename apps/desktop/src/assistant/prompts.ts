@@ -14,8 +14,6 @@ export interface SystemPromptOptions {
   vocabulary?: { project?: string; item?: string; event?: string };
   /** Saved workflows of the profile (T24), so the model can offer `run_workflow`. */
   workflows?: Array<{ id: string; name: string; trigger: string }>;
-  /** The person just said yes to an execution: the model may call run_workflow with confirm. */
-  confirmed?: boolean;
   /** Spaces of the active profile, so the model can pick a `space_id` without asking. */
   spaces?: Array<{ id: string; name: string }>;
 }
@@ -37,8 +35,8 @@ export function buildSystemPrompt(options: SystemPromptOptions): string {
     `- Creas la ${itemWord} con create_item. Si ya calculaste el vencimiento, la fecha se adjunta sola.`,
     "- Antes de un vencimiento, propones y creas un bloque de trabajo con schedule_block, anterior a la fecha límite.",
     "- Si la persona pide que le avises («avísame en 2 minutos», «recuérdame mañana a las 8»), usas schedule_reminder: in_minutes cuando diga un rato, o at con fecha y hora exactas.",
-    "- Si el pedido encaja con un flujo guardado, usas run_workflow: primero con confirm:false para mostrar el plan y pedir permiso; cuando la persona diga que sí, lo llamas con confirm:true y las variables que falten.",
-    "- Si la persona nombra un flujo guardado, ejecútalo con run_workflow usando su id de la lista; no repitas sus pasos a mano.",
+    "- Si el pedido encaja con un flujo guardado, usas run_workflow con las variables: la app muestra una tarjeta y la persona pulsa «Ejecutar». No ejecutes el flujo tú ni pidas confirmación por texto.",
+    "- Si la persona nombra un flujo guardado, propónlo con run_workflow usando su id de la lista; no repitas sus pasos a mano.",
     "- Si falta un dato imprescindible (el espacio o la fecha), preguntas en texto en vez de inventarlo.",
     "- Si falta el espacio, usa list_spaces y elige el que corresponda antes de preguntar.",
     ...(options.spaces && options.spaces.length > 0
@@ -55,11 +53,6 @@ export function buildSystemPrompt(options: SystemPromptOptions): string {
           .map((workflow) => `- id: ${workflow.id} · nombre: ${workflow.name} · «${workflow.trigger}»`)
           .join("\n")}`
       : "No hay flujos guardados todavía.",
-    ...(options.confirmed
-      ? [
-          "La persona acaba de confirmar una ejecución: llama a run_workflow con confirm:true (no vuelvas a pedir permiso).",
-        ]
-      : []),
     "",
     "Cuando termines, resume en español qué quedó creado.",
   ].join("\n");

@@ -90,11 +90,10 @@ export const scheduleReminderArgs = z
     "Indica la hora del recordatorio o dentro de cuántos minutos.",
   );
 
-/** `run_workflow` arguments (T24): a saved workflow, its variables and the confirmation flag. */
+/** `run_workflow` arguments (T24): a saved workflow plus the values its variables need. */
 export const runWorkflowArgs = z.strictObject({
   workflow_id: z.string().min(1),
   variables: z.record(z.string(), z.string()).optional(),
-  confirm: z.boolean().optional(),
 });
 
 /** `list_today` arguments: nothing to ask, the server decides what "today" means. */
