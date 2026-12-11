@@ -5,7 +5,18 @@ import { navigateArgs } from "./schemas.ts";
 import { findTool } from "./tools.ts";
 import { lastNavigation, requestNavigation, subscribeNavigation } from "./navigation.ts";
 
-const context = { api: {}, artifacts: {}, now: () => new Date("2026-12-11T09:00:00-05:00") };
+const api = {
+  async listItems() {
+    return [{ id: "item:9" }];
+  },
+  async listSpaces() {
+    return [{ id: "space:procesos" }];
+  },
+  async listProjects() {
+    return [{ id: "project:perez" }];
+  },
+};
+const context = { api, artifacts: {}, now: () => new Date("2026-12-11T09:00:00-05:00") };
 
 test("navigate is a read-only tool that moves the app and can highlight an item", async () => {
   const navigate = findTool("navigate");
@@ -44,5 +55,20 @@ test("the last target stays for a view that mounts after the switch", () => {
   assert.equal(lastNavigation().section, "settings");
   requestNavigation("home");
   assert.equal(lastNavigation().section, "home");
+});
+
+
+test("an unknown id falls back to Inicio instead of an empty view", async () => {
+  const navigate = findTool("navigate");
+  for (const args of [
+    { view: "espacio", space_id: "space:inventado" },
+    { view: "proyecto", project_id: "project:inventado" },
+    { view: "calendario", item_id: "item:inventado" },
+  ]) {
+    const result = await navigate.run(args, context);
+    assert.equal(result.section, "home");
+    assert.match(result.spoken, /volví al inicio/);
+    assert.equal(lastNavigation().section, "home");
+  }
 });
 
