@@ -50,3 +50,5 @@ export {
 } from "./ui/sidebar";
 export { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent, type ChartConfig } from "./ui/chart";
 export { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
+export { ContactCard, type ContactCardProps, type ContactInfoProps } from "./components/contact-card";
+export { PricingSection, type PricingPlan } from "./components/pricing-section";
