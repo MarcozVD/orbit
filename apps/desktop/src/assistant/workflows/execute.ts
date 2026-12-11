@@ -45,7 +45,8 @@ export async function executeWorkflow(
       return { ok: false, steps: done, error: `Paso no permitido: ${step.tool}.` };
     }
     // The model never sets `confirmed`: only the app's "Ejecutar" button does (T24b/T30).
-    if (tool.mutates && context.confirmed !== true) {
+    // Fail closed: a tool that does not declare `mutates` (for example a JS caller) may write.
+    if (tool.mutates !== false && context.confirmed !== true) {
       return {
         ok: false,
         steps: done,

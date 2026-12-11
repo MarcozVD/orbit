@@ -292,6 +292,41 @@ test("a new mutating tool is blocked without the click, even if no list knows it
   assert.equal(runs, 1);
 });
 
+test("a tool that forgets to declare mutates is blocked (fail closed)", async () => {
+  let runs = 0;
+  const unmarked = {
+    name: "write_unmarked",
+    label: "Escribe sin marca",
+    description: "Herramienta de prueba sin la bandera mutates, como la vería un llamador en JS.",
+    parameters: {},
+    schema: z.object({}),
+    async run() {
+      runs += 1;
+      return { written: true };
+    },
+  };
+  const workflow = {
+    id: "w-unmarked",
+    name: "Sin marca",
+    trigger: "escribe sin marca",
+    steps: [{ tool: "write_unmarked", args: {} }],
+    createdFrom: "escrito",
+    runs: 0,
+  };
+  const api = makeApi();
+  const context = { api, artifacts: {}, now: () => new Date("2026-12-10T08:00:00-05:00") };
+  const tools = [...ASSISTANT_TOOLS, unmarked];
+
+  const blocked = await executeWorkflow(workflow, {}, context, tools);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error, /Ejecutar/);
+  assert.equal(runs, 0, "an undeclared tool must not run without the click");
+
+  const allowed = await executeWorkflow(workflow, {}, { ...context, confirmed: true }, tools);
+  assert.equal(allowed.ok, true);
+  assert.equal(runs, 1);
+});
+
 test("run_workflow only proposes and never executes", async () => {
   const storage = new MemoryStorage();
   const store = createWorkflowStore(storage, "p");

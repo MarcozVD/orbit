@@ -507,6 +507,3 @@ export function toolDefinitions(tools: AssistantTool[] = ASSISTANT_TOOLS): ToolD
     },
   }));
 }
-
-
-
