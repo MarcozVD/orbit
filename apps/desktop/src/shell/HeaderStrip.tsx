@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 import { Button, SidebarTrigger, cn } from "@orbit/ui";
 import { insideTauri } from "../api/config.ts";
 import { t } from "../i18n.ts";
 import { WindowControls } from "./WindowControls.tsx";
+import { GLOW_EVENT } from "./nudge.ts";
 
 export interface HeaderStripProps {
   /** Small line above the title: profile or space. */
@@ -27,6 +28,21 @@ export interface HeaderStripProps {
  */
 export function HeaderStrip({ trail, title, actions, assistantOpen, onToggleAssistant, notices, minimal = false }: HeaderStripProps) {
   const drag = insideTauri() ? { "data-tauri-drag-region": true } : {};
+  // T50 Q29: the assistant button glows for a moment when a manual action is offered to it.
+  const [glow, setGlow] = useState(false);
+  useEffect(() => {
+    let timer: number | undefined;
+    const on = () => {
+      setGlow(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setGlow(false), 6000);
+    };
+    window.addEventListener(GLOW_EVENT, on);
+    return () => {
+      window.removeEventListener(GLOW_EVENT, on);
+      window.clearTimeout(timer);
+    };
+  }, []);
   return (
     <header className="flex h-12 shrink-0 select-none items-stretch border-b border-border" data-testid="topbar" {...drag}>
       <div className="flex min-w-0 flex-1 items-center gap-2 pl-3" {...drag}>
@@ -52,7 +68,7 @@ export function HeaderStrip({ trail, title, actions, assistantOpen, onToggleAssi
               onClick={onToggleAssistant}
               aria-pressed={assistantOpen}
               aria-label={assistantOpen ? t("assistant.close") : t("assistant.open")}
-              className={cn("gap-1.5 text-[13px]", !assistantOpen && "text-muted-foreground")}
+              className={cn("gap-1.5 text-[13px]", !assistantOpen && !glow && "text-muted-foreground", glow && "assistant-glow text-foreground")}
               data-testid="assistant-toggle"
             >
               <Sparkles />

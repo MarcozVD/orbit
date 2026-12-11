@@ -32,7 +32,7 @@ export { ScrollArea } from "./ui/scroll-area";
 export { Popover, PopoverTrigger, PopoverContent } from "./ui/popover";
 export { Label } from "./ui/label";
 export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "./ui/table";
-export { ToastProvider, useToast } from "./components/toast";
+export { ToastProvider, useToast, offerToast } from "./components/toast";
 // Orbit's own pieces (kept): shell, Today, assistant, 21st.dev components.
 export { GetStartedButton } from "./components/get-started-button";
 export { DayPlan } from "./today/DayPlan";

@@ -3,6 +3,7 @@ import type { Calculation, Item, ItemKind, ItemPriority, ItemStatus } from "@orb
 import { Button, DeadlineExplanation, Input, Select, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Textarea, useToast } from "@orbit/ui";
 import { Calculator, Trash2 } from "lucide-react";
 import { ApiError } from "../api/client.ts";
+import { nudgeManual } from "../shell/nudge.ts";
 import type { CreateItem } from "../api/types.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t, tDynamic } from "../i18n.ts";
@@ -125,6 +126,7 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
       if (item) {
         await updateItem(item.id, fields);
         toast(t("toast.saved"));
+        nudgeManual("edit");
       } else {
         const input: CreateItem = {
           ...fields,
@@ -138,6 +140,7 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
         };
         await createItem(input);
         toast(t("toast.created"));
+        nudgeManual("create");
       }
       onDone();
     } catch (error) {
@@ -172,7 +175,7 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
               {problem}
             </p>
           ) : null}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @5xl:grid-cols-6">
             <Field label={t("item.kind")}>
               <Select value={kind} onChange={(e) => setKind(e.target.value as ItemKind)}>
                 {KINDS.map((k) => (

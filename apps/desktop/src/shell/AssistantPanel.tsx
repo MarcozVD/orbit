@@ -9,7 +9,8 @@ import type { ConversationTurn } from "../lib/conversation.ts";
 import { isComposerSubmit } from "../lib/keyboard.ts";
 import { buildHomeBrief } from "../views/home.ts";
 
-import { claimVoice, ownsVoice, registerInline, takesTranscript } from "./conversation.ts";
+import { claimVoice, ownsVoice, takesTranscript } from "./conversation.ts";
+import { PREFILL_EVENT } from "./nudge.ts";
 
 type Step = { id: string; label: string; status: "running" | "ok" | "error" };
 
@@ -147,7 +148,7 @@ type Variant = "panel" | "hero";
  * The conversation with the assistant (T42 Q6/Q21, T50 Q22–Q25). One conversation, two shapes:
  * - `panel`: docked on the right, list on top and the composer (or the talk stage) at the foot.
  * - `hero`: the centre of Inicio, a large composer with trade templates. The answer goes to the side
- *   panel (`answerIn="panel"`) or to a floating card under the box (`"card"`), never pushing the page.
+ *   panel, never pushing the page (T50 Q23: the persona compared it with a card under the box).
  */
 export function AssistantConversation({
   variant,
@@ -158,7 +159,6 @@ export function AssistantConversation({
   context,
   aside,
   suggestions: given,
-  answerIn = "panel",
 }: {
   variant: Variant;
   dark: boolean;
@@ -169,14 +169,12 @@ export function AssistantConversation({
   context?: string;
   aside?: ReactNode;
   suggestions?: Suggestion[];
-  answerIn?: "panel" | "card";
 }) {
   const assistant = useAssistant();
   const { items, projects, spaces, profile } = useOrbit();
   const [value, setValue] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
-  const [cardOpen, setCardOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -184,7 +182,6 @@ export function AssistantConversation({
   const brief = buildHomeBrief({ name: window.localStorage.getItem("orbit.name"), now: new Date(), items, projects, spaces, vocabulary: profile?.vocabulary });
   const suggestions = given ?? brief.suggestions;
   const hero = variant === "hero";
-  const card = hero && answerIn === "card";
 
   const recording = assistant.voice.state === "recording";
   const transcribing = assistant.voice.state === "transcribing";
@@ -223,8 +220,7 @@ export function AssistantConversation({
     }
     setNotice(null);
     setValue("");
-    if (hero && answerIn === "panel") window.dispatchEvent(new Event(ASSISTANT_OPEN_EVENT));
-    if (card) setCardOpen(true);
+    if (hero) window.dispatchEvent(new Event(ASSISTANT_OPEN_EVENT));
   };
 
   const startVoice = (mode: "dictate" | "talk") => {
@@ -237,10 +233,11 @@ export function AssistantConversation({
     claimVoice(mode === "talk" ? "talk" : variant);
     setWriting(false);
     if (mode === "talk") {
-      if (hero && answerIn === "panel") window.dispatchEvent(new Event(ASSISTANT_OPEN_EVENT));
-      if (card) setCardOpen(true);
-      // Talk mode lives where the conversation is shown; the box on Inicio hands it over.
-      if (hero && answerIn === "panel") claimVoice("panel");
+      // Talk mode lives where the conversation is shown: the box on Inicio hands it to the panel.
+      if (hero) {
+        window.dispatchEvent(new Event(ASSISTANT_OPEN_EVENT));
+        claimVoice("panel");
+      }
     }
     assistant.voice.start(mode);
   };
@@ -259,7 +256,23 @@ export function AssistantConversation({
     window.setTimeout(() => textarea.current?.focus({ preventScroll: true }), 0);
   };
 
-  useEffect(() => (card ? registerInline(variant) : undefined), [card, variant]);
+  // "Probar" on the "also with the assistant" notice (T50 Q29) leaves a start of the request here.
+  useEffect(() => {
+    if (variant !== "panel") return;
+    const onPrefill = (event: Event) => {
+      const text = (event as CustomEvent<{ text?: string }>).detail?.text;
+      if (!text) return;
+      setWriting(true);
+      setValue(text);
+      window.setTimeout(() => {
+        const el = textarea.current;
+        el?.focus({ preventScroll: true });
+        el?.setSelectionRange(text.length, text.length);
+      }, 0);
+    };
+    window.addEventListener(PREFILL_EVENT, onPrefill);
+    return () => window.removeEventListener(PREFILL_EVENT, onPrefill);
+  }, [variant]);
 
   useEffect(() => {
     if (variant === "panel" && open) window.setTimeout(() => textarea.current?.focus({ preventScroll: true }), 240);
@@ -276,25 +289,24 @@ export function AssistantConversation({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nonce]);
 
-  // Esc leaves talk mode first, then closes the panel or the card.
+  // Esc leaves talk mode first, then closes the panel.
   useEffect(() => {
-    if (!(variant === "panel" ? open : cardOpen)) return;
+    if (variant !== "panel" || !open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (talkActive) assistant.cancel();
-      else if (variant === "panel") onClose?.();
-      else setCardOpen(false);
+      else onClose?.();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, cardOpen, talkActive, assistant, onClose, variant]);
+  }, [open, talkActive, assistant, onClose, variant]);
 
   // Keep the latest turn in sight inside its own scroll box; the page itself never moves.
   const turnCount = assistant.turns.length + (assistant.active ? 1 : 0);
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [turnCount, assistant.steps.length, assistant.answer, cardOpen]);
+  }, [turnCount, assistant.steps.length, assistant.answer]);
 
   const status = assistant.waiting ?? (assistant.speaking ? "Hablando" : recording ? assistantText.recording : assistant.thinking ? t("assistant.working") : assistant.unavailable ? assistant.unavailable : t("assistant.idle"));
 
@@ -437,7 +449,7 @@ export function AssistantConversation({
 
   if (hero) {
     return (
-      <section aria-label={t("assistant.title")} className="relative space-y-3" data-testid="assistant-hero">
+      <section aria-label={t("assistant.title")} className="space-y-3" data-testid="assistant-hero">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
             {greeting ? <h1 className="text-[28px] font-semibold leading-tight tracking-tight">{greeting}</h1> : null}
@@ -448,26 +460,6 @@ export function AssistantConversation({
         {composer}
         {chips}
         <p className="text-[11px] leading-relaxed text-muted-foreground">{assistantText.privacyNotice}</p>
-        {card && (cardOpen || talkView) ? (
-          <div
-            className="panel absolute inset-x-0 top-full z-30 mt-2 flex max-h-[min(440px,60vh)] flex-col shadow-xl"
-            role="region"
-            aria-label="Respuesta del asistente"
-            data-testid="assistant-card"
-          >
-            <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-              <p className="text-xs font-medium text-muted-foreground" role="status">{status}</p>
-              <Button type="button" variant="ghost" size="icon-sm" onClick={() => (talkActive ? assistant.cancel() : null, setCardOpen(false))} aria-label="Ocultar respuesta">
-                <X />
-              </Button>
-            </div>
-            <div ref={scroller} className="orbit-scroll min-h-0 flex-1 space-y-4 px-4 py-3">
-              {talkView ? <TalkStage compact onWrite={leaveTalk} /> : null}
-              {list ?? <p className="text-[13px] text-muted-foreground">{t("assistant.hint")}</p>}
-              {historyTools}
-            </div>
-          </div>
-        ) : null}
       </section>
     );
   }

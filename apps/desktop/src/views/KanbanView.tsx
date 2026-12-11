@@ -8,6 +8,7 @@ import { SpaceChips } from "../components/SpaceChips.tsx";
 import { useBoard } from "../board/BoardContext.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { groupByColumn } from "../lib/board.ts";
+import { nudgeManual } from "../shell/nudge.ts";
 import { t } from "../i18n.ts";
 
 interface Props {
@@ -34,6 +35,8 @@ function DraggableCard({ item, today, projectName, onOpen, selected }: { item: I
 
 const DOT: Record<ItemStatus, string> = { backlog: "bg-muted-foreground", todo: "bg-foreground", in_progress: "bg-warn", blocked: "bg-danger", done: "bg-ok", cancelled: "bg-muted-foreground" };
 
+const LANE_LIMIT = 5;
+
 /** A column: a status dot, the name, a count and the cards below; the lane is pressed in, the cards sit on it (T42 Q2). */
 function Lane({ status, title, count, children }: { status: ItemStatus; title: string; count: number; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -59,6 +62,10 @@ export function KanbanView({ spaceId, projectId = null, onOpenItem }: Props) {
   const { selectedId } = useBoard();
   const [selected, setSelected] = useState<string | null>(spaceId);
   const [dragging, setDragging] = useState<Item | null>(null);
+  // T50: at most five cards per column; the rest one click away. The selected card always shows.
+  const [openLanes, setOpenLanes] = useState<Record<string, boolean>>({});
+  const visible = (lane: string, list: Item[]) =>
+    openLanes[lane] || list.length <= LANE_LIMIT ? list : list.filter((item, i) => i < LANE_LIMIT || item.id === selectedId);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   useEffect(() => setSelected(spaceId), [spaceId]);
@@ -79,7 +86,10 @@ export function KanbanView({ spaceId, projectId = null, onOpenItem }: Props) {
     const target = e.over?.id as ItemStatus | undefined;
     if (!item || !target || item.status === target) return;
     moveItem(item.id, target).then(
-      () => toast(t("toast.moved")),
+      () => {
+        toast(t("toast.moved"));
+        nudgeManual("move");
+      },
       () => toast(t("toast.failed"), "error"),
     );
   };
@@ -100,7 +110,7 @@ export function KanbanView({ spaceId, projectId = null, onOpenItem }: Props) {
           {lanes.map(({ column, items: laneItems }) => (
             <Lane key={column.id} status={column.status} title={column.title} count={laneItems.length}>
               {laneItems.length === 0 ? <p className="rounded-control border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{t("board.empty")}</p> : null}
-              {laneItems.map((item) => (
+              {visible(column.id, laneItems).map((item) => (
                 <DraggableCard
                   key={item.id}
                   item={item}
@@ -110,6 +120,16 @@ export function KanbanView({ spaceId, projectId = null, onOpenItem }: Props) {
                   selected={selectedId === item.id}
                 />
               ))}
+              {laneItems.length > LANE_LIMIT ? (
+                <button
+                  type="button"
+                  onClick={() => setOpenLanes((prev) => ({ ...prev, [column.id]: !prev[column.id] }))}
+                  className="cursor-pointer rounded-control border border-dashed border-border px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  aria-expanded={Boolean(openLanes[column.id])}
+                >
+                  {openLanes[column.id] ? t("board.showLess") : t("board.showMore").replace("{n}", String(laneItems.length - LANE_LIMIT))}
+                </button>
+              ) : null}
             </Lane>
           ))}
         </div>

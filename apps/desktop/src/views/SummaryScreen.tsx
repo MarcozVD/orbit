@@ -9,6 +9,7 @@ import { isUndated } from "../lib/stage.ts";
 import { buildStats } from "../lib/summary.ts";
 import { DueModule, PlanModule } from "../board/modules.tsx";
 import { useBoard } from "../board/BoardContext.tsx";
+import { nudgeManual } from "../shell/nudge.ts";
 
 /** One figure of the strip: label above, number below; no box of its own (T50 Q26, less noise). */
 function StatCell({ label, value, icon: Icon }: { label: string; value: number; icon: ComponentType<{ className?: string; strokeWidth?: number }> }) {
@@ -66,7 +67,10 @@ function Undated() {
   ];
   const set = (item: Item, date: string) =>
     updateItem(item.id, { due_date: date }).then(
-      () => toast(t("undated.saved")),
+      () => {
+        toast(t("undated.saved"));
+        nudgeManual("date");
+      },
       () => toast(t("toast.failed"), "error"),
     );
   if (rows.length === 0) return <p className="px-1 py-2 text-[13px] text-muted-foreground">{t("undated.empty")}</p>;

@@ -7,6 +7,7 @@ import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
 import { AnswerCards } from "../notify/AnswerCards.tsx";
 import { usePendingNotices, useWorkflowOffers } from "../notify/pending.ts";
+import { nudgeManual } from "../shell/nudge.ts";
 import { WorkflowOffers } from "../notify/WorkflowOffers.tsx";
 
 /** Inbox = everything that arrived and is still in `backlog`, waiting to be planned. */
@@ -55,7 +56,10 @@ export function InboxView({ onOpenItem, compact = false }: { onOpenItem: (item: 
                 size={compact ? "sm" : undefined}
                 onClick={() =>
                   moveItem(i.id, "todo").then(
-                    () => toast(t("toast.moved")),
+                    () => {
+                      toast(t("toast.moved"));
+                      nudgeManual("move");
+                    },
                     () => toast(t("toast.failed"), "error"),
                   )
                 }

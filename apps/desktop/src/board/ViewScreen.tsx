@@ -186,7 +186,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
           <h2 className="min-w-0 truncate text-sm font-semibold">{title}</h2>
           <ModuleMenu title={title} size={m.size} canUp={at > 0} canDown={at < group.length - 1} onSize={(s) => update((p) => resizeViewModule(p, m.id, s))} onMove={(d) => update((p) => moveViewModule(p, m.id, d))} onRemove={() => update((p) => removeViewModule(p, m.id))} />
         </header>
-        <div className="orbit-panel orbit-scroll min-h-0 flex-1 p-3" data-module={m.params.module}>
+        <div className="orbit-panel orbit-scroll @container min-h-0 flex-1 p-3" data-module={m.params.module}>
           <ModuleBody params={m.params} />
         </div>
       </section>
@@ -229,14 +229,18 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
             ) : null}
           </div>
         </div>
-        <div className={`grid items-start gap-4 ${side.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
+        {/* The side column only when there is room for it (T50): with the assistant panel open the view
+            narrows, so Detail and the other side blocks go under the main content, full width. */}
+        <div className="@container">
+        <div className={`grid items-start gap-4 ${side.length > 0 ? "@min-[1100px]:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
           <div className="flex min-w-0 flex-col gap-4">
-            <section className="min-h-[420px]" aria-label="Contenido" data-reveal>
+            <section className="min-h-[260px]" aria-label="Contenido" data-reveal>
               {main}
             </section>
             {bottom.map(renderModule)}
           </div>
-          {side.length > 0 ? <aside className="flex flex-col gap-4">{side.map(renderModule)}</aside> : null}
+          {side.length > 0 ? <aside className="flex min-w-0 flex-col gap-4">{side.map(renderModule)}</aside> : null}
+        </div>
         </div>
       </div>
       <ItemSheet open={sheet.open} onOpenChange={(open) => setSheet((s) => ({ ...s, open }))} item={null} defaults={sheet.defaults} />

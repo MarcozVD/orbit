@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, SidebarInset, SidebarProvider, ToastProvider, TooltipProvider, useToast } from "@orbit/ui";
+import { Button, offerToast, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, SidebarInset, SidebarProvider, ToastProvider, TooltipProvider, useToast } from "@orbit/ui";
 import { MoreHorizontal, RotateCcw } from "lucide-react";
 import type { Item } from "@orbit/shared";
 import { subscribeNavigation } from "./assistant/navigation.ts";
@@ -23,13 +23,14 @@ import { NoticePopover, type NoticePopoverHandle } from "./notify/NoticePopover.
 import { NoticeHost, useNoticePosition } from "./notify/notify.tsx";
 import { CommandPalette } from "./shell/CommandPalette.tsx";
 import { Kiosk } from "./shell/Kiosk.tsx";
-import { arrive, fadeTheme, slideWidth } from "./motion/index.ts";
+import { arrive, slideWidth, switchTheme } from "./motion/index.ts";
 import { ViewTransition } from "./motion/ViewTransition.tsx";
 import { AppSidebar } from "./shell/AppSidebar.tsx";
 import { AssistantPanel } from "./shell/AssistantPanel.tsx";
 import { HeaderStrip } from "./shell/HeaderStrip.tsx";
 import { StageChip, useStage } from "./shell/useStage.tsx";
 import { hasInlineSurface } from "./shell/conversation.ts";
+import { GLOW_EVENT, NUDGE_EVENT, NUDGE_PROMPT, PREFILL_EVENT, neverNudge, type ManualAction } from "./shell/nudge.ts";
 import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
 import { HomeView } from "./views/HomeView.tsx";
 
@@ -151,9 +152,34 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
     window.addEventListener(ASSISTANT_OPEN_EVENT, open);
     return () => window.removeEventListener(ASSISTANT_OPEN_EVENT, open);
   }, []);
+  // T50 Q29: after a manual action, offer the assistant once (rules in shell/nudge.ts) and make its
+  // button glow. Accepting opens the panel with a start of the request in the box.
+  useEffect(() => {
+    const onNudge = (event: Event) => {
+      const kind = (event as CustomEvent<{ kind: ManualAction }>).detail?.kind;
+      if (!kind) return;
+      // A moment after the action's own toast, so the two do not land together.
+      window.setTimeout(() => {
+      window.dispatchEvent(new Event(GLOW_EVENT));
+      offerToast(t("nudge.title"), {
+        description: t("nudge.body"),
+        action: {
+          label: t("nudge.try"),
+          onClick: () => {
+            setAssistantOpen(true);
+            window.setTimeout(() => window.dispatchEvent(new CustomEvent(PREFILL_EVENT, { detail: { text: NUDGE_PROMPT[kind] } })), 60);
+          },
+        },
+        dismiss: { label: t("nudge.never"), onClick: neverNudge },
+      });
+      }, 1200);
+    };
+    window.addEventListener(NUDGE_EVENT, onNudge);
+    return () => window.removeEventListener(NUDGE_EVENT, onNudge);
+  }, []);
   // When the assistant starts working (voice included), its panel shows what it does.
   useEffect(() => {
-    // Inicio's floating card shows the conversation in place (T50 Q23, variant "card").
+    // Nothing shows the conversation in place any more (T50 Q23 chose the panel); kept for inline surfaces.
     if (assistant.thinking && !hasInlineSurface()) setAssistantOpen(true);
   }, [assistant.thinking]);
 
@@ -314,9 +340,13 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
 export default function App() {
   // Dark is the default (T42 Q15); light stays one click away.
   const [dark, setDark] = useState(() => window.localStorage.getItem(DARK_KEY) !== "0");
+  const themed = useRef(false);
   useEffect(() => {
-    fadeTheme();
-    document.documentElement.classList.toggle("dark", dark);
+    const apply = () => document.documentElement.classList.toggle("dark", dark);
+    // The first paint takes the saved theme at once; only a real switch cross-fades.
+    if (themed.current) switchTheme(apply);
+    else apply();
+    themed.current = true;
     window.localStorage.setItem(DARK_KEY, dark ? "1" : "0");
   }, [dark]);
   return (

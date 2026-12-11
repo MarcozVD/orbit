@@ -225,9 +225,11 @@
   color: var(--muted-foreground);
 }
 
-/* Theme switch (T40): colours cross-fade; the class is on <html> for a moment only. */
-.theme-fading, .theme-fading *, .theme-fading *::before, .theme-fading *::after {
-  transition: background-color var(--motion-slow) ease, color var(--motion-slow) ease, border-color var(--motion-slow) ease, fill var(--motion-slow) ease !important;
+/* Theme switch (T50): one cross-fade of the whole screen, no per-element colour transitions. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-base);
+  animation-timing-function: ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -259,6 +261,16 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   box-shadow: var(--relief);
+}
+
+/* The assistant button glows when a manual action is offered to it (T50 Q29). Calm, a few pulses. */
+@keyframes orbit-glow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--foreground) 0%, transparent), var(--relief); }
+  50% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--foreground) 14%, transparent), 0 0 18px 2px color-mix(in oklab, var(--foreground) 22%, transparent); }
+}
+.assistant-glow {
+  background-color: var(--surface-2);
+  animation: orbit-glow 1.5s ease-in-out 4;
 }
 
 /* Skeleton shimmer (T42): a slow sweep of light, off under reduced motion. */
