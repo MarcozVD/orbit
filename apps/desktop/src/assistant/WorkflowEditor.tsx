@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Button, Input, Select } from "@orbit/ui";
 import { Plus, X } from "lucide-react";
+import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
 import { ASSISTANT_TOOLS } from "./tools.ts";
 import { parseDraft, type WorkflowDraft, type WorkflowStep } from "./workflows/model.ts";
@@ -52,6 +53,7 @@ export function WorkflowEditor({ initial, onSave, onCancel }: {
   onSave: (draft: WorkflowDraft) => void;
   onCancel: () => void;
 }) {
+  const { spaces, projects } = useOrbit();
   const [name, setName] = useState(initial?.name ?? "");
   const [trigger, setTrigger] = useState(initial?.trigger ?? "");
   const [steps, setSteps] = useState(() => initial?.steps.map(({ tool, args }) => makeRow(tool, args)) ?? [makeRow("schedule_reminder")]);
@@ -77,7 +79,8 @@ export function WorkflowEditor({ initial, onSave, onCancel }: {
     try {
       onSave(parseDraft({ name: name.trim(), trigger: trigger.trim() || name.trim(), steps: steps.map(({ tool, args }) => ({ tool, args })) }, ASSISTANT_TOOLS));
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : t("workflows.invalid"));
+      const message = failure instanceof Error ? failure.message : t("workflows.invalid");
+      setError(message.replace(/ \([a-z_]+\): (?:args: )?/g, ". "));
     }
   }
 
@@ -107,13 +110,20 @@ export function WorkflowEditor({ initial, onSave, onCancel }: {
             {Object.entries(fields ?? {}).map(([key, field]) => {
               const value = String(step.args[key] ?? "");
               const mandatory = required?.includes(key);
-              if (field.enum && (!value || field.enum.includes(value))) {
+              const entityOptions = key === "space_id"
+                ? [{ id: "{{space_id}}", name: "Usar el espacio de un paso anterior" }, ...spaces]
+                : key === "project_id"
+                  ? [{ id: "{{project_id}}", name: "Usar el proyecto de un paso anterior" }, ...projects]
+                  : undefined;
+              const choices = entityOptions ?? field.enum?.map((id) => ({ id, name: CHOICES[id] ?? id }));
+              if (choices) {
                 return (
                   <label key={key} className="block space-y-1 text-sm">
                     <span>{LABELS[key] ?? key}</span>
                     <Select value={value} required={mandatory} onChange={(event) => changeArg(step.rowId, key, event.target.value, field)}>
                       <option value="">{t("workflows.optional")}</option>
-                      {field.enum.map((choice) => <option key={choice} value={choice}>{CHOICES[choice] ?? choice}</option>)}
+                      {value && !choices.some((choice) => choice.id === value) && <option value={value}>Valor guardado</option>}
+                      {choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.name}</option>)}
                     </Select>
                   </label>
                 );
@@ -131,7 +141,7 @@ export function WorkflowEditor({ initial, onSave, onCancel }: {
       })}
       <Button type="button" variant="outline" disabled={steps.length >= 12} onClick={() => setSteps((rows) => [...rows, makeRow("schedule_reminder")])}><Plus />{t("workflows.addStep")}</Button>
       {error && <p role="alert" className="break-words text-sm text-danger">{error}</p>}
-      <div className="flex justify-end gap-2">
+      <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-surface py-2">
         <Button type="button" variant="ghost" onClick={onCancel}>{t("workflows.cancel")}</Button>
         <Button type="submit" variant="accent">{t("workflows.save")}</Button>
       </div>

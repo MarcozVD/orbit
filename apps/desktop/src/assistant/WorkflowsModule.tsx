@@ -49,13 +49,15 @@ function WorkflowGraph({ workflow, phase }: { workflow: Workflow; phase: Phase }
             ? "running"
             : phase.kind === "error" && index === phase.step ? "failed" : "ready";
         const { icon: Icon, style } = NODES[state];
+        const detail = typeof step.args.title === "string" ? step.args.title : null;
         return (
           <li key={index} data-step-state={state} aria-current={state === "running" ? "step" : undefined} className="relative flex min-w-28 flex-1 basis-28 flex-col items-center px-2 text-center">
-            {index > 0 && <span className="absolute right-1/2 top-4 h-px w-full bg-border" aria-hidden="true" />}
+            {index > 0 && <span className="absolute right-1/2 top-4 h-px w-full bg-muted-foreground/40" aria-hidden="true" />}
             <span ref={state === "running" ? activeNode : undefined} className={`relative z-10 flex size-8 items-center justify-center rounded-full border ${style}`} aria-hidden="true">
               <Icon className="size-3.5" />
             </span>
             <span className="mt-2 text-xs font-medium">{stepName(step.tool)}</span>
+            {detail && <span className="mt-0.5 max-w-48 break-words text-xs text-muted-foreground">{detail}</span>}
             <span className="text-[11px] text-muted-foreground">{t(`workflows.step.${state}`)}</span>
           </li>
         );
