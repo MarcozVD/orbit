@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpIcon, BookMarked, CalendarPlus, Calculator, Command, ListChecks, LoaderIcon, Mic, Paperclip, Workflow, XIcon } from "lucide-react";
 import { cn } from "../lib/utils";
-import { Beam } from "../effects/Beam";
 
 /**
  * Animated AI Chat from 21st.dev (jatin-yadav05), MIT; see `CREDITS.md`. Same structure as the original:
@@ -199,7 +198,6 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
           </div>
         ) : null}
 
-        <Beam active={voice?.state === "recording"} className="rounded-card">
         <div className="relative rounded-card border border-border bg-card">
           <AnimatePresence>
             {palette && (
@@ -317,7 +315,6 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
             </button>
           </div>
         </div>
-        </Beam>
 
         <div className={cn("flex flex-wrap items-center justify-center gap-2", embedded && "hidden")}>
           {COMMANDS.map((c, i) => (

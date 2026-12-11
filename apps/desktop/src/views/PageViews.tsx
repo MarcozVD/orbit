@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, GooeySegmented, useToast } from "@orbit/ui";
+import { Button, useToast } from "@orbit/ui";
 import { ExternalLink } from "lucide-react";
 import { createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
@@ -49,18 +49,19 @@ export function SettingsView({ dark, onSetDark }: { dark: boolean; onSetDark: (d
     };
   }, []);
 
+  const choice = (label: string, active: boolean, onClick: () => void) => (
+    <Button variant={active ? "default" : "outline"} size="sm" aria-pressed={active} onClick={onClick}>
+      {label}
+    </Button>
+  );
+
   return (
     <Page title={t("section.settings")}>
       <Card title={t("settings.theme")}>
-        <GooeySegmented
-          label={t("settings.theme")}
-          value={dark ? "dark" : "light"}
-          onChange={(v) => onSetDark(v === "dark")}
-          options={[
-            { value: "light", label: t("settings.theme.light") },
-            { value: "dark", label: t("settings.theme.dark") },
-          ]}
-        />
+        <div className="flex gap-2">
+          {choice(t("settings.theme.light"), !dark, () => onSetDark(false))}
+          {choice(t("settings.theme.dark"), dark, () => onSetDark(true))}
+        </div>
       </Card>
       <Card title={t("settings.assistant")}>
         <p className="text-sm" role="status">

@@ -19,7 +19,7 @@ export function Onboarding({ profiles, onChoose }: { profiles: Profile[]; onChoo
   }
 
   return (
-    <div className="sky-onboarding flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
+    <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
       <div className="w-full max-w-[640px]">
         <h1 className="text-2xl font-semibold tracking-tight">{t("onboarding.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("onboarding.body")}</p>

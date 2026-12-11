@@ -85,17 +85,6 @@ body,
 .orbit-scroll > * {
   min-width: 0;
 }
-/*
- * Sky gradient (T27): only the onboarding and the header of "Hoy". Soft mixes of the Sky tokens with
- * the surface so text keeps its contrast in light and dark; no animation, nothing moves with it.
- */
-.sky-header {
-  background-image: linear-gradient(100deg, color-mix(in srgb, var(--sky-from) 16%, var(--surface)), color-mix(in srgb, var(--sky-via) 22%, var(--surface)) 55%, var(--surface));
-}
-.sky-onboarding {
-  background-image: linear-gradient(160deg, color-mix(in srgb, var(--sky-from) 10%, var(--background)), color-mix(in srgb, var(--sky-via) 20%, var(--background)) 45%, var(--background) 85%);
-}
-
 /* A box of a section board (D46): solid, 8 px, 1 px border, one thing per box. */
 .orbit-box {
   background: var(--surface);

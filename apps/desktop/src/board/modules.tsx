@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Calculation, DeadlineRequest, DeadlineUnit, Item } from "@orbit/shared";
-import { AgendaList, Beam, Button, DayPlan, DeadlineCard, DeadlineExplanation, Input, Select, useToast, type PlanBlock } from "@orbit/ui";
+import { AgendaList, Button, DayPlan, DeadlineCard, DeadlineExplanation, Input, Select, useToast, type PlanBlock } from "@orbit/ui";
 import { ApiError, createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
@@ -17,7 +17,6 @@ import { AgentsModule } from "./AgentsModule.tsx";
 import { ChatModule } from "../components/AssistantHost.tsx";
 import { WorkflowsModule } from "../assistant/WorkflowsModule.tsx";
 import { useBoard } from "./BoardContext.tsx";
-import { useFreshIds } from "./useFreshIds.ts";
 import type { PanelParams } from "./sections.ts";
 
 /** Block status back to the item status that stores it (see `blockStatus` in `lib/today.ts`). */
@@ -36,20 +35,17 @@ function DueModule({ spaceId, projectId }: { spaceId?: string; projectId?: strin
   const { loadCalculation } = useOrbit();
   const { selectedId, openItem } = useBoard();
   const { items } = useOrbit();
-  const fresh = useFreshIds(model.deadlines.map((d) => d.id));
-  const dark = document.documentElement.classList.contains("dark");
   if (model.deadlines.length === 0) return <EmptyBlock title="Nada vence pronto" body="Los vencimientos de los próximos días aparecen aquí con su cálculo." />;
   return (
     <div className="flex flex-col gap-2">
       {model.deadlines.map((d) => (
-        <Beam key={d.id} active={fresh.has(d.id)} dark={dark} className="rounded-card">
-          <DeadlineCard
-            deadline={{ ...d, calculation: undefined }}
-            selected={selectedId === d.id}
-            onSelect={() => openItem(items.find((i) => i.id === d.id) ?? null)}
-            loadCalculation={loadCalculation}
-          />
-        </Beam>
+        <DeadlineCard
+          key={d.id}
+          deadline={{ ...d, calculation: undefined }}
+          selected={selectedId === d.id}
+          onSelect={() => openItem(items.find((i) => i.id === d.id) ?? null)}
+          loadCalculation={loadCalculation}
+        />
       ))}
     </div>
   );

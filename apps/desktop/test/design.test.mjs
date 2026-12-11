@@ -3,8 +3,6 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { orbStateFor } from "../../../packages/ui/src/assistant/orb-state.ts";
-import { newIds } from "../src/lib/fresh.ts";
 
 const css = readFileSync(new URL("../../../packages/ui/src/styles.css", import.meta.url), "utf8");
 
@@ -66,21 +64,6 @@ for (const [name, palette] of [["light", light], ["dark", dark]]) {
   });
 }
 
-test("the gradient stays readable: every stop of both gradients gives the text 4.5:1", () => {
-  // Mirrors `.sky-header` (over the surface) and `.sky-onboarding` (over the frame) in `apps/desktop/src/index.css`.
-  const mix = (a, b, pct) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * pct + parseInt(b.slice(i, i + 2), 16) * (1 - pct)).toString(16).padStart(2, "0")).join("");
-  const css2 = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
-  const stops = [...css2.matchAll(/color-mix\(in srgb, var\(--sky-(from|via)\) (\d+)%, var\(--(surface|background)\)\)/g)];
-  assert.equal(stops.length, 4, "four mixed stops");
-  for (const palette of [light, dark]) {
-    for (const [, token, pct, base] of stops) {
-      const color = mix(palette[`sky-${token}`], palette[base], Number(pct) / 100);
-      assert.ok(ratio(palette.foreground, color) >= 4.5, `foreground on ${token} ${pct}% over ${base}`);
-      assert.ok(ratio(palette["muted-foreground"], color) >= 4.5, `muted foreground on ${token} ${pct}% over ${base}`);
-    }
-  }
-});
-
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -107,22 +90,4 @@ test("Geist and Geist Mono are the app fonts", () => {
   assert.match(css, /font-family:\s*"Geist Mono"/);
   assert.match(css, /--font-sans:\s*"Geist"/);
   assert.match(css, /--font-mono:\s*"Geist Mono"/);
-});
-
-test("the orb shows what the assistant is doing", () => {
-  assert.equal(orbStateFor({ thinking: false }), "breathing");
-  assert.equal(orbStateFor({ thinking: true }), "working");
-  assert.equal(orbStateFor({ thinking: true, steps: [{ status: "running" }] }), "weaving");
-  assert.equal(orbStateFor({ thinking: true, steps: [{ status: "ok" }] }), "working");
-  assert.equal(orbStateFor({ thinking: false, voice: { state: "recording" } }), "listening");
-  assert.equal(orbStateFor({ thinking: false, voice: { state: "transcribing" } }), "searching");
-  assert.equal(orbStateFor({ thinking: true, voice: { state: "recording" } }), "listening", "the microphone wins");
-});
-
-test("only deadlines that arrive after the first load are new", () => {
-  const first = newIds(null, ["a", "b"]);
-  assert.deepEqual(first.fresh, [], "nothing is new when the app opens");
-  const next = newIds(first.seen, ["a", "b", "c"]);
-  assert.deepEqual(next.fresh, ["c"]);
-  assert.deepEqual(newIds(next.seen, ["a", "b", "c"]).fresh, [], "it is new once");
 });
