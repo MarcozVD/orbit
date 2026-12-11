@@ -13,6 +13,8 @@ export interface LiveVoiceOptions {
   transcribe: (audio: Blob) => Promise<string>;
   /** Accumulated text after each chunk, for the live preview. */
   onPartial: (text: string) => void;
+  /** A chunk could not be transcribed; the dictation continues but the person must know. */
+  onChunkError?: () => void;
   intervalMs?: number;
   minChunkMs?: number;
 }
@@ -111,7 +113,8 @@ export async function startLiveVoice(options: LiveVoiceOptions): Promise<LiveVoi
         options.onPartial(text);
       }
     } catch {
-      // A short or noisy chunk may fail; keep recording instead of dropping the dictation.
+      // Keep recording, but never lose a chunk silently: the view shows what happened.
+      options.onChunkError?.();
     }
   };
 

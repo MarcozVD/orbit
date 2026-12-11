@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { gsap } from "gsap";
 import { AppShell, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, SidebarNav, ToastProvider, useToast, type NavGroupData, type NavItemData } from "@orbit/ui";
 import { Bot, CalendarDays, CreditCard, FolderKanban, House, Inbox, Layers, Moon, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Settings, Sun, Sunrise, User } from "lucide-react";
 import { insideTauri } from "./api/config.ts";
@@ -64,11 +63,17 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
       element.scrollIntoView({ block: "center", behavior: "smooth" });
       element.classList.add("orbit-arrived");
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        gsap.fromTo(
-          element,
-          { autoAlpha: 0, y: 10, scale: 0.97 },
-          { autoAlpha: 1, y: 0, scale: 1, duration: 0.42, ease: "power2.out", clearProps: "opacity,visibility,transform" },
-        );
+        // Loaded on demand so the first paint never waits for the animation library.
+        void import("gsap")
+          .then(({ gsap }) => {
+            if (cancelled) return;
+            gsap.fromTo(
+              element,
+              { autoAlpha: 0, y: 10, scale: 0.97 },
+              { autoAlpha: 1, y: 0, scale: 1, duration: 0.42, ease: "power2.out", clearProps: "opacity,visibility,transform" },
+            );
+          })
+          .catch(() => undefined);
       }
       window.setTimeout(() => element.classList.remove("orbit-arrived"), 2800);
     };
