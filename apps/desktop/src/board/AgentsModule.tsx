@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Item, Project, Question, Run } from "@orbit/shared";
 import { Badge, Button, Dialog, DialogContent, Input, Select, useToast } from "@orbit/ui";
+import { Activity, Bot, ListTodo, MessageSquare } from "lucide-react";
 import { createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { ErrorBlock, LoadingBlock } from "../components/States.tsx";
@@ -88,6 +89,11 @@ export function AgentsModule({ questionId }: { questionId?: string } = {}) {
 type Scope = "feed" | "project" | "agent";
 type Panel = "tasks" | "questions" | "runs";
 const PANELS = ["tasks", "questions", "runs"] as const;
+const METRICS = {
+  tasks: { label: "agents.openTasks", icon: ListTodo },
+  questions: { label: "agents.pendingQuestions", icon: MessageSquare },
+  runs: { label: "agents.reportingAgents", icon: Activity },
+} as const;
 const SCOPES = ["feed", "project", "agent"] as const;
 const EMPTY: Data = { items: [], projects: [], runs: [], questions: [] };
 
@@ -146,6 +152,11 @@ export function AgentsView({
   const kanban = useMemo(() => kanbanTasks(activity.items), [activity.items]);
   const questions = useMemo(() => questionsByAgent(activity.questions), [activity.questions]);
   const agents = useMemo(() => runsByAgent(activity.runs), [activity.runs]);
+  const counts = {
+    tasks: kanban.columns[0].count + kanban.columns[1].count,
+    questions: activity.questions.filter((question) => question.state === "pending").length,
+    runs: agents.length,
+  };
 
   useEffect(() => {
     if (!questionId || panel !== "questions" || scope !== "feed") return;
@@ -176,8 +187,13 @@ export function AgentsView({
 
   return (
     <div className={page ? "flex h-full min-h-0 flex-col gap-4 p-4 md:px-6 md:py-5" : "flex flex-col gap-4"}>
-      {page && <h1 className="text-2xl font-semibold tracking-tight">{t("section.agents")}</h1>}
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      {page && (
+        <header className="shrink-0">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Bot className="size-3.5" aria-hidden="true" />Orbit</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t("section.agents")}</h1>
+        </header>
+      )}
+      <div className={page ? "flex shrink-0 flex-wrap items-center gap-2" : "flex flex-wrap items-center gap-2"}>
         <div className="flex gap-1 rounded-card border border-border bg-muted p-1" role="group" aria-label={t("agents.scope")}>
           {SCOPES.map((key) => (
             <Button key={key} size="sm" variant={scope === key ? "outline" : "ghost"} aria-pressed={scope === key} onClick={() => setScope(key)}>
@@ -196,14 +212,32 @@ export function AgentsView({
           </Select>
         )}
       </div>
-      <div className="flex shrink-0 gap-1 border-b border-border" role="group" aria-label={t("section.agents")}>
+      {page ? (
+        <div className="grid shrink-0 grid-cols-3 gap-2" role="group" aria-label={t("section.agents")}>
+          {PANELS.map((key) => {
+            const { icon: Icon, label } = METRICS[key];
+            return (
+              <button key={key} type="button" aria-label={t(`agents.${key}`)} aria-pressed={panel === key} onClick={() => setPanel(key)}
+                className={`flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-card border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring ${panel === key ? "border-muted-foreground bg-surface-2" : "border-border bg-surface hover:bg-surface-2"}`}>
+                <span>
+                  <span className="block text-xs text-muted-foreground">{t(label)}</span>
+                  <span className="block text-xl font-semibold tabular-nums">{phase.kind === "ready" ? counts[key] : "—"}</span>
+                </span>
+                <span className="hidden size-8 shrink-0 items-center justify-center rounded-control border border-border bg-background text-muted-foreground sm:flex" aria-hidden="true">
+                  <Icon className="size-4" />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : <div className="flex shrink-0 gap-1 border-b border-border" role="group" aria-label={t("section.agents")}>
         {PANELS.map((key) => (
           <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)} className={`cursor-pointer border-b-2 px-3 py-2 text-sm font-medium ${key === panel ? "border-accent text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {t(`agents.${key}`)}
             {key === "questions" && activity.questions.some((q) => q.state === "pending") && <span className="ml-2 text-xs">{activity.questions.filter((q) => q.state === "pending").length}</span>}
           </button>
         ))}
-      </div>
+      </div>}
 
       {phase.kind === "loading" && <LoadingBlock />}
       {phase.kind === "error" && <ErrorBlock offline={phase.offline} onRetry={() => void load(false, new AbortController().signal)} />}
@@ -211,9 +245,9 @@ export function AgentsView({
       {phase.kind === "ready" && panel === "tasks" && (
         <section className={page ? "grid min-h-0 flex-1 auto-cols-[minmax(210px,1fr)] grid-flow-col gap-3 overflow-x-auto" : "grid gap-3"} aria-label={t("agents.tasks")}>
           {kanban.columns.map(({ id, tasks, count }) => (
-            <div key={id} className="flex min-h-0 flex-col rounded-card border border-border bg-muted/50">
+            <div key={id} className="flex min-h-0 flex-col rounded-card border border-border bg-surface-2">
               <h2 className="flex shrink-0 items-center gap-2 px-3 py-3 text-sm font-semibold">
-                <span className={`h-3 w-0.5 rounded-full ${id === "doing" ? "bg-accent" : id === "done" ? "bg-ok" : "bg-muted-foreground"}`} aria-hidden="true" />
+                <span className={`size-1.5 rounded-full ${id === "doing" ? "bg-accent" : id === "done" ? "bg-ok" : "bg-muted-foreground"}`} aria-hidden="true" />
                 {t(`agents.column.${id}`)}
                 <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>
               </h2>

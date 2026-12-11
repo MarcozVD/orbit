@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, Dialog, DialogContent, Input } from "@orbit/ui";
-import { Check, Circle, Play, Plus, Sparkles, X } from "lucide-react";
+import { Check, Circle, Play, Plus, Sparkles, Workflow as WorkflowIcon, X } from "lucide-react";
 import { resolveApiConfig } from "../api/config.ts";
 import { ChatModule } from "../components/AssistantHost.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
@@ -82,19 +82,19 @@ function WorkflowCard({ workflow, store, onEdit }: { workflow: Workflow; store: 
         <div>
           <h3 className="break-words text-base font-semibold">{workflow.name}</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {t(`workflows.origin.${workflow.createdFrom}`)} · {workflow.runs} {t("workflows.runs")} · {savedSteps(workflow)} {t("workflows.saved")}
+            {t(`workflows.origin.${workflow.createdFrom}`)} · {workflow.runs} {t(workflow.runs === 1 ? "workflows.runOnce" : "workflows.runs")} · {savedSteps(workflow)} {t("workflows.saved")}
           </p>
         </div>
         <div className="flex gap-1">
           <Button size="sm" variant="ghost" onClick={() => onEdit(workflow)} disabled={busy}>{t("workflows.edit")}</Button>
           <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(true)} disabled={busy}>{t("workflows.delete")}</Button>
-          <Button size="sm" variant="accent" onClick={() => void execute()} disabled={busy}>
+          <Button size="sm" variant="outline" onClick={() => void execute()} disabled={busy}>
             <Play />{t("workflows.run")}
           </Button>
         </div>
       </div>
       {workflow.trigger !== workflow.name && <p className="mt-2 text-sm text-muted-foreground">«{workflow.trigger}»</p>}
-      <div className="mt-4 rounded-card bg-muted/50 p-3"><WorkflowGraph workflow={workflow} phase={phase} /></div>
+      <div className="mt-4 rounded-control bg-surface-2 p-3"><WorkflowGraph workflow={workflow} phase={phase} /></div>
 
       {variables.length > 0 && (
         <fieldset className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -156,16 +156,21 @@ export function WorkflowsModule({ page = false }: { page?: boolean } = {}) {
   return (
     <div className={page ? "flex h-full min-h-0 flex-col gap-4 p-4 md:px-6 md:py-5" : "flex flex-col gap-3"}>
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-        {page ? <h1 className="text-2xl font-semibold tracking-tight">{t("workflows.title")}</h1> : <h2 className="text-sm font-semibold">{t("workflows.title")}</h2>}
+        {page ? (
+          <div>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><WorkflowIcon className="size-3.5" aria-hidden="true" />Orbit</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t("workflows.title")}</h1>
+          </div>
+        ) : <h2 className="text-sm font-semibold">{t("workflows.title")}</h2>}
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => setEditor({ kind: "assistant" })}><Sparkles />{t("workflows.assistant")}</Button>
-          <Button size="sm" variant="accent" onClick={() => setEditor({ kind: "manual" })}><Plus />{t("workflows.new")}</Button>
+          <Button size="sm" onClick={() => setEditor({ kind: "manual" })}><Plus />{t("workflows.new")}</Button>
         </div>
       </header>
       {workflows.length === 0 ? (
         <p className="rounded-card border border-border bg-surface p-4 text-sm text-muted-foreground">{t("workflows.empty")}</p>
       ) : (
-        <ul className={page ? "min-h-0 flex-1 space-y-3 overflow-y-auto" : "space-y-3"}>
+        <ul className={page ? "grid min-h-0 auto-rows-max gap-3 overflow-y-auto" : "space-y-3"}>
           {workflows.map((workflow) => <WorkflowCard key={`${workflow.id}:${JSON.stringify(workflow.steps)}`} workflow={workflow} store={store} onEdit={(selected) => setEditor({ kind: "manual", workflow: selected })} />)}
         </ul>
       )}

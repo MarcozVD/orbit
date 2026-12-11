@@ -28,7 +28,7 @@ function OfferCard({ offer }: { offer: WorkflowOffer }) {
 
   return (
     <section
-      className="pointer-events-auto w-full rounded-card border border-accent bg-surface p-3 text-foreground"
+      className="pointer-events-auto w-full rounded-card border border-border bg-surface-2 p-3 text-foreground"
       aria-label={`Flujo propuesto: ${offer.name}`}
       data-testid="workflow-offer"
     >
