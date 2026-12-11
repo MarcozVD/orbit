@@ -14,14 +14,14 @@ const NAME_KEY = "orbit.name";
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="orbit-scroll h-full px-6 pb-6 pt-5" aria-label={title}>
-      <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-2 2xl:grid-cols-3">{children}</div>
+      <div className="mx-auto grid max-w-6xl items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">{children}</div>
     </div>
   );
 }
 
 function Card({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
   return (
-    <section data-reveal className={`border-t border-border pt-4 ${wide ? "lg:col-span-2 2xl:col-span-3" : ""}`}>
+    <section data-reveal className={`panel p-4 ${wide ? "lg:col-span-2" : ""}`}>
       <h2 className="label-mono mb-3">{title}</h2>
       {children}
     </section>
@@ -41,6 +41,8 @@ export function SettingsView({ dark, onSetDark }: { dark: boolean; onSetDark: (d
 
   return (
     <Page title={t("section.settings")}>
+      {/* Two columns that fill the first screen: small settings on the left, the assistant on the right. */}
+      <div className="flex min-w-0 flex-col gap-4">
       <Card title={t("settings.theme")}>
         <div className="flex gap-2">
           {choice(t("settings.theme.light"), !dark, () => onSetDark(false))}
@@ -48,7 +50,6 @@ export function SettingsView({ dark, onSetDark }: { dark: boolean; onSetDark: (d
         </div>
       </Card>
       <QuietHoursSettings />
-      <AssistantSettings />
       <Card title={t("settings.integrations")}>
         {/* HUECO: Google Calendar aún no existe; se muestra como próximamente, sin conectar ni fingir (D48). */}
         <div className="flex items-center justify-between gap-3 text-sm">
@@ -70,6 +71,10 @@ export function SettingsView({ dark, onSetDark }: { dark: boolean; onSetDark: (d
           </Button>
         </Card>
       ) : null}
+      </div>
+      <div className="min-w-0">
+        <AssistantSettings />
+      </div>
     </Page>
   );
 }

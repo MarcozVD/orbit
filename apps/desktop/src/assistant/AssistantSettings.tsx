@@ -192,7 +192,7 @@ export function AssistantSettings() {
 
   if (state === "loading") {
     return (
-      <section className="rounded-card border border-border bg-surface p-4" aria-label={t("settings.assistant")}>
+      <section className="panel p-4" aria-label={t("settings.assistant")}>
         <h2 className="label-mono mb-3">{t("settings.assistant")}</h2>
         <p className="text-sm text-muted-foreground" role="status">
           {t("state.loading")}
@@ -203,7 +203,7 @@ export function AssistantSettings() {
 
   if (state === "error" || !draft || !saved) {
     return (
-      <section className="rounded-card border border-border bg-surface p-4" aria-label={t("settings.assistant")}>
+      <section className="panel p-4" aria-label={t("settings.assistant")}>
         <h2 className="label-mono mb-3">{t("settings.assistant")}</h2>
         <p className="text-sm text-danger" role="status">
           {t("settings.assistant.unknown")}
@@ -217,7 +217,7 @@ export function AssistantSettings() {
   const disabled = busy !== null;
 
   return (
-    <section className="rounded-card border border-border bg-surface p-4" aria-label={t("settings.assistant")}>
+    <section className="panel p-4" aria-label={t("settings.assistant")}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="label-mono">{t("settings.assistant")}</h2>
         <span className="flex items-center gap-1.5 text-xs" role="status">

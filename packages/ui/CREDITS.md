@@ -19,6 +19,6 @@ Orbit shortcuts, flat solid surfaces instead of blur / glow / gradients (D34, D3
 Its CSS snippet for `.lab-bg` is not used (no such element here). New dependencies in `@orbit/ui`: `motion` (approved) and
 `thinking-orbs` (back, for the floating orb, D37).
 
-T42: Contact Card and Pricing Section keep their structure (Contact Card: info column + side panel with corner marks; Pricing Section:
+T42: Contact Card and Pricing Section keep their structure (Contact Card: info column + side panel; its corner crosses were dropped at the persona's request because they broke the page; Pricing Section:
 three plan cards, a highlighted one, rolling price and feature list). Changed: Mono tokens and relief instead of their colours, Spanish
 texts, no `framer-motion` (the rolling number uses `requestAnimationFrame`), no monthly/yearly switch (Orbit has no yearly prices, D49).

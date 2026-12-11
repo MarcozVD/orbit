@@ -26,7 +26,8 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-export const useTurns = (): Turn[] => useSyncExternalStore(subscribe, () => turns, () => turns);
+export const currentTurns = (): Turn[] => turns;
+export const useTurns = (): Turn[] => useSyncExternalStore(subscribe, currentTurns, currentTurns);
 
 /** Closes the live turn with what the assistant left, then opens a new one. */
 export function pushTurn(prompt: string, last: { steps: Step[]; answer: string; error: string | null }): void {

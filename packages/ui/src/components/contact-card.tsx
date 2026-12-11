@@ -1,10 +1,9 @@
 import type { ComponentProps, ElementType, ReactNode } from "react";
-import { PlusIcon } from "lucide-react";
 import { cn } from "../lib/utils";
 
 /**
  * Contact Card from 21st.dev (sshahaider/contact-card, id 5689), see `CREDITS.md`. Same structure as
- * the original: corner crosses, title and text, a grid of labelled facts and a side section for a
+ * the original: title and text, a grid of labelled facts and a side section for a
  * form. Adapted to Orbit: Mono tokens and relief instead of `shadow`, sizes for an app (not a page).
  */
 export interface ContactInfoProps extends ComponentProps<"div"> {
@@ -22,11 +21,7 @@ export interface ContactCardProps extends Omit<ComponentProps<"div">, "title"> {
 
 export function ContactCard({ title, description, contactInfo, className, formSectionClassName, children, ...props }: ContactCardProps) {
   return (
-    <div className={cn("relative grid h-full w-full rounded-card border border-border bg-surface-2 relief md:grid-cols-2 lg:grid-cols-3", className)} {...props}>
-      <PlusIcon className="absolute -left-2.5 -top-2.5 size-5 text-muted-foreground" aria-hidden />
-      <PlusIcon className="absolute -right-2.5 -top-2.5 size-5 text-muted-foreground" aria-hidden />
-      <PlusIcon className="absolute -bottom-2.5 -left-2.5 size-5 text-muted-foreground" aria-hidden />
-      <PlusIcon className="absolute -bottom-2.5 -right-2.5 size-5 text-muted-foreground" aria-hidden />
+    <div className={cn("panel relative grid h-full w-full overflow-hidden md:grid-cols-2 lg:grid-cols-3", className)} {...props}>
       <div className="flex flex-col justify-between lg:col-span-2">
         <div className="relative h-full space-y-3 p-6">
           <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.015em]">{title}</h2>
@@ -36,7 +31,7 @@ export function ContactCard({ title, description, contactInfo, className, formSe
           </div>
         </div>
       </div>
-      <div className={cn("flex h-full w-full items-start border-t border-border bg-surface p-5 md:col-span-1 md:border-l md:border-t-0 md:rounded-r-[var(--radius-card)]", formSectionClassName)}>{children}</div>
+      <div className={cn("flex h-full w-full items-start border-t border-border bg-surface-2 p-5 md:col-span-1 md:border-l md:border-t-0", formSectionClassName)}>{children}</div>
     </div>
   );
 }
