@@ -223,6 +223,7 @@ export const es = {
   "workflows.runs": "ejecuciones",
   "workflows.runOnce": "ejecución",
   "workflows.saved": "pasos ahorrados",
+  "workflows.savedOnce": "paso ahorrado",
   "workflows.stepsWord": "pasos",
   "workflows.run": "Ejecutar",
   "workflows.edit": "Editar",

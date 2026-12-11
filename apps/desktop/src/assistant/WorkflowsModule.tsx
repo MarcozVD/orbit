@@ -72,6 +72,7 @@ function WorkflowCard({ workflow, store, onEdit }: { workflow: Workflow; store: 
   const [confirmRemove, setConfirmRemove] = useState(false);
   const variables = variablesIn(workflow.steps);
   const busy = phase.kind === "busy";
+  const savings = savedSteps(workflow);
 
   async function execute() {
     setPhase({ kind: "busy", step: -1 });
@@ -100,7 +101,7 @@ function WorkflowCard({ workflow, store, onEdit }: { workflow: Workflow; store: 
         <div>
           <h3 className="break-words text-base font-semibold">{workflow.name}</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {t(`workflows.origin.${workflow.createdFrom}`)} · {workflow.runs} {t(workflow.runs === 1 ? "workflows.runOnce" : "workflows.runs")} · {savedSteps(workflow)} {t("workflows.saved")}
+            {t(`workflows.origin.${workflow.createdFrom}`)} · {workflow.runs} {t(workflow.runs === 1 ? "workflows.runOnce" : "workflows.runs")} · {savings} {t(savings === 1 ? "workflows.savedOnce" : "workflows.saved")}
           </p>
         </div>
         <div className="flex gap-1">
