@@ -98,9 +98,10 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
   const paletteRef = useRef<HTMLDivElement>(null);
   const canSend = Boolean(onSubmit) && !unavailable && !thinking && value.trim().length > 0;
 
+  // The layer takes the focus when it opens; a chat box in the board does not (focusing it scrolled the board to it).
   useEffect(() => {
-    ref.current?.focus();
-  }, [ref]);
+    if (!embedded) ref.current?.focus();
+  }, [ref, embedded]);
 
   useEffect(() => {
     if (value.startsWith("/") && !value.includes(" ")) {
