@@ -1,74 +1,86 @@
 # Orbit
 
-**Your work, organized the way your profession organizes it.**
+**El espacio de trabajo que se arma según tu oficio: un asistente hace el trabajo, no solo te da una hoja en blanco.**
 
-> **En español:** Orbit es un organizador de escritorio que se arma según tu profesión: calendario, tareas y proyectos en un solo lugar, con las reglas de tu oficio (por ejemplo, términos judiciales para un abogado) y un asistente de voz y texto. En construcción durante la hackatón del 10 al 12 de diciembre de 2026.
+> Hackatón del 10 al 12 de diciembre de 2026. App de escritorio (Tauri 2 + Rust + React). Datos locales. **Demo ficticia, rotulada como ficticia.**
 
-<!-- screenshots -->
+<!-- GIF: pendiente de la grabación final (tag demo-ok-video) -->
 
-## What it is
+**Video (2 min):** `<pendiente de grabación>` <!-- sin verificar -->
 
-Orbit is designed as:
+## Arrancar con datos de ejemplo
 
-- **A single place for your day** — calendar, tasks, projects and deadlines, synced with the calendar you already use.
-- **Profiles that carry the rules of your trade** — not templates: lawyer deadlines with holidays and court recess, student courses, assignments and exams.
-- **An assistant that sets up and runs your space** — describe your work by voice or text; the assistant arranges your views and vocabulary, then helps you capture and organize items.
-- **Local-first** — your data lives on your machine; the cloud is optional.
-- **Agents are optional** — if you work with AI agents, any orchestrator can report progress into Orbit; if you don't, the agent section stays out of your way.
+Requisitos: **Windows 10/11**, Node ≥ 22, pnpm 10.33, Rust estable y las dependencias de Tauri 2 (WebView2). Una vez instalado el entorno:
 
-## Status
+```sh
+pnpm install --frozen-lockfile
+pnpm demo
+```
 
-**Under construction.** Orbit is being built during the hackathon of December 10–12, 2026. The features described above are the intended product; none of them is shipped or stable yet. Demo data will be clearly fictional and labeled. Simulated pieces are used only for development and testing, are labeled as such, and never appear in the demo video.
+`pnpm demo` (= `cargo run -p cli -- demo`) escribe datos ficticios en `data/orbit.sqlite`, arranca la API local en `127.0.0.1:8765` y abre la app. Para verla en el navegador: `cargo run -p cli -- demo --ui`. <!-- sin verificar: no ejecutado en esta pasada -->
 
-## Stack
+## Qué es real y qué no
 
-Target stack for the hackathon build:
+**Real, en `main` (`a7c5a3a`, `scripts/check.sh` EXIT 0, 157/157 pruebas de escritorio):**
 
-| Layer | Technology |
+| Pieza | Qué hace |
 |---|---|
-| Desktop | Tauri 2 |
-| Core | Rust: tokio, axum, sqlx + SQLite, `rmcp`, `notify` |
-| Interface | React + TypeScript + Tailwind |
-| Assistant | Groq (LLM with tools and Whisper), with a bring-your-own-model option |
-| Connections | Google Calendar / ICS; Telegram through the Hermes gateway |
-| Monorepo | pnpm workspaces + Cargo workspace |
+| App Tauri + núcleo Rust + SQLite | Ítems, espacios, proyectos, eventos y API local con token |
+| Onboarding por oficio | «soy abogada litigante» arma el espacio, el vocabulario y las reglas del perfil |
+| Motor de vencimientos | Calendario judicial colombiano, festivos, vacancia, días excluidos, cálculo con norma y fuente |
+| Asistente | Chat real con Groq (`openai/gpt-oss-120b`) y herramientas que crean ítems, calculan plazos y agendan; transcripción con Whisper en el núcleo (los botones Dictar/Hablar llegan en el PR #44, **sin fusionar**) |
+| Avisos | Motor de avisos, tarjeta Sí/No/Otra hora, notificación nativa de Windows y horas de silencio |
+| Agentes y Flujos | El tablero lee la `.team/` **real** de este repo por el puente de archivos; responder escribe `.team/respuestas.md` |
+| MCP | `orbit mcp` expone el tablero por stdio a Claude Code / Claude Desktop |
+| Deska | Panel Orbit Lite con `compute_deadline`, `list_today` y `add_item`, más ZIP de publicación |
+| Perfiles | Abogado, estudiante, contador y médica, con módulos y datos propios |
 
-## Repository layout
+**No está construido (no se presenta como hecho):**
 
-Planned layout (being scaffolded during the hackathon):
+- **Google Calendar, Outlook e ICS**: sale «próximamente» en Configuración; no conecta nada (D48, H80).
+- **Telegram**: **no es canal de Orbit**. Solo lo usa el equipo de agentes para avisar a la persona (D43).
+- **Code Mode**, **respuesta hablada** y **onboarding conversacional**: placeholders en `crates/sandbox` y `crates/voice` (H83).
+- **Landing publicada**: `apps/landing` está construida, pero «Cambiar plan» sigue desactivado hasta publicarla (H60).
+- **Deska real**: el panel se verificó fuera de Deska; falta la prueba en la app (H69).
+- **macOS/Linux**: solo se probó en Windows.
 
-```
-/apps/desktop          → Tauri + React
-/apps/deska            → panel estático Orbit Lite para Deska
-/crates
-  /core                → domain types (source of the generated TS types)
-  /store /events /rules /api /mcp /bridge /notify /voice /sandbox /cli
-/packages/shared       → generated types, client, i18n, profile packages
-/rules                 → holiday and court-recess tables, per-profile rules (data)
-/docs                  → product and architecture docs
-/.team                 → the agent team's plan, decisions, handoffs and log
-```
+**Simulado o limitado en la demo** (detalle en `.team/HUECOS.md` y `docs/DEMO-GUION.md`): el aviso de las 07:30 se dispara con `POST /api/notices/tick` (solo demo/debug, H72); el seed tiene el cálculo del recurso Pérez anclado a una fecha fija (H100); los pasos 3, 4, 5 y 6 de la ruta tienen bloqueos abiertos al 11 dic (H96–H103).
 
-## How it's built
+## Cómo lo construimos con agentes
 
-Orbit is built by a team of AI agents — a leader, an integrator, builders, QA, a security reviewer and a gap tracker — working across three harnesses (Claude Code, Codex CLI and OpenCode). The team coordinates through the files in [`.team/`](.team/): plan, decisions, briefs, handoffs, QA reports and the gap log. Those files are kept in the repository as evidence of how the product was built. A summary of the team, the models and the results is coming to [`docs/AGENTES.md`](docs/AGENTES.md) (coming soon).
+Orbit lo construyó un equipo de **7 agentes + líder** en tres harnesses (Claude Code, Codex y OpenCode), coordinados solo con archivos en [`.team/`](.team/): plan, decisiones, briefs, handoffs, QA y registro de huecos. Ese mismo equipo aparece dentro de Orbit por el puente de archivos.
 
-## Getting started
+La evidencia —roles, modelos, tareas por agente, vueltas de corrección, decisiones, recortes y huecos— está en **[`docs/AGENTES.md`](docs/AGENTES.md)**, con las cifras sacadas de `.team/log.md` y de los handoffs.
 
-`<coming soon>` — a single command will start the app with sample data.
+## Perfiles disponibles
+
+| Perfil | Módulos propios (ejemplos) |
+|---|---|
+| Abogado | Procesos, Poderdantes, Audiencias, Ficha 360, Semáforo, términos CGP |
+| Estudiante | Materias, Entregas, Semana académica, plan de estudio |
+| Contador | Clientes, Obligaciones, Matriz DIAN (2026), Ficha 360 |
+| Médica | Agenda, Pacientes (iniciales), Controles, Ficha 360 |
+
+## Conexiones
+
+- **Asistente (LLM en la nube)**: Groq; clave en el llavero del sistema, nunca en la webview. El plan gratis del producto prevé conectar tu propio modelo (D49).
+- **MCP por stdio**: ver más abajo.
+- **Puente de archivos**: cualquier orquestador que escriba `.team/` reporta en Agentes.
+- **Deska**: panel de la comunidad; ver más abajo.
+- **No incluidos**: Google Calendar, Outlook, ICS, Telegram, sync entre dispositivos.
 
 ## Usar Orbit desde tu agente
 
 Abre la app de Orbit y compila la CLI con `cargo build -p cli`. Usa la ruta absoluta de `target/debug/orbit.exe` en Windows o `target/debug/orbit` en macOS y Linux.
 
-En **Claude Code**, registra el servidor local por stdio:
+En **Claude Code**:
 
 ```sh
 claude mcp add --transport stdio orbit -- C:/ruta/a/orbit/target/debug/orbit.exe mcp
 claude mcp list
 ```
 
-En **Claude Desktop**, usa **Settings → Developer → Edit Config**, agrega esta entrada a `mcpServers` y reinicia Claude Desktop:
+En **Claude Desktop**, añade a `mcpServers` y reinicia:
 
 ```json
 {
@@ -81,23 +93,65 @@ En **Claude Desktop**, usa **Settings → Developer → Edit Config**, agrega es
 }
 ```
 
-La CLI lee el archivo privado `api.token` de la instalación de escritorio. Si Orbit usa una base personalizada, configura `ORBIT_DB_PATH` con la misma ruta absoluta en el cliente MCP. Para `orbit demo --ui` con la base por defecto, usa la ruta absoluta de `data/orbit.sqlite` del repo. Si cambiaste el puerto de Orbit, pasa el mismo `ORBIT_API_PORT` a la configuración del cliente. En Claude Code estas variables se pueden fijar con `--env NOMBRE=valor` antes de `--`; en Claude Desktop van en `env` dentro de la entrada `orbit`.
+La CLI lee `api.token` de la instalación de escritorio. Si Orbit usa otra base, configura `ORBIT_DB_PATH` con la misma ruta absoluta en el cliente; si cambiaste el puerto, `ORBIT_API_PORT`. En Claude Code se pasan con `--env NOMBRE=valor` antes de `--`; en Claude Desktop, en `env`.
 
-Prueba «¿Qué vence esta semana?». El agente puede leer el tablero, crear y mover ítems, consultar Hoy, calcular un término desde `start_date` y `rule_id`, y enviar preguntas a la bandeja Agentes. `preguntar_usuario` con `wait: true` espera hasta 25 segundos. [Claude Code por stdio](https://code.claude.com/docs/en/mcp#option-3-add-a-local-stdio-server) · [Configuración de Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
+Prueba «¿Qué vence esta semana?». El agente puede leer el tablero, crear y mover ítems, consultar el plan del día, calcular un término desde `start_date` y `rule_id`, y enviar preguntas al apartado Agentes. [Claude Code por stdio](https://code.claude.com/docs/en/mcp#option-3-add-a-local-stdio-server) · [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
 
 ## Orbit en Deska
 
-Orbit Lite calcula vencimientos del calendario judicial colombiano y guarda pendientes para Hoy (hora de Bogotá). Funciona sin un servidor Orbit y conserva los pendientes en el almacenamiento local del panel de Deska.
+Orbit Lite calcula vencimientos del calendario judicial colombiano y guarda pendientes para Hoy (hora de Bogotá). Funciona sin servidor Orbit y conserva los pendientes en el almacenamiento del panel.
 
-1. Instala la aplicación de escritorio de Deska. Usa una versión que admita paneles de la comunidad (1.26 o posterior) y MCP de paneles (SDK 4).
-2. Desde la raíz de Orbit, ejecuta `pnpm install --frozen-lockfile` y `pnpm --filter orbit-deska build`. La carpeta lista para cargar es `apps/deska/dist/`.
-3. En Deska abre **Marketplace → Tuyos → Mis paneles → Crear un panel → Cargar una carpeta**. Selecciona `apps/deska/dist/`, donde está `panel.json`, y abre Orbit Lite en el lienzo. En versiones con el flujo anterior, busca **Crear un panel** en la biblioteca de paneles.
-4. Para probar el MCP, abre una tarea supervisada local y permite las acciones del panel. Pídele al agente que calcule cuándo vence una reposición iniciada el 7 de diciembre de 2026. En una carpeta cargada, el agente puede descubrir el panel con `panels_connected` y llamar `panel_action` con `action: "compute_deadline"` e `input: { "start_date": "2026-12-07", "rule_id": "reposicion" }`. Resultado esperado: `2026-12-11`.
+1. Instala Deska con paneles de la comunidad (1.26 o posterior) y MCP de paneles (SDK 4).
+2. Desde la raíz de Orbit: `pnpm install --frozen-lockfile` y `pnpm --filter orbit-deska build`. La carpeta para cargar es `apps/deska/dist/`.
+3. En Deska: **Marketplace → Tuyos → Mis paneles → Crear un panel → Cargar una carpeta**. Selecciona `apps/deska/dist/`, donde está `panel.json`.
+4. Para probar el MCP, abre una tarea supervisada local y permite las acciones del panel. Pide calcular cuándo vence una reposición iniciada el 7 de diciembre de 2026: el agente descubre el panel con `panels_connected` y llama `panel_action` con `action: "compute_deadline"` e `input: { "start_date": "2026-12-07", "rule_id": "reposicion" }`. Resultado esperado: `2026-12-11`.
 
-`compute_deadline` y `list_today` leen datos. `add_item` guarda un pendiente de hoy y recibe `{ "title": "Revisar el expediente" }`. Si tu versión de Deska conecta paneles por tarea, primero usa **Conectar a una tarea**. [Guía de Deska para cargar un panel](https://www.deska.dev/docs/panel-debugging) · [MCP para paneles](https://deska.dev/es/docs/panel-mcp).
+`compute_deadline` y `list_today` leen datos; `add_item` guarda `{ "title": "Revisar el expediente" }`. [Guía de Deska](https://www.deska.dev/docs/panel-debugging) · [MCP para paneles](https://deska.dev/es/docs/panel-mcp).
 
-Para archivar o compartir el paquete, ejecuta `pnpm --filter orbit-deska run package`. Compila el panel y deja `apps/deska/orbit-lite.zip` con `panel.json` en la raíz. Usa el `tar.exe` integrado en Windows o el comando `zip` en macOS y Linux. Para cargarlo en Deska, selecciona `apps/deska/dist/` o la carpeta donde extraigas el ZIP. [Formato del paquete Deska](https://www.deska.dev/docs/panel-manifest).
+Para archivar o compartir: `pnpm --filter orbit-deska run package` deja `apps/deska/orbit-lite.zip` con `panel.json` en la raíz. [Formato del paquete](https://www.deska.dev/docs/panel-manifest).
 
-## License
+## Documentación
+
+- [`docs/IDEA.md`](docs/IDEA.md) — el producto completo y el roadmap.
+- [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — lo construido, con diagrama.
+- [`docs/AGENTES.md`](docs/AGENTES.md) — el equipo que lo construyó, con cifras.
+- [`docs/DEMO-GUION.md`](docs/DEMO-GUION.md) — guion del video y planes B.
+- [`docs/PERFILES.md`](docs/PERFILES.md) — perfiles y módulos.
+- [`docs/adr/`](docs/adr/) — decisiones grandes, una por archivo.
+- [`.team/HUECOS.md`](.team/HUECOS.md) — lo que falta, por severidad.
+
+## Stack y estructura
+
+| Capa | Tecnología |
+|---|---|
+| Escritorio | Tauri 2 |
+| Núcleo | Rust: tokio, axum, sqlx + SQLite, `rmcp`, `notify`, chrono, serde |
+| Interfaz | React + TypeScript + Tailwind + shadcn; GSAP para transiciones |
+| Asistente | Groq (`openai/gpt-oss-120b` y `whisper-large-v3`) |
+| Monorepo | pnpm workspaces + Cargo workspace |
+
+```
+/apps/desktop          → Tauri + React
+/apps/deska            → panel Orbit Lite para Deska
+/apps/landing          → página pública (sin publicar)
+/crates
+  /core /store /events /rules /api /mcp /bridge /notify /llm /voice /sandbox /cli
+/packages/shared       → tipos generados, cliente, i18n, paquetes de perfil
+/packages/ui           → componentes compartidos y asistente
+/rules                 → festivos, vacancia y reglas por perfil (datos)
+/docs                  → producto, arquitectura, agentes, guion, ADRs
+/.team                 → plan, decisiones, handoffs y bitácora del equipo
+```
+
+## Limitaciones conocidas
+
+- Solo Windows probado; el empaquetado MSI/NSIS no se verificó en esta pasada.
+- El seed es ficticio y el cálculo del recurso Pérez está anclado a 2026-12-04 (H100).
+- Los pasos 3, 4, 5 y 6 de la demo tienen bloqueos abiertos (H96–H103); el guion incluye plan B por paso.
+- Sin Google/ICS, sin sync, sin app móvil.
+- La API local no tiene límite de frecuencia (H12) y la CSP del shell sigue en `null` (H9).
+- Datos de reglas (festivos, DIAN) pendientes de validación profesional (H4, H108).
+
+## Licencia
 
 `<TBD>`

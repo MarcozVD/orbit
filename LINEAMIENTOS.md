@@ -10,25 +10,33 @@
 - **Guion del video: `.team/DEMO.md` — criterio de aceptación de todo el proyecto.**
 - Contratos entre áreas: `.team/CONTRATOS.md`.
 - Jurado: revisa video y repo el **sábado 12 de diciembre, 12:00–1:45 p.m.** Video de 2 min como máximo.
-- Horas: inicio `<…>` · control 1 (hora 6) `<…>` · control 2 (hora 12) `<…>` · congelamiento `<…>` · cierre (README, guion, video) `<…>` · entrega `<…>`.
+- Horas: inicio jue 10 dic 14:00 · control 1 (hora 6) jue 20:00 · control 2 (hora 12) vie 02:00 · congelamiento vie 11 dic 22:00 · cierre (README, guion, video) sáb 12 dic 08:00–13:00 · **entrega y cierre de la hackatón sáb 12 dic 13:00** (D65).
 
 ## Comandos
 
 ```
-instalar:      pnpm install --frozen-lockfile && cargo fetch     # <ajustar>
-correr app:    pnpm --filter desktop tauri dev
+instalar:      pnpm install --frozen-lockfile && cargo fetch
+correr app:    pnpm --filter desktop tauri dev                    # ventana de escritorio (Tauri 2)
 correr UI:     pnpm --filter desktop dev                          # interfaz en el navegador para iterar rápido
-datos demo:    cargo run -p cli -- seed                           # <ajustar>
-pruebas:       cargo test --workspace && pnpm test
-reglas:        cargo test -p rules                                # casos de términos validados
-lint:          cargo clippy --workspace -- -D warnings && pnpm lint
-tipos:         pnpm typecheck && <comando que regenera tipos TS desde Rust>
+datos demo:    pnpm seed                                          # escribe data/seed.json (L7.2)
+pruebas:       pnpm test && cargo test --workspace
+reglas:        cargo test -p rules                                # casos de términos validados (T3)
+lint:          pnpm lint && cargo clippy --workspace --all-targets -- -D warnings
+tipos:         pnpm gen:types && pnpm typecheck                   # regenera TS desde crates/core y comprueba
 check:         bash scripts/check.sh                              # todo lo anterior junto
 build:         pnpm --filter desktop tauri build
-demo:          <un solo comando que arranca la app con datos de ejemplo>
+demo:          pnpm demo                                          # siembra + abre la app (un solo paso)
+demo (UI):     pnpm demo --ui                                     # idem, interfaz en el navegador
 ```
 
 Son los mismos pasos que irán en el README. Si cambian, el integrador los actualiza aquí.
+
+En Windows, `bash` a secas es el relé de WSL y falla (`.team/CONOCIDOS.md` → C6). Para `check`
+usar Git Bash:
+
+```
+"C:\Program Files\Git\bin\bash.exe" scripts/check.sh
+```
 
 ## Agentes, modelos y relevos
 
@@ -70,7 +78,7 @@ Estado probado el 2026-12-10 con un prompt mínimo. Antes de usar uno, volver a 
 | Acción | Quién | Por defecto |
 |---|---|---|
 | Crear rama `t<n>-tema` y commits en ella | builder asignado | permitido |
-| Merge de PR a `main` | integrador, con QA `APROBADO` y checks de GitHub verdes | permitido |
+| Merge de PR a `main` | integrador, con QA `APROBADO` y `check.sh` verde en local (CI no bloquea, D29) | permitido |
 | Merge a `main` si el integrador no responde en `<20>` min | builder, con QA `APROBADO` y `check` verde; avisa al integrador | permitido |
 | Tag `demo-ok-<n>` y `demo-ok-video` | integrador, con ruta del video verde | permitido |
 | Push de la propia rama y abrir PR | agente dueño de la rama | permitido |
@@ -192,6 +200,7 @@ Para probar: copia temporal de datos y puerto propio `<rango>`.
 
 > Crece durante la hackatón: `P1`, `P2`… con [O] o [H] y su motivo. Prevalece sobre L1-L9.
 
-- **P1 [O]** Cada agente que cambia código (builders, integrador, huecos) trabaja en su propio git worktree (`../orbit-wt/t<n>-<tema>`), nunca en el árbol principal. Motivo: tres harnesses en paralelo; ramas distintas no conviven en un mismo árbol. `.team/` se escribe siempre en el repo principal.
-- **P3 [O]** Todo cambio entra a `main` por pull request en GitHub (`MarcozVD/orbit`, público): rama `feat/t<n>-<tema>`, `fix/t<n>-<tema>` o `docs/…` / `chore/…` → `git push -u origin <rama>` → `gh pr create` (título Conventional Commits, cuerpo con enlace al handoff) → QA `APROBADO` + checks de GitHub Actions verdes → el integrador hace `gh pr merge --merge --delete-branch`. Nadie hace push directo a `main`. Motivo: decisión del usuario (D15); el historial de PR es evidencia para el jurado.
+- **P1 [O]** Cada agente que cambia código trabaja en **su** git worktree persistente bajo `../orbit-wt/`, nunca en el árbol principal (integrador: el clon principal para merges). Un worktree por agente, no por tarea: cada tarea nueva es una rama nueva en ese mismo worktree (`git fetch && git switch -c <rama> origin/main`, o apilada sobre una rama pendiente). Hoy: builder-app → `t4b-app`, builder-nucleo → `t2-core` (y `t8-bridge` hasta que entre #10), builder-conexiones → `t5-assistant`, qa-demo → `qa` (checkout por commit). Al fusionarse una rama, su worktree sobrante se borra. No se comparte `CARGO_TARGET_DIR` (C10). Motivo: varios harnesses en paralelo, y cada worktree nuevo recompila Tauri desde cero (~7 min, ~2 GB, disco al 100 %; D30, C11). `.team/` se escribe siempre en el repo principal.
+- **P3 [O]** Todo cambio entra a `main` por pull request en GitHub (`MarcozVD/orbit`, público): rama `feat/t<n>-<tema>`, `fix/t<n>-<tema>` o `docs/…` / `chore/…` → `git push -u origin <rama>` → `gh pr create` (título Conventional Commits, cuerpo con enlace al handoff) → QA `APROBADO` + `bash scripts/check.sh` verde en local → el integrador hace `gh pr merge --merge --delete-branch` (el CI de GitHub corre en cada PR pero no bloquea el merge, D29; si sale rojo después, se arregla de inmediato con un PR `fix/`). Nadie hace push directo a `main`. Motivo: decisión del usuario (D15); el historial de PR es evidencia para el jurado.
 - **P2 [O]** Las entregas de builder-conexiones pasan, además de qa-demo, una revisión de seguridad (L4) por un subagente Claude de solo lectura. Motivo: qa-demo y builder-conexiones son la misma familia (DeepSeek); ver D2.
+- **P4 [O]** Disco: cada vez que un PR se fusiona o se cierra, el integrador borra en el mismo paso la rama (local y remota), el `target/` de Rust del worktree que la construyó y el de `qa`, y cualquier worktree o copia temporal de QA de ese PR (`git worktree remove --force` + `git worktree prune`). Cualquier agente que vea menos de 15 GB libres en C: lo avisa en `canal.md` antes de compilar. Nunca se borra `node_modules` de un worktree activo ni nada fuera de `target/`, worktrees temporales y artefactos de build. Motivo: disco lleno (0 MB) el 2026-12-11 04:00 con ~46 GB en `target/`; decisión del usuario (D55).
