@@ -4,7 +4,7 @@ import { noticeFor, type NoticeText } from "../notify/mapping.ts";
 import { focusWindow, shouldNotifyDesktop, showDesktopNotice, windowState } from "../notify/desktop.ts";
 import { notify, useNoticePosition } from "../notify/notify.tsx";
 import { addPendingNotice } from "../notify/pending.ts";
-import { deferredNotices, desktopAction, isQuietHour } from "../notify/quiet.ts";
+import { cardMessage, deferredNotices, desktopAction, isQuietHour } from "../notify/quiet.ts";
 import { currentQuietHours, loadQuietHours } from "../notify/quietSettings.ts";
 import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
 import type { OrbitEvent } from "../api/types.ts";
@@ -49,7 +49,8 @@ async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date(
 
   if (event.name === "notice.sent") {
     const notice = record(payload.notice);
-    body = text(notice?.message) ?? "";
+    // The native toast shows the same clean text as the bell card, without the reply protocol (T49 note).
+    body = cardMessage(text(notice?.message) ?? "");
     key = text(notice?.id) ?? event.id;
     target = record(notice?.proposed_block) || ["pending_question", "pending_approval"].includes(text(notice?.kind) ?? "") ? "inbox" : "today";
   } else if (event.name === "question.received" || event.name === "question.created") {
