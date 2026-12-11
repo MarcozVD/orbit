@@ -67,7 +67,7 @@ pub(super) async fn check(State(access): State<Access>, request: Request, next: 
     if request.method() == Method::OPTIONS && origin.is_some() {
         let method = single_header(headers, &header::ACCESS_CONTROL_REQUEST_METHOD)
             .and_then(|value| value.to_str().ok());
-        if matches!(method, Some("GET" | "POST" | "PATCH" | "DELETE")) {
+        if matches!(method, Some("GET" | "POST" | "PUT" | "PATCH" | "DELETE")) {
             return cors(StatusCode::NO_CONTENT.into_response(), origin);
         }
         return rejected(StatusCode::FORBIDDEN, "Método no permitido");
@@ -114,7 +114,7 @@ fn cors(mut response: Response, origin: Option<HeaderValue>) -> Response {
         );
         headers.insert(
             header::ACCESS_CONTROL_ALLOW_METHODS,
-            HeaderValue::from_static("GET, POST, PATCH, DELETE, OPTIONS"),
+            HeaderValue::from_static("GET, POST, PUT, PATCH, DELETE, OPTIONS"),
         );
         headers.append(header::VARY, HeaderValue::from_static("Origin"));
     }
