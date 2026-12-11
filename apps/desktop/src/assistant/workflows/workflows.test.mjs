@@ -206,13 +206,16 @@ test("executing a workflow validates and runs each step in order", async () => {
   assert.equal(missing.ok, false);
   assert.match(missing.error, /Faltan datos: \{\{proceso\}\}/);
 
+  const started = [];
   const run = await executeWorkflow(
     workflow,
     { proceso: "perez", titulo: "Recurso de reposición", fecha: "2026-12-10" },
     { api, artifacts: {}, now: () => new Date("2026-12-10T08:00:00-05:00"), confirmed: true },
     ASSISTANT_TOOLS,
+    (index) => started.push(index),
   );
   assert.equal(run.ok, true);
+  assert.deepEqual(started, [0, 1, 2, 3, 4]);
   assert.deepEqual(run.steps.map((step) => step.tool), [
     "find_project",
     "create_item",
@@ -416,4 +419,3 @@ test("a model that sends confirm:true is rejected before the tool runs", async (
   assert.ok(result.steps.some((step) => step.tool === "run_workflow" && step.status === "error"));
   assert.equal(api.calls.createItem.length, 0);
 });
-

@@ -17,6 +17,18 @@ export interface NavItemData {
   children?: NavItemData[];
   /** With children: clicking the title also opens the entry itself (the arrow only folds). */
   selectable?: boolean;
+  /** A coloured dot instead of the icon (folders and projects of the reference). */
+  dot?: "accent" | "warn" | "ok" | "danger" | "muted";
+}
+
+const DOT_CLASS = { accent: "bg-accent", warn: "bg-warn", ok: "bg-ok", danger: "bg-danger", muted: "bg-muted-foreground" } as const;
+
+/** A card at the foot of the bar (the plan, in the reference): title, text and one action. */
+export interface NavFooterCard {
+  title: string;
+  body: string;
+  action: string;
+  onAction: () => void;
 }
 
 export interface NavGroupData {
@@ -41,7 +53,7 @@ export interface WorkspaceData {
   footer?: { label: string; onClick: () => void };
 }
 
-const ROW = "flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[13px] transition-colors";
+const ROW = "flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-control border border-transparent px-2.5 py-1.5 text-left text-[13px] transition-colors";
 
 function Badge({ value }: { value: number | string }) {
   return <span className="rounded-field bg-accent-soft px-1.5 text-[11px] font-medium text-accent">{value}</span>;
@@ -59,12 +71,12 @@ function Entry({ item, activeId, onSelect, depth }: { item: NavItemData; activeI
 
   const label = (
     <>
-      {Icon ? <Icon className="size-4 shrink-0" strokeWidth={1.5} /> : null}
+      {item.dot ? <span className={cn("ml-1 size-2.5 shrink-0 rounded-[3px]", DOT_CLASS[item.dot])} aria-hidden /> : Icon ? <Icon className="size-4 shrink-0" strokeWidth={1.5} /> : null}
       <span className="min-w-0 flex-1 truncate">{item.title}</span>
       {item.badge ? <Badge value={item.badge} /> : null}
     </>
   );
-  const tone = active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground";
+  const tone = active ? "border border-border bg-surface-2 font-medium text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground";
 
   return (
     <li>
@@ -134,13 +146,13 @@ function ProfileSwitcher({ workspace }: { workspace: WorkspaceData }) {
   );
 }
 
-export function SidebarNav({ groups, bottomItems, activeId, onSelect, workspace, className }: { groups: NavGroupData[]; bottomItems: NavItemData[]; activeId: string; onSelect: (id: string) => void; workspace: WorkspaceData; className?: string }) {
+export function SidebarNav({ groups, bottomItems, activeId, onSelect, workspace, footerCard, className }: { groups: NavGroupData[]; bottomItems: NavItemData[]; activeId: string; onSelect: (id: string) => void; workspace: WorkspaceData; footerCard?: NavFooterCard; className?: string }) {
   return (
     <nav aria-label="Principal" className={cn("flex h-full w-[260px] flex-col border-r border-border bg-surface p-3", className)}>
       <ProfileSwitcher workspace={workspace} />
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
         {groups.map((g, i) => (
-          <div key={g.heading ?? `g${i}`}>
+          <div key={g.heading ?? `g${i}`} className={i > 0 ? "border-t border-border pt-3" : undefined}>
             {g.heading ? <div className="label-mono mb-1 px-2.5">{g.heading}</div> : null}
             <ul className="flex flex-col gap-0.5">
               {g.items.map((it) => (
@@ -150,6 +162,15 @@ export function SidebarNav({ groups, bottomItems, activeId, onSelect, workspace,
           </div>
         ))}
       </div>
+      {footerCard ? (
+        <div className="mb-2 mt-2 rounded-card border border-border bg-background p-3">
+          <p className="text-[13px] font-semibold">{footerCard.title}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{footerCard.body}</p>
+          <button type="button" onClick={footerCard.onAction} className="mt-2.5 h-8 w-full cursor-pointer rounded-control border border-border bg-surface text-[13px] font-medium transition-colors hover:border-accent">
+            {footerCard.action}
+          </button>
+        </div>
+      ) : null}
       <ul className="mt-2 flex flex-col gap-0.5 border-t border-border pt-2">
         {bottomItems.map((it) => (
           <Entry key={it.id} item={it} activeId={activeId} onSelect={onSelect} depth={0} />

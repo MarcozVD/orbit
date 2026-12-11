@@ -32,6 +32,7 @@ export interface ItemSummary {
   kind?: string;
   status?: string;
   starts_at?: string | null;
+  ends_at?: string | null;
   due_date?: string | null;
   project_id?: string | null;
 }

@@ -50,6 +50,10 @@ export function CalendarView({ onOpenItem }: { onOpenItem: (item: Item | null) =
           headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek" }}
           height="auto"
           events={events}
+          eventDidMount={(info) => {
+            // Lets the assistant highlight the block it just created (T34).
+            info.el.dataset.itemId = info.event.id;
+          }}
           eventClick={(info) => {
             const item = items.find((i) => i.id === info.event.id);
             if (item) onOpenItem(item);

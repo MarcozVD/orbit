@@ -4,27 +4,25 @@ import { ExternalLink } from "lucide-react";
 import { createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { LANDING_URL } from "../config.ts";
-import { resetAllBoxes } from "../board/sections.ts";
+import { resetAllViews } from "../board/view-layout.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
 import { QuietHoursSettings } from "../notify/QuietHoursSettings.tsx";
 
 const NAME_KEY = "orbit.name";
 
+/** The page takes the width: cards in two columns on wide windows, one column on narrow ones. The view title lives in the bar above. */
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="mx-auto flex max-w-2xl flex-col gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        {children}
-      </div>
+    <div className="orbit-scroll h-full px-6 pb-6 pt-1" aria-label={title}>
+      <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">{children}</div>
     </div>
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
   return (
-    <section className="rounded-card border border-border bg-surface p-4">
+    <section className={`rounded-card border border-border bg-surface p-4 ${wide ? "lg:col-span-2 2xl:col-span-3" : ""}`}>
       <h2 className="label-mono mb-3">{title}</h2>
       {children}
     </section>
@@ -83,7 +81,7 @@ export function SettingsView({ dark, onSetDark }: { dark: boolean; onSetDark: (d
             variant="outline"
             size="sm"
             onClick={() => {
-              resetAllBoxes(window.localStorage, profile.id);
+              resetAllViews(window.localStorage, profile.id);
               toast(t("settings.boards.done"));
             }}
           >
@@ -157,7 +155,7 @@ export function AccountView() {
   const open = () => window.open(LANDING_URL, "_blank", "noopener,noreferrer");
   return (
     <Page title={t("section.account")}>
-      <Card title={t("account.plans")}>
+      <Card title={t("account.plans")} wide>
         <ul className="grid gap-3 sm:grid-cols-3">
           {PLANS.map((p) => (
             <li key={p.id} className={`rounded-card border p-3 ${p.current ? "border-accent" : "border-border"}`}>

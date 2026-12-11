@@ -17,10 +17,14 @@ import {
   createItemArgs,
   findProjectArgs,
   listTodayArgs,
+  navigateArgs,
+  planBlocksArgs,
   runWorkflowArgs,
   scheduleBlockArgs,
   scheduleReminderArgs,
 } from "./schemas.ts";
+import { requestNavigation } from "./navigation.ts";
+import { localDay, planWork } from "./planning.ts";
 import type { AssistantArtifacts, ToolDefinition } from "./types.ts";
 import { missingVariables, variablesIn } from "./workflows/model.ts";
 import type { WorkflowStore } from "./workflows/store.ts";
@@ -185,7 +189,12 @@ const createItem: AssistantTool = {
     context.artifacts.itemId = item.id;
     context.artifacts.spaceId = payload.space_id;
 
-    return { item_id: item.id, title: item.title, due_date: dueDate };
+    return {
+      item_id: item.id,
+      title: item.title,
+      due_date: dueDate,
+      spoken: `Creé «${item.title}»`,
+    };
   },
 };
 
@@ -314,7 +323,12 @@ const scheduleBlock: AssistantTool = {
     context.artifacts.blockId = item.id;
     context.artifacts.spaceId = spaceId;
 
-    return { block_id: item.id, starts_at: args.starts_at, ends_at: args.ends_at };
+    return {
+      block_id: item.id,
+      starts_at: args.starts_at,
+      ends_at: args.ends_at,
+      spoken: "Aparté un bloque en tu calendario",
+    };
   },
 };
 
@@ -461,6 +475,297 @@ const runWorkflow: AssistantTool = {
   },
 };
 
+const navigate: AssistantTool = {
+  name: "navigate",
+  mutates: false,
+  label: "Cambiando de vista",
+  description:
+    "Lleva a la persona a otra parte de Orbit mientras trabajas. Usa calendario para enseñar la agenda; espacio (con space_id) para su tablero, que es donde viven el kanban, los proyectos y los flujos; proyecto (con project_id) para uno concreto; bandeja, agentes, configuracion o inicio. Añade item_id solo si quieres resaltar algo que acabas de crear o encontrar.",
+  parameters: {
+    type: "object",
+    properties: {
+      view: {
+        type: "string",
+        enum: ["inicio", "calendario", "bandeja", "agentes", "espacio", "proyecto", "configuracion"],
+        description: "Parte de Orbit que se abre.",
+      },
+      space_id: { type: "string", description: "Espacio, cuando view es 'espacio'." },
+      project_id: { type: "string", description: "Proyecto, cuando view es 'proyecto'." },
+      item_id: { type: "string", description: "Ítem que se resalta al llegar." },
+      spoken: {
+        type: "string",
+        description: "Frase corta y llana para la persona, p. ej. «Abrí tu calendario».",
+      },
+    },
+    required: ["view"],
+    additionalProperties: false,
+  },
+  schema: navigateArgs,
+  async run(rawArgs, context) {
+    const args = navigateArgs.parse(rawArgs);
+    const goHome = () => {
+      requestNavigation("home");
+      return { section: "home", spoken: "No encontré esa parte de Orbit; volví al inicio." };
+    };
+
+    // Ids come from the model: only navigate to things that exist in the local store (L4.2).
+    if (args.space_id) {
+      const spaces = context.api.listSpaces ? await context.api.listSpaces() : [];
+      if (!spaces.some((space) => space.id === args.space_id)) return goHome();
+    }
+    if (args.project_id) {
+      const projects = await context.api.listProjects();
+      if (!projects.some((project) => project.id === args.project_id)) return goHome();
+    }
+    if (args.item_id) {
+      const items = await context.api.listItems({});
+      if (!items.some((item) => item.id === args.item_id)) return goHome();
+    }
+
+    const target: Record<string, { section: string; spoken: string }> = {
+      inicio: { section: "home", spoken: "Volví al inicio" },
+      calendario: { section: "calendar", spoken: "Abrí tu calendario" },
+      bandeja: { section: "inbox", spoken: "Abrí tu bandeja" },
+      agentes: { section: "agents", spoken: "Abrí tus agentes" },
+      configuracion: { section: "settings", spoken: "Abrí la configuración" },
+      espacio: { section: `space:${args.space_id ?? ""}`, spoken: "Abrí tu tablero" },
+      proyecto: { section: `project:${args.project_id ?? ""}`, spoken: "Abrí tu proyecto" },
+    };
+    const destination = target[args.view];
+    if (!destination || destination.section.endsWith(":")) {
+      throw new Error("Necesito saber qué parte de Orbit abrir.");
+    }
+    requestNavigation(destination.section, args.item_id);
+    return { section: destination.section, spoken: args.spoken ?? destination.spoken };
+  },
+};
+
+const planBlocks: AssistantTool = {
+  name: "plan_blocks",
+  mutates: true,
+  label: "Armando el plan",
+  description:
+    "Reparte varios bloques de trabajo de 1–2 h antes de una o más fechas (examen, entrega, audiencia, vencimiento), sin chocar con clases, eventos ni bloques que ya existan, fuera de las horas de silencio (22:00–07:00) y con un tope diario. Crea el pendiente de cada fecha si no existe. Úsala cuando pidan preparar algo que necesita varias horas o cuando haya dos fechas; no crees esos bloques uno a uno. Si no cabe, lo dice y propone lo que sí cabe.",
+  parameters: {
+    type: "object",
+    properties: {
+      commitments: {
+        type: "array",
+        description: "Fechas a preparar, con las horas de trabajo que necesita cada una.",
+        items: {
+          type: "object",
+          properties: {
+            title: { type: "string", description: "Qué hay que preparar (parcial, entrega, audiencia…)." },
+            due_date: { type: "string", description: "Fecha límite AAAA-MM-DD." },
+            hours: { type: "number", description: "Horas de trabajo, de 1 a 24." },
+            space_id: { type: "string", description: "Espacio; si falta se usa el del contexto." },
+            project_id: { type: ["string", "null"], description: "Proyecto o materia." },
+            item_id: { type: ["string", "null"], description: "Pendiente existente, si ya está creado." },
+          },
+          required: ["title", "due_date", "hours"],
+          additionalProperties: false,
+        },
+      },
+      daily_max_hours: { type: "number", description: "Tope de horas nuevas por día; 4 como máximo." },
+      start_hour: { type: "integer", description: "Hora en que empieza la jornada; por defecto 8." },
+      end_hour: { type: "integer", description: "Hora en que termina la jornada; por defecto 22." },
+    },
+    required: ["commitments"],
+    additionalProperties: false,
+  },
+  schema: planBlocksArgs,
+  async run(rawArgs, context) {
+    const args = planBlocksArgs.parse(rawArgs);
+    const now = context.now();
+
+    // A real date inside a sane horizon, before any IO: 9999-12-31 must never reach the planner.
+    const today = localDay(formatLocalDate(now));
+    for (const commitment of args.commitments) {
+      const due = localDay(commitment.due_date);
+      const days = Math.round((due.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+      if (Number.isNaN(due.getTime()) || days < -1 || days > 365) {
+        throw new Error(
+          `La fecha de «${commitment.title}» debe estar entre ayer y dentro de un año. No creé nada.`,
+        );
+      }
+    }
+
+    // Identical commitments are one plan, not duplicated blocks.
+    const seen = new Set<string>();
+    const inputs = args.commitments.filter((commitment) => {
+      const key = `${normalizeText(commitment.title)}|${commitment.due_date}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+    const items = await context.api.listItems({});
+    const spaces = context.api.listSpaces ? await context.api.listSpaces() : [];
+    const projects = await context.api.listProjects();
+    const defaultSpace = context.artifacts.spaceId ?? spaces[0]?.id ?? null;
+
+    // Validate every id before writing anything: a bad id must not leave half a plan behind.
+    const checked = inputs.map((input) => {
+      const spaceId = input.space_id ?? defaultSpace;
+      if (!spaceId || !spaces.some((space) => space.id === spaceId)) {
+        throw new Error("Ese espacio no existe. Dime cuál de los tuyos y no creo nada.");
+      }
+      const projectId = input.project_id ?? context.artifacts.projectId ?? null;
+      if (projectId && !projects.some((project) => project.id === projectId)) {
+        throw new Error("Ese proyecto no existe. Dime cuál de los tuyos y no creo nada.");
+      }
+      if (input.item_id && !items.some((item) => item.id === input.item_id)) {
+        throw new Error("Ese pendiente ya no existe. Vuelve a decirme la fecha y lo preparo.");
+      }
+      const existing = input.item_id
+        ? items.find((item) => item.id === input.item_id)
+        : items.find(
+            (item) =>
+              normalizeText(item.title) === normalizeText(input.title) && item.due_date === input.due_date,
+          );
+      return { input, spaceId, projectId, itemId: existing?.id ?? null };
+    });
+
+    // Plan first, then write: if the calendar has no room, the tool still knows what it did.
+    const plan = planWork({
+      commitments: checked.map((entry) => ({
+        title: entry.input.title,
+        due_date: entry.input.due_date,
+        hours: entry.input.hours,
+        space_id: entry.spaceId,
+        project_id: entry.projectId,
+      })),
+      busy: items
+        .filter((item) => item.starts_at && item.ends_at && item.status !== "cancelled")
+        .map((item) => ({
+          start: item.starts_at as string,
+          end: item.ends_at as string,
+          focused: item.kind === "time_block",
+        })),
+      now,
+      dailyMaxMinutes: Math.round((args.daily_max_hours ?? 4) * 60),
+      workStartHour: args.start_hour ?? 8,
+      workEndHour: args.end_hour ?? 22,
+    });
+
+    const createdDeadlines: string[] = [];
+    try {
+      for (const entry of checked) {
+        if (entry.itemId) continue;
+        const item = await context.api.createItem({
+          kind: "deadline",
+          title: entry.input.title,
+          description: null,
+          status: "todo",
+          space_id: entry.spaceId,
+          project_id: entry.projectId,
+          assignee: null,
+          starts_at: null,
+          ends_at: null,
+          due_date: entry.input.due_date,
+          calculation_id: null,
+          estimated_minutes: null,
+          priority: "high",
+          tags: [],
+          depends_on: [],
+          recurrence: null,
+          source: "assistant",
+        });
+        entry.itemId = item.id;
+        createdDeadlines.push(item.title);
+      }
+    } catch {
+      throw new Error(
+        createdDeadlines.length > 0
+          ? `Se crearon los pendientes ${createdDeadlines.map((title) => `«${title}»`).join(", ")}; fallé al crear el siguiente. Revisa tu lista.`
+          : "No pude crear los pendientes; no quedó nada a medias.",
+      );
+    }
+
+    const blocks: Array<{
+      item_id: string;
+      title: string;
+      start: string;
+      end: string;
+      minutes: number;
+      commitment: string;
+    }> = [];
+    try {
+      for (const block of plan.blocks) {
+        const owner = checked[block.commitment];
+        const item = await context.api.createItem({
+          kind: "time_block",
+          title: `Preparar: ${block.title}`,
+          description: null,
+          status: "todo",
+          space_id: owner.spaceId,
+          project_id: owner.projectId,
+          assignee: null,
+          starts_at: formatLocalTimestamp(block.start),
+          ends_at: formatLocalTimestamp(block.end),
+          due_date: null,
+          calculation_id: null,
+          estimated_minutes: block.minutes,
+          priority: "high",
+          tags: ["plan"],
+          depends_on: [],
+          recurrence: null,
+          source: "assistant",
+        });
+        blocks.push({
+          item_id: item.id,
+          title: item.title,
+          start: item.starts_at ?? formatLocalTimestamp(block.start),
+          end: item.ends_at ?? formatLocalTimestamp(block.end),
+          minutes: block.minutes,
+          commitment: owner.input.title,
+        });
+      }
+    } catch {
+      const pending = createdDeadlines.length > 0 ? `los pendientes ${createdDeadlines.map((title) => `«${title}»`).join(", ")}` : "ningún pendiente";
+      throw new Error(
+        `Se crearon ${pending} y ${blocks.length} bloque(s); fallé al crear el bloque siguiente. Revisa el calendario.`,
+      );
+    }
+
+    if (blocks.length > 0) {
+      context.artifacts.blockId = blocks[0].item_id;
+      context.artifacts.spaceId = checked[0].spaceId;
+      requestNavigation("calendar", blocks[0].item_id);
+    }
+
+    const totalHours = Math.round((blocks.reduce((sum, block) => sum + block.minutes, 0) / 60) * 10) / 10;
+    const spoken =
+      blocks.length === 0
+        ? "No encontré huecos antes de esas fechas"
+        : `Armé ${blocks.length} bloque${blocks.length === 1 ? "" : "s"} de trabajo`;
+    const message = [
+      blocks.length > 0
+        ? `Dejé ${blocks.length} bloque${blocks.length === 1 ? "" : "s"} (${totalHours} h) para ${[...new Set(blocks.map((block) => block.commitment))].join(" y ")}.`
+        : "No pude apartar bloques.",
+      ...blocks.map(
+        (block) => `· ${block.title}: ${block.start.slice(0, 10)} de ${block.start.slice(11, 16)} a ${block.end.slice(11, 16)}`,
+      ),
+      ...plan.unscheduled.map((entry) => `No cupo «${entry.title}»: ${entry.reason}`),
+      ...(createdDeadlines.length > 0 ? [`Pendientes creados: ${createdDeadlines.map((title) => `«${title}»`).join(", ")}.`] : []),
+    ].join("\n");
+
+    return {
+      commitments: checked.map((entry) => ({
+        item_id: entry.itemId,
+        title: entry.input.title,
+        due_date: entry.input.due_date,
+        created: createdDeadlines.includes(entry.input.title),
+      })),
+      blocks,
+      unscheduled: plan.unscheduled,
+      ignored_duplicates: args.commitments.length - inputs.length,
+      spoken,
+      message,
+    };
+  },
+};
+
 const listToday: AssistantTool = {
   name: "list_today",
   mutates: false,
@@ -488,6 +793,8 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   scheduleReminder,
   listToday,
   listSpaces,
+  navigate,
+  planBlocks,
   runWorkflow,
 ];
 
@@ -507,3 +814,4 @@ export function toolDefinitions(tools: AssistantTool[] = ASSISTANT_TOOLS): ToolD
     },
   }));
 }
+
