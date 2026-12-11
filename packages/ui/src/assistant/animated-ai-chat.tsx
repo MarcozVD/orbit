@@ -68,9 +68,13 @@ export interface AnimatedAIChatProps {
   thinking?: boolean;
   /** Why the assistant cannot answer (no model connected); shown under the title and disables sending. */
   unavailable?: string;
+  /** What the assistant did so far (tool calls) and what it answered, shown above the input. */
+  steps?: { id: string; label: string; status: "running" | "ok" | "error" }[];
+  answer?: string;
+  error?: string | null;
 }
 
-export function AnimatedAIChat({ onClose, onSubmit, thinking = false, unavailable }: AnimatedAIChatProps) {
+export function AnimatedAIChat({ onClose, onSubmit, thinking = false, unavailable, steps = [], answer, error }: AnimatedAIChatProps) {
   const [value, setValue] = useState("");
   const [attachments, setAttachments] = useState<string[]>([]);
   const [active, setActive] = useState(-1);
@@ -149,6 +153,22 @@ export function AnimatedAIChat({ onClose, onSubmit, thinking = false, unavailabl
           </h1>
           <p className="text-sm text-muted-foreground">{unavailable ?? "Escribe una orden o haz una pregunta"}</p>
         </div>
+
+        {steps.length > 0 || answer || error ? (
+          <div aria-live="polite" className="max-h-52 space-y-2 overflow-y-auto rounded-card border border-border bg-card p-3 text-sm">
+            {steps.length > 0 ? (
+              <ol className="space-y-1 text-xs text-muted-foreground">
+                {steps.map((s) => (
+                  <li key={s.id} className="flex items-center gap-2">
+                    <span className={cn("size-1.5 rounded-full", s.status === "error" ? "bg-danger" : s.status === "ok" ? "bg-ok" : "animate-pulse bg-accent")} aria-hidden />
+                    {s.label}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            {error ? <p role="alert" className="text-danger">{error}</p> : answer ? <p className="whitespace-pre-wrap text-foreground">{answer}</p> : null}
+          </div>
+        ) : null}
 
         <div className="relative rounded-card border border-border bg-card">
           <AnimatePresence>
