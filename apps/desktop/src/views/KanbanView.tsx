@@ -26,7 +26,15 @@ function DraggableCard({ item, today, projectName, onOpen, selected }: { item: I
       {...attributes}
       {...listeners}
       onClick={onOpen}
-      className={cn("cursor-grab touch-none active:cursor-grabbing", isDragging && "opacity-40")}
+      // Tab reaches each card; Enter or Space opens it in Detalle (T50, keyboard).
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
+      aria-label={item.title}
+      className={cn("cursor-grab rounded-card touch-none active:cursor-grabbing", isDragging && "opacity-40")}
     >
       <ItemCard item={item} today={today} projectName={projectName} selected={selected} />
     </div>

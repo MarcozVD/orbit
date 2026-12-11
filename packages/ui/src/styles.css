@@ -212,7 +212,12 @@
     -webkit-font-smoothing: antialiased;
   }
   html { font-size: 14px; }
-  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  /*
+   * Keyboard focus (T50): one visible outline for every control. shadcn's ring is a box-shadow, and
+   * the relief utilities paint box-shadow too, so on raised controls the ring vanished; an outline
+   * does not compete with either.
+   */
+  :focus-visible { outline: 2px solid var(--ring) !important; outline-offset: 2px; }
 }
 
 /*
