@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AnimatedAIChat, type OrbState } from "@orbit/ui";
+import { Button, type OrbState } from "@orbit/ui";
+import { Sparkles } from "lucide-react";
 import { createClient, ASSISTANT_CONFIG_EVENT, type AssistantStatus } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { OrbitApiClient, OrbitChatProvider, useAssistantRun, useVoiceInput } from "../assistant/index.ts";
@@ -203,8 +204,19 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
 /** The chat as a box of a board. */
 export function ChatModule() {
-  return <AnimatedAIChat embedded {...useContext(Ctx)} />;
+  // T42 Q6: the assistant lives in its side panel; an old board that still has a Chat box points there.
+  return (
+    <div className="flex h-full flex-col items-start justify-center gap-2 p-2">
+      <p className="text-[13px] text-muted-foreground">El asistente ahora vive en el panel de la derecha, junto a tu trabajo.</p>
+      <Button size="sm" variant="outline" onClick={() => window.dispatchEvent(new Event(ASSISTANT_OPEN_EVENT))}>
+        <Sparkles /> Abrir asistente
+      </Button>
+    </div>
+  );
 }
+
+/** Any view can ask the shell to open the assistant panel. */
+export const ASSISTANT_OPEN_EVENT = "orbit:assistant-open";
 
 /** Read the shared assistant from any view (Inicio, T34). */
 export function useAssistant(): AssistantView {

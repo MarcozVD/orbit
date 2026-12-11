@@ -246,7 +246,7 @@ export function AgentsView({
         </div>
       ) : <div className="flex shrink-0 gap-1 border-b border-border" role="group" aria-label={t("section.agents")}>
         {PANELS.map((key) => (
-          <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)} className={`cursor-pointer border-b-2 px-3 py-2 text-sm font-medium ${key === panel ? "border-brand text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)} className={`cursor-pointer border-b-2 px-3 py-2 text-sm font-medium ${key === panel ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {t(`agents.${key}`)}
             {key === "questions" && activity.questions.some((q) => q.state === "pending") && <span className="ml-2 text-xs">{activity.questions.filter((q) => q.state === "pending").length}</span>}
           </button>

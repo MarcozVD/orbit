@@ -9,7 +9,7 @@ import { NoticeBridge } from "./board/NoticeBridge.tsx";
 import { ViewScreen, type ViewHandle } from "./board/ViewScreen.tsx";
 import { addableModules } from "./board/view-layout.ts";
 import { MODULE_TITLES, isBoardSection, projectOf, spaceOf, type ModuleKey } from "./board/sections.ts";
-import { AssistantProvider, useAssistant } from "./components/AssistantHost.tsx";
+import { ASSISTANT_OPEN_EVENT, AssistantProvider, useAssistant } from "./components/AssistantHost.tsx";
 import { ItemSheet } from "./components/ItemSheet.tsx";
 import { NewProjectDialog } from "./components/NewProjectDialog.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
@@ -143,6 +143,11 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
     slideWidth(panel.current, assistantOpen ? PANEL_WIDTH : 0);
     window.localStorage.setItem(ASSISTANT_KEY, assistantOpen ? "1" : "0");
   }, [assistantOpen]);
+  useEffect(() => {
+    const open = () => setAssistantOpen(true);
+    window.addEventListener(ASSISTANT_OPEN_EVENT, open);
+    return () => window.removeEventListener(ASSISTANT_OPEN_EVENT, open);
+  }, []);
   // When the assistant starts working (voice included), its panel shows what it does.
   useEffect(() => {
     if (assistant.thinking) setAssistantOpen(true);

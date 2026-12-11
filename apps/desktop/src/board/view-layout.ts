@@ -59,7 +59,7 @@ export const MODULE_META: Record<ModuleKey, Meta> = {
 };
 
 /** What "Añadir módulo" offers: the extras. The theme of each view (kanban, calendar, inbox, agents…) is its tabs, not a module. */
-export const ADDABLE: ModuleKey[] = ["due", "plan", "agenda", "detail", "chat", "projects", "calculator", "workflows", "entity", "semaphore", "week", "matrix", "tradecalc"];
+export const ADDABLE: ModuleKey[] = ["due", "plan", "agenda", "detail", "projects", "calculator", "workflows", "entity", "semaphore", "week", "matrix", "tradecalc"];
 
 /** The modules that are the theme of a view, so a saved legacy board does not duplicate them. */
 export function themeModules(section: SectionKey): ModuleKey[] {
@@ -87,7 +87,7 @@ export function defaultViewModules(section: SectionKey, profile: { id: string; k
   void projects;
   switch (section) {
     case "today":
-      return [mod("agenda"), mod("chat"), ...tradeModules(profile?.id).map((key) => mod(key))];
+      return [mod("agenda"), ...tradeModules(profile?.id).map((key) => mod(key))];
     case "inbox":
       return [mod("detail")];
     case "calendar":

@@ -33,18 +33,18 @@ export function DeadlineCard({ deadline, selected, onSelect, loadCalculation }: 
     );
   };
   const card = (
-    <article className={`rounded-card border bg-surface p-2.5 ${selected ? "border-brand" : "border-border"}`} data-deadline-card onClick={onSelect}>
+    <article className={`rounded-control border bg-surface-2 p-3 relief transition-colors ${selected ? "border-foreground/40" : "border-border"}`} data-deadline-card data-reveal onClick={onSelect}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-[15px] font-semibold">{deadline.title}</h3>
-          <p className="mt-0.5 truncate text-sm text-muted-foreground">{deadline.matterName}</p>
+          <h3 className="line-clamp-2 text-[13px] font-medium leading-snug">{deadline.title}</h3>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{deadline.matterName}</p>
         </div>
         <Badge variant={toneByUrgency[deadline.urgency]} className="shrink-0">
           {deadline.dueLabel}
         </Badge>
       </div>
       {deadline.norm ? <p className="mt-2 font-mono text-xs text-muted-foreground">{deadline.norm}</p> : null}
-      <div className="mt-3 flex items-center justify-between">
+      <div className="mt-2 flex items-center justify-between">
         <span />
         <Dialog onOpenChange={(open: boolean) => open && load()}>
           <DialogTrigger render={<Button variant="soft" size="sm" />}>

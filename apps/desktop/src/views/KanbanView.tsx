@@ -32,19 +32,19 @@ function DraggableCard({ item, today, projectName, onOpen, selected }: { item: I
   );
 }
 
-const BAR: Record<ItemStatus, string> = { backlog: "bg-muted-foreground", todo: "bg-brand", in_progress: "bg-warn", blocked: "bg-danger", done: "bg-ok", cancelled: "bg-muted-foreground" };
+const DOT: Record<ItemStatus, string> = { backlog: "bg-muted-foreground", todo: "bg-foreground", in_progress: "bg-warn", blocked: "bg-danger", done: "bg-ok", cancelled: "bg-muted-foreground" };
 
-/** A column as in the reference board: a colour bar, the name, a count and the cards below. */
+/** A column: a status dot, the name, a count and the cards below; the lane is pressed in, the cards sit on it (T42 Q2). */
 function Lane({ status, title, count, children }: { status: ItemStatus; title: string; count: number; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
     <section
       ref={setNodeRef}
       aria-label={title}
-      className={cn("flex min-h-[240px] min-w-[240px] flex-1 flex-col rounded-card border border-border bg-background p-2.5 transition-colors", isOver && "border-brand bg-brand-soft")}
+      className={cn("flex min-h-[240px] min-w-[240px] flex-1 flex-col rounded-card border border-border bg-surface-2 p-2.5 relief-inset transition-colors", isOver && "border-foreground/30 bg-muted")}
     >
-      <h2 className="mb-3 flex items-center gap-2 px-1 text-sm font-semibold">
-        <span className={cn("h-4 w-1 rounded-full", BAR[status])} aria-hidden />
+      <h2 className="mb-3 flex items-center gap-2 px-1 text-[13px] font-medium">
+        <span className={cn("size-1.5 rounded-full", DOT[status])} aria-hidden />
         <span className="min-w-0 flex-1 truncate">{title}</span>
         <span className="rounded-field border border-border bg-surface px-1.5 text-xs font-medium text-muted-foreground">{count}</span>
       </h2>

@@ -208,7 +208,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
 
   return (
     <BoardContext.Provider value={context}>
-      <div className="orbit-scroll h-full px-6 pb-6" data-testid="view-screen">
+      <div className="orbit-scroll h-full px-6 pb-6 pt-5" data-testid="view-screen">
         <div className="flex items-center gap-2 pb-4">
           {tabs.length > 1 ? (
             <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
