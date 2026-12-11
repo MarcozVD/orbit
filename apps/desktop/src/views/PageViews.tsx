@@ -68,6 +68,13 @@ export function SettingsView({ dark, onSetDark }: { dark: boolean; onSetDark: (d
           {assistant.state === "loading" ? t("state.loading") : assistant.state === "on" ? `${t("settings.assistant.on")}${assistant.model ? ` · ${assistant.model}` : ""}` : assistant.state === "off" ? t("settings.assistant.off") : t("settings.assistant.unknown")}
         </p>
       </Card>
+      <Card title={t("settings.integrations")}>
+        {/* HUECO: Google Calendar aún no existe; se muestra como próximamente, sin conectar ni fingir (D48). */}
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <span className="font-medium">{t("settings.integrations.gcal")}</span>
+          <span className="rounded-field border border-border px-2 py-0.5 text-xs text-muted-foreground">{t("settings.integrations.soon")}</span>
+        </div>
+      </Card>
       {profile ? (
         <Card title={t("settings.boards")}>
           <Button
@@ -136,16 +143,32 @@ export function AboutView({ onChangeTrade }: { onChangeTrade: () => void }) {
   );
 }
 
+// Plans from D49. HUECO: no billing in the API, so the current plan is always Gratis.
+const PLANS = [
+  { id: "free", current: true },
+  { id: "pro", current: false },
+  { id: "teams", current: false },
+] as const;
+
 /** Account: the current plan and a way to the landing, where plans and prices live. Informative only. */
 export function AccountView() {
   const open = () => window.open(LANDING_URL, "_blank", "noopener,noreferrer");
   return (
     <Page title={t("section.account")}>
-      <Card title={t("account.plan")}>
-        <p className="text-lg font-semibold">{t("account.plan.free")}</p>
-      </Card>
       <Card title={t("account.plans")}>
-        <p className="text-sm text-muted-foreground">{t("account.plans.body")}</p>
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {PLANS.map((p) => (
+            <li key={p.id} className={`rounded-card border p-3 ${p.current ? "border-accent" : "border-border"}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">{t(`account.plan.${p.id}`)}</span>
+                {p.current ? <span className="text-xs text-muted-foreground">{t("account.plan.current")}</span> : null}
+              </div>
+              <p className="mt-2 text-sm">{t(`account.plan.${p.id}.price`)}</p>
+              {p.id === "teams" ? <p className="text-xs text-muted-foreground">{t("account.plan.teams.note")}</p> : null}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-sm text-muted-foreground">{t("account.plans.body")}</p>
         <div className="mt-3 flex items-center gap-3">
           <Button variant="accent" size="sm" disabled={!LANDING_URL} onClick={open}>
             {t("account.change")} <ExternalLink />
