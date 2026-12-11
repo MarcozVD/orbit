@@ -1,3 +1,7 @@
+import { ClientStatusModule, DianCalendarModule } from "./AccountingModules.tsx";
+import { ControlAgendaModule, PatientFollowupModule } from "./MedicalModules.tsx";
+import { RequiredGradeModule, StudyBlocksModule, StudyLoadModule } from "./AcademicModules.tsx";
+import { CaseFileModule, HearingPrepModule, JudicialTermsModule } from "./JudicialModules.tsx";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Calculation, DeadlineRequest, DeadlineUnit, Item } from "@orbit/shared";
 import { AgendaList, Button, DayPlan, DeadlineCard, DeadlineExplanation, Input, Select, useToast, type PlanBlock } from "@orbit/ui";
@@ -216,6 +220,26 @@ export function ModuleBody({ params }: { params: PanelParams }) {
       return <MatrixModule />;
     case "tradecalc":
       return <TradeCalcModule />;
+    case "judicial-terms":
+      return <JudicialTermsModule />;
+    case "case-file":
+      return <CaseFileModule />;
+    case "hearing-prep":
+      return <HearingPrepModule />;
+    case "study-load":
+      return <StudyLoadModule />;
+    case "study-blocks":
+      return <StudyBlocksModule />;
+    case "required-grade":
+      return <RequiredGradeModule />;
+    case "dian-calendar":
+      return <DianCalendarModule />;
+    case "client-status":
+      return <ClientStatusModule />;
+    case "control-agenda":
+      return <ControlAgendaModule />;
+    case "patient-followup":
+      return <PatientFollowupModule />;
     case "workflows":
       return <WorkflowsModule />;
     default:

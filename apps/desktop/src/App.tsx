@@ -7,7 +7,7 @@ import { WorkflowsModule } from "./assistant/WorkflowsModule.tsx";
 import { AgentsView } from "./board/AgentsModule.tsx";
 import { NoticeBridge } from "./board/NoticeBridge.tsx";
 import { ViewScreen, type ViewHandle } from "./board/ViewScreen.tsx";
-import { ADDABLE } from "./board/view-layout.ts";
+import { addableModules } from "./board/view-layout.ts";
 import { MODULE_TITLES, isBoardSection, projectOf, spaceOf, type ModuleKey } from "./board/sections.ts";
 import { AssistantActivity, AssistantOrb, AssistantProvider } from "./components/AssistantHost.tsx";
 import { ItemSheet } from "./components/ItemSheet.tsx";
@@ -203,10 +203,10 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
     ];
     if (isBoard) {
       list.push({ id: "reset", title: t("palette.reset"), group: t("palette.actions"), keywords: ["tablero"] });
-      for (const key of ADDABLE) list.push({ id: `add:${key}`, title: `${t("palette.addModule")}: ${MODULE_TITLES[key]}`, group: t("palette.actions") });
+      for (const key of addableModules(profile?.id)) list.push({ id: `add:${key}`, title: `${t("palette.addModule")}: ${MODULE_TITLES[key]}`, group: t("palette.actions") });
     }
     return list;
-  }, [spaces, projects, isBoard]);
+  }, [spaces, projects, isBoard, profile?.id]);
 
   const runCommand = (id: string) => {
     if (id === "theme") onSetDark(!dark);
@@ -288,7 +288,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
                 <DropdownMenuContent align="end">
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>{t("board.add").toUpperCase()}</DropdownMenuLabel>
-                    {ADDABLE.map((key) => (
+                    {addableModules(profile?.id).map((key) => (
                       <DropdownMenuItem key={key} onClick={() => board.current?.addModule(key)}>
                         {MODULE_TITLES[key]}
                       </DropdownMenuItem>

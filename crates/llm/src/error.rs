@@ -28,6 +28,9 @@ pub enum LlmError {
     /// The provider answered with something that is not the expected JSON.
     #[error("invalid provider response")]
     BadResponse,
+    /// The configuration file could not be written (never carries the key).
+    #[error("config could not be saved")]
+    Config,
 }
 
 impl IntoResponse for LlmError {
@@ -64,6 +67,10 @@ impl IntoResponse for LlmError {
             LlmError::BadResponse => (
                 StatusCode::BAD_GATEWAY,
                 "El proveedor del modelo devolvió una respuesta que no se pudo interpretar.",
+            ),
+            LlmError::Config => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "No se pudo guardar la configuración del asistente en este equipo.",
             ),
         };
 

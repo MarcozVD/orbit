@@ -205,11 +205,11 @@ const mods = (list) => list.map((m) => m.params.module);
 
 test("each trade brings its own modules to Hoy (D52)", () => {
   const view = (id, kind) => mods(defaultViewModules("today", { id, kind }));
-  assert.deepEqual(view("profile:accountant", "accountant"), ["agenda", "chat", "matrix", "entity", "semaphore", "workflows"]);
-  assert.deepEqual(view("profile:doctor", "custom"), ["agenda", "chat", "entity", "semaphore", "workflows"]);
-  assert.deepEqual(view("profile:student", "student"), ["agenda", "chat", "week"]);
+  assert.deepEqual(view("profile:accountant", "accountant"), ["agenda", "chat", "dian-calendar", "client-status"]);
+  assert.deepEqual(view("profile:doctor", "custom"), ["agenda", "chat", "control-agenda", "patient-followup"]);
+  assert.deepEqual(view("profile:student", "student"), ["agenda", "chat", "study-load", "study-blocks", "required-grade"]);
   const lawyer = view("profile:lawyer", "lawyer");
-  assert.ok(lawyer.includes("entity") && lawyer.includes("semaphore") && lawyer.includes("workflows"));
+  assert.deepEqual(lawyer, ["agenda", "chat", "judicial-terms", "case-file", "hearing-prep"]);
   assert.deepEqual(mods(defaultViewModules("today")), ["agenda", "chat"], "without a profile the common ones");
   assert.deepEqual(view("profile:other", "custom"), ["agenda", "chat"]);
 });

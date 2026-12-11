@@ -17,7 +17,17 @@ export type ModuleKey =
   | "week"
   | "matrix"
   | "tradecalc"
-  | "workflows";
+  | "workflows"
+  | "judicial-terms"
+  | "case-file"
+  | "hearing-prep"
+  | "study-load"
+  | "study-blocks"
+  | "required-grade"
+  | "dian-calendar"
+  | "client-status"
+  | "control-agenda"
+  | "patient-followup";
 
 export interface PanelParams {
   module: ModuleKey;
@@ -46,9 +56,19 @@ export const MODULE_TITLES: Record<ModuleKey, string> = {
   matrix: "Matriz de obligaciones",
   tradecalc: "Calculadora de oficio",
   workflows: "Flujos",
+  "judicial-terms": "Radar de términos",
+  "case-file": "Ficha de proceso",
+  "hearing-prep": "Audiencias y preparación",
+  "study-load": "Carga y choques de la semana",
+  "study-blocks": "Plan por bloques",
+  "required-grade": "Nota necesaria y promedio",
+  "dian-calendar": "Calendario de obligaciones DIAN",
+  "client-status": "Semáforo por cliente",
+  "control-agenda": "Agenda de controles",
+  "patient-followup": "Seguimiento de pacientes",
 };
 
-export const CATALOG: ModuleKey[] = ["due", "plan", "agenda", "kanban", "list", "calendar", "inbox", "projects", "detail", "calculator", "agents", "chat", "workflows", "entity", "semaphore", "week", "matrix", "tradecalc"];
+export const CATALOG = Object.keys(MODULE_TITLES) as ModuleKey[];
 
 /** A view of the app: `today`, `inbox`, `calendar`, `agents`, `space:<id>` or `project:<id>`. */
 export type SectionKey = string;

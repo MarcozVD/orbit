@@ -26,6 +26,20 @@ export interface VoiceRecorder {
 export type VoiceState = "idle" | "recording" | "transcribing";
 export type VoiceEvent = "start" | "stop" | "done" | "fail" | "cancel";
 
+/** The two buttons of T41: transcribe into the composer, or talk to the assistant. */
+export type VoiceMode = "dictate" | "talk";
+export type VoiceDelivery = "fill" | "send" | "ignore";
+
+/**
+ * What to do with a recognized piece of text: dictation fills the composer (and never sends);
+ * conversation ignores the live preview and sends the final transcript. Keeps the two modes from
+ * stepping on each other.
+ */
+export function voiceDelivery(mode: VoiceMode, kind: "partial" | "final"): VoiceDelivery {
+  if (mode === "dictate") return "fill";
+  return kind === "final" ? "send" : "ignore";
+}
+
 export function nextVoiceState(state: VoiceState, event: VoiceEvent): VoiceState {
   switch (event) {
     case "start":

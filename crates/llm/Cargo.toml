@@ -14,9 +14,10 @@ tracing = { workspace = true }
 thiserror = { workspace = true }
 reqwest = { version = "0.13", features = ["json", "multipart"] }
 keyring = { version = "4", default-features = true }
-tokio = { workspace = true }
+tokio = { workspace = true, features = ["net"] }
 dotenvy = "0.15"
 http = "1"
+url = "2"
 
 [dev-dependencies]
 tokio = { workspace = true }

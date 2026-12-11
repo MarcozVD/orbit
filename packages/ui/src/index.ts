@@ -42,4 +42,6 @@ export { DeadlineCard, type DeadlineCardProps } from "./today/DeadlineCard";
 export { DeadlineExplanation } from "./today/DeadlineExplanation";
 export { AgendaList } from "./today/AgendaList";
 export { AssistantLauncher, type AssistantLauncherProps } from "./assistant/AssistantLauncher";
-export { AnimatedAIChat, type AnimatedAIChatProps } from "./assistant/animated-ai-chat";
+export { AnimatedAIChat, type AnimatedAIChatProps, type ChatVoice, type VoiceButtonMode } from "./assistant/animated-ai-chat";
+export { AssistantTalkPanel, type AssistantTalkPanelProps } from "./assistant/AssistantTalkPanel";
+export type { OrbState } from "thinking-orbs";

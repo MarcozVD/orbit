@@ -15,6 +15,7 @@ import {
   nextVoiceState,
   shouldStopForSilence,
   transcribeRecording,
+  voiceDelivery,
 } from "./voice.ts";
 
 test("the recorder only moves through its three states", () => {
@@ -25,6 +26,13 @@ test("the recorder only moves through its three states", () => {
   assert.equal(nextVoiceState("recording", "cancel"), "idle");
   assert.equal(nextVoiceState("idle", "stop"), "idle", "stopping twice does nothing");
   assert.equal(nextVoiceState("idle", "done"), "idle");
+});
+
+test("dictation and conversation never step on each other (T41)", () => {
+  assert.equal(voiceDelivery("dictate", "partial"), "fill");
+  assert.equal(voiceDelivery("dictate", "final"), "fill", "dictation never sends by itself");
+  assert.equal(voiceDelivery("talk", "partial"), "ignore", "the composer stays empty while talking");
+  assert.equal(voiceDelivery("talk", "final"), "send");
 });
 
 test("microphone failures get a clear Spanish message", () => {

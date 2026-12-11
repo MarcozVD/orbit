@@ -74,6 +74,7 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
   const steps: AssistantStep[] = [];
   let sequence = 0;
   let executedToolCalls = 0;
+  let fallbackNoted = false;
 
   const emit = (step: Omit<AssistantStep, "id">): AssistantStep => {
     const complete: AssistantStep = { id: `step-${++sequence}`, ...step };
@@ -128,6 +129,18 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
       const reason = errorMessage(error);
       emit({ tool: null, label: "Sin respuesta del modelo", input: null, result: reason, status: "error" });
       return { answer: reason, steps, artifacts };
+    }
+
+    // The local bridge tried the fallback model because the primary was limited: say so once.
+    if (message.orbit_fallback && !fallbackNoted) {
+      fallbackNoted = true;
+      emit({
+        tool: null,
+        label: "Siguiendo con otro modelo",
+        input: null,
+        result: `El modelo principal estaba ocupado; seguí con ${message.orbit_fallback}.`,
+        status: "ok",
+      });
     }
 
     messages.push({

@@ -1,13 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, useToast } from "@orbit/ui";
 import { ExternalLink } from "lucide-react";
-import { createClient } from "../api/client.ts";
-import { resolveApiConfig } from "../api/config.ts";
 import { LANDING_URL } from "../config.ts";
 import { resetAllViews } from "../board/view-layout.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
 import { QuietHoursSettings } from "../notify/QuietHoursSettings.tsx";
+import { AssistantSettings } from "../assistant/AssistantSettings.tsx";
 
 const NAME_KEY = "orbit.name";
 
@@ -29,24 +28,10 @@ function Card({ title, children, wide = false }: { title: string; children: Reac
   );
 }
 
-type AssistantState = "loading" | "on" | "off" | "unknown";
-
-/** Settings: only what exists. Theme, the assistant's state (never the key) and the saved boards. */
+/** Settings: only what exists. Theme, the connected assistant (never the key) and the saved boards. */
 export function SettingsView({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boolean) => void }) {
   const { profile } = useOrbit();
   const toast = useToast();
-  const [assistant, setAssistant] = useState<{ state: AssistantState; model: string | null }>({ state: "loading", model: null });
-
-  useEffect(() => {
-    let alive = true;
-    resolveApiConfig()
-      .then((cfg) => createClient(cfg).assistantStatus())
-      .then((s) => alive && setAssistant({ state: s.connected ? "on" : "off", model: s.model }))
-      .catch(() => alive && setAssistant({ state: "unknown", model: null }));
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const choice = (label: string, active: boolean, onClick: () => void) => (
     <Button variant={active ? "default" : "outline"} size="sm" aria-pressed={active} onClick={onClick}>
@@ -63,11 +48,7 @@ export function SettingsView({ dark, onSetDark }: { dark: boolean; onSetDark: (d
         </div>
       </Card>
       <QuietHoursSettings />
-      <Card title={t("settings.assistant")}>
-        <p className="text-sm" role="status">
-          {assistant.state === "loading" ? t("state.loading") : assistant.state === "on" ? `${t("settings.assistant.on")}${assistant.model ? ` · ${assistant.model}` : ""}` : assistant.state === "off" ? t("settings.assistant.off") : t("settings.assistant.unknown")}
-        </p>
-      </Card>
+      <AssistantSettings />
       <Card title={t("settings.integrations")}>
         {/* HUECO: Google Calendar aún no existe; se muestra como próximamente, sin conectar ni fingir (D48). */}
         <div className="flex items-center justify-between gap-3 text-sm">

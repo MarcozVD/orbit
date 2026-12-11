@@ -11,7 +11,11 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { AssistantApi } from "./api.ts";
 import { runAssistant } from "./loop.ts";
-import { ASSISTANT_TOOLS } from "./tools.ts";
+import { assistantText } from "./messages.ts";
+import { requestNavigation } from "./navigation.ts";
+import { resolveLocalNavigation } from "./localNavigation.ts";
+import { createRateLimitedProvider, type RateLimitInfo } from "./rateLimit.ts";
+import { ASSISTANT_TOOLS, selectTools } from "./tools.ts";
 import type { AssistantArtifacts, AssistantStep, ChatProvider } from "./types.ts";
 import { planWorkflow, createIntent } from "./workflows/plan.ts";
 import { clearChainAttempt, chainSignature, draftFromChain, recordChainAttempt } from "./workflows/learn.ts";
@@ -38,6 +42,8 @@ export interface AssistantRunState {
   workflows: Workflow[];
   /** A workflow waiting for "guardar flujo". */
   pending: WorkflowDraft | null;
+  /** Why the run is waiting (provider limit or pace), in plain Spanish; `null` when it is not. */
+  waiting: string | null;
 }
 
 const initialState: AssistantRunState = {
@@ -48,6 +54,7 @@ const initialState: AssistantRunState = {
   artifacts: {},
   workflows: [],
   pending: null,
+  waiting: null,
 };
 
 const CONFIRM = /^(?:s[ií],?\s*)?(?:guardar|guarda|gu[aá]rdalo)\b(?:\s+flujo)?/i;
@@ -59,12 +66,20 @@ export interface UseAssistantRunOptions {
   api: AssistantApi;
   /** Profile whose workflows are used (`orbit.workflows.<id>`). */
   profileId?: string;
+  /** Kind of the active profile: the model only gets the tools that context needs (T37). */
+  profileKind?: string | null;
+  /** Rules of the active profile; a lawyer's deadline tools always make sense (T37). */
+  ruleIds?: string[] | null;
   /** Storage override for tests. */
   storage?: Storage;
   /** Spaces of the profile, so the model can pick a `space_id`. */
   spaces?: Array<{ id: string; name: string }>;
+  /** Projects of the profile, so "enséñame el proceso Pérez" resolves locally (T41). */
+  projects?: Array<{ id: string; name: string }>;
   maxSteps?: number;
   now?: () => Date;
+  /** Pace of the connected provider (T43). Defaults to the measured Groq free plan. */
+  limits?: { requestsPerMinute: number; tokensPerMinute: number };
 }
 
 function preview(draft: WorkflowDraft, kind: "escrito" | "aprendido", repeated: boolean): string {
@@ -88,7 +103,7 @@ function preview(draft: WorkflowDraft, kind: "escrito" | "aprendido", repeated: 
 
 /** Starts runs, shows the timeline and owns the workflow conversation. */
 export function useAssistantRun(options: UseAssistantRunOptions) {
-  const { provider, api, profileId, storage, maxSteps, now, spaces } = options;
+  const { provider, api, profileId, profileKind, ruleIds, storage, maxSteps, now, spaces, projects, limits } = options;
   const profile = profileId || "default";
   const store = useMemo<WorkflowStore>(
     () => createWorkflowStore(storage ?? localStorage, profile),
@@ -104,6 +119,7 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
     (patch: Partial<AssistantRunState>) => {
       setState((previous) => ({
         ...previous,
+        waiting: null,
         ...patch,
         workflows: store.list(),
         pending: pendingRef.current,
@@ -118,7 +134,22 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
       const current = new AbortController();
       controller.current = current;
       const text = prompt.trim();
-      setState((previous) => ({ ...previous, status: "running", error: null }));
+      setState((previous) => ({ ...previous, status: "running", error: null, waiting: null }));
+
+      // Every model call goes through the queue: one at a time, spaced by the free plan's
+      // limits, retried with a wait and resumed where it stopped (T41). The wait is shown.
+      const waitLabel = (info: RateLimitInfo) =>
+        info.reason === "rate" ? assistantText.waitingRate : assistantText.waitingPace;
+      const scheduled = createRateLimitedProvider({
+        provider,
+        signal: current.signal,
+        ...(now ? { now: () => now().getTime() } : {}),
+        ...(limits ? { limits } : {}),
+        onWaiting: (info) =>
+          setState((previous) => ({ ...previous, waiting: waitLabel(info) })),
+        onResumed: () =>
+          setState((previous) => (previous.waiting ? { ...previous, waiting: null } : previous)),
+      });
 
       // 1. Save the workflow the person just confirmed.
       if (pendingRef.current && CONFIRM.test(text)) {
@@ -165,11 +196,28 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
         return;
       }
 
-      // 3. Write a workflow from natural language.
+      // 3. "Enséñame X" is a read-only view: resolve it locally so it never waits on the model
+      // (T41). If the request also asks for something else, navigate now and let the model explain.
+      const direct = resolveLocalNavigation(text, { spaces, projects });
+      if (direct) {
+        requestNavigation(direct.section, direct.itemId);
+        if (direct.onlyNavigation) {
+          finish({
+            status: "done",
+            steps: [],
+            answer: direct.spoken,
+            error: null,
+            artifacts: {},
+          });
+          return;
+        }
+      }
+
+      // 4. Write a workflow from natural language.
       const intent = createIntent(text);
       if (intent !== null) {
         try {
-          const draft = await planWorkflow(provider, intent, ASSISTANT_TOOLS);
+          const draft = await planWorkflow(scheduled, intent, ASSISTANT_TOOLS);
           pendingRef.current = draft;
           pendingKind.current = "escrito";
           pendingSignature.current = null;
@@ -184,12 +232,22 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
         return;
       }
 
-      // 4. A normal run; afterwards, offer to learn the chain.
+      // 5. A normal run; afterwards, offer to learn the chain.
       try {
+        // Only the tools this profile and this prompt need (T37): every schema is re-sent on
+        // every round-trip, so the unused ones cost quota for nothing.
+        const tools = selectTools({
+          profileKind,
+          ruleIds,
+          hasWorkflows: store.list().length > 0,
+          hasSpaces: (spaces?.length ?? 0) > 0,
+          prompt,
+        });
         const result = await runAssistant({
           prompt,
-          provider,
+          provider: scheduled,
           api,
+          tools,
           maxSteps,
           now,
           signal: current.signal,
@@ -271,7 +329,7 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
         finish({ status: "error", error: message, answer: message, artifacts: {} });
       }
     },
-    [api, finish, maxSteps, now, profile, provider, spaces, storage, store],
+    [api, finish, limits, maxSteps, now, profile, profileKind, projects, provider, ruleIds, spaces, storage, store],
   );
 
   const cancel = useCallback(() => {

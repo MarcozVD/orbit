@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AnimatedAIChat, AssistantLauncher } from "@orbit/ui";
-import { createClient } from "../api/client.ts";
+import { AnimatedAIChat, AssistantLauncher, type OrbState } from "@orbit/ui";
+import { createClient, ASSISTANT_CONFIG_EVENT, type AssistantStatus } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { OrbitApiClient, OrbitChatProvider, useAssistantRun, useVoiceInput } from "../assistant/index.ts";
+import type { VoiceMode } from "../assistant/index.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 
 interface AssistantView {
@@ -12,15 +13,23 @@ interface AssistantView {
   steps: { id: string; label: string; status: "running" | "ok" | "error" }[];
   answer: string;
   error: string | null;
-  /** Microphone state shared by the orb and the chat box (T25). */
+  /** Why the run is waiting for the provider, in plain Spanish (T41). */
+  waiting: string | null;
+  /** Non-blocking warning: the connected model cannot use tools (T43). */
+  notice?: string;
+  /** Which Thinking Orb animation matches the current state (T41). */
+  orbState: OrbState;
+  /** Voice is two buttons: dictate into the composer, or talk to the assistant (T41). */
   voice: {
     state: "idle" | "recording" | "transcribing";
     level: number;
     error: string | null;
-    toggle: () => void;
-    transcript: { text: string; nonce: number } | null;
-    /** Text recognized while the person is still speaking (T34). */
     partial: string;
+    transcript: { text: string; nonce: number; mode: VoiceMode } | null;
+    mode: VoiceMode | null;
+    start: (mode: VoiceMode) => void;
+    stop: () => void;
+    cancel: () => void;
   };
 }
 
@@ -29,30 +38,78 @@ const IDLE: AssistantView = {
   steps: [],
   answer: "",
   error: null,
-  voice: { state: "idle", level: 0, error: null, toggle: () => undefined, transcript: null, partial: "" },
+  waiting: null,
+  orbState: "breathing",
+  voice: {
+    state: "idle",
+    level: 0,
+    error: null,
+    partial: "",
+    transcript: null,
+    mode: null,
+    start: () => undefined,
+    stop: () => undefined,
+    cancel: () => undefined,
+  },
 };
 const Ctx = createContext<AssistantView>(IDLE);
 
+/** Maps what the assistant is doing to the orb animation the person sees (T41). */
+function orbStateFor(
+  status: "idle" | "running" | "done" | "error",
+  steps: { status: "running" | "ok" | "error" }[],
+  waiting: string | null,
+  voice: { mode: VoiceMode | null; state: "idle" | "recording" | "transcribing" },
+): OrbState {
+  if (voice.mode === "talk" && voice.state === "recording") return "listening";
+  if (voice.state === "transcribing") return "searching";
+  if (waiting) return "searching";
+  if (status === "running") {
+    return steps.some((step) => step.status === "running") ? "solving" : "working";
+  }
+  return "breathing";
+}
+
 function Connected({ api, provider, children }: { api: OrbitApiClient; provider: OrbitChatProvider; children: ReactNode }) {
-  const { reload, profile, spaces } = useOrbit();
+  const { reload, profile, spaces, projects } = useOrbit();
+  const [status, setStatus] = useState<AssistantStatus | null>(null);
+  const connected = status === null ? null : status.connected;
   const run = useAssistantRun({
     provider,
     api,
     profileId: profile?.id,
+    profileKind: profile?.kind,
+    ruleIds: profile?.rule_ids,
     spaces: spaces.map((space) => ({ id: space.id, name: space.name })),
+    projects: projects.map((project) => ({ id: project.id, name: project.name })),
+    // The queue paces itself with the limits of the provider the person connected (T43);
+    // before the status arrives it uses the measured Groq defaults.
+    ...(status && status.connected
+      ? {
+          limits: {
+            requestsPerMinute: status.requests_per_minute,
+            tokensPerMinute: status.tokens_per_minute,
+          },
+        }
+      : {}),
   });
-  const [connected, setConnected] = useState<boolean | null>(null);
-  const voice = useVoiceInput({ transcriber: api, enabled: connected !== false });
+  const voiceEnabled = connected !== false && status?.transcribes !== false;
+  const voice = useVoiceInput({ transcriber: api, enabled: voiceEnabled });
 
-  // Is there a model? Asked on mount and again after a failed run (the key may have been set meanwhile).
+  // Is there a model, and can it use tools? Asked on mount, after a failed run (the key may have
+  // been set meanwhile) and when Configuración saves a new provider (T43).
   useEffect(() => {
     let alive = true;
-    void resolveApiConfig()
-      .then((cfg) => createClient(cfg).assistantStatus())
-      .then((s) => alive && setConnected(s.connected))
-      .catch(() => alive && setConnected(null));
+    const load = () =>
+      void resolveApiConfig()
+        .then((cfg) => createClient(cfg).assistantStatus())
+        .then((s) => alive && setStatus(s))
+        .catch(() => alive && setStatus(null));
+    load();
+    window.addEventListener(ASSISTANT_CONFIG_EVENT, load);
     return () => {
       alive = false;
+      window.removeEventListener(ASSISTANT_CONFIG_EVENT, load);
     };
   }, [run.error]);
 
@@ -71,16 +128,47 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
       steps: run.steps.map((s) => ({ id: s.id, label: s.label, status: s.status })),
       answer: run.answer,
       error: run.error,
+      waiting: run.waiting,
+      notice:
+        status?.connected && (status.tool_calls === false || status.transcribes === false)
+          ? [
+              status.tool_calls === false
+                ? "Este modelo no acepta herramientas: puedo conversar y responder, pero no crear ni mover cosas por ti. Puedes probar otro en Configuración."
+                : null,
+              status.transcribes === false
+                ? "Este proveedor no puede pasar tu voz a texto: escribe tu petición en el cuadro de texto."
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" ")
+          : undefined,
+      orbState: orbStateFor(run.status, run.steps, run.waiting, { mode: voice.mode, state: voice.state }),
       voice: {
         state: voice.state,
         level: voice.level,
         error: voice.error,
-        toggle: voice.toggle,
-        transcript: voice.transcript,
         partial: voice.partial,
+        transcript: voice.transcript,
+        mode: voice.mode,
+        start: voice.start,
+        stop: voice.stop,
+        cancel: voice.cancel,
       },
     }),
-    [run, connected, voice.state, voice.level, voice.error, voice.toggle, voice.transcript, voice.partial],
+    [
+      run,
+      connected,
+      status,
+      voice.state,
+      voice.level,
+      voice.error,
+      voice.partial,
+      voice.transcript,
+      voice.mode,
+      voice.start,
+      voice.stop,
+      voice.cancel,
+    ],
   );
   return <Ctx.Provider value={view}>{children}</Ctx.Provider>;
 }
@@ -131,7 +219,7 @@ export function useAssistant(): AssistantView {
  * assistant works after leaving Inicio. No ids, tool names or payloads reach the screen.
  */
 export function AssistantActivity() {
-  const { thinking, steps } = useContext(Ctx);
+  const { thinking, steps, waiting } = useContext(Ctx);
   if (!thinking && steps.length === 0) return null;
   const latest = steps.slice(-3);
   return (
@@ -144,26 +232,29 @@ export function AssistantActivity() {
           className={thinking ? "size-1.5 animate-pulse rounded-full bg-brand" : "size-1.5 rounded-full bg-ok"}
           aria-hidden
         />
-        {thinking ? "Trabajando" : "Listo"}
+        {waiting ? "Un momento" : thinking ? "Trabajando" : "Listo"}
       </p>
-      <ol className="space-y-1.5 text-[13px] leading-snug">
-        {latest.map((step) => (
-          <li key={step.id} className="flex items-start gap-2">
-            <span
-              className={
-                step.status === "error"
-                  ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-danger"
-                  : step.status === "ok"
-                    ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-ok"
-                    : "mt-1.5 size-1.5 shrink-0 animate-pulse rounded-full bg-brand"
-              }
-              aria-hidden
-            />
-            <span>{step.label}</span>
-          </li>
-        ))}
-      </ol>
+      {waiting ? (
+        <p className="text-[13px] leading-snug text-muted-foreground">{waiting}</p>
+      ) : (
+        <ol className="space-y-1.5 text-[13px] leading-snug">
+          {latest.map((step) => (
+            <li key={step.id} className="flex items-start gap-2">
+              <span
+                className={
+                  step.status === "error"
+                    ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-danger"
+                    : step.status === "ok"
+                      ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-ok"
+                      : "mt-1.5 size-1.5 shrink-0 animate-pulse rounded-full bg-brand"
+                }
+                aria-hidden
+              />
+              <span>{step.label}</span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
-
