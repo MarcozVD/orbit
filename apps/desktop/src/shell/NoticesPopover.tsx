@@ -31,7 +31,7 @@ export function NoticesPopover() {
     <div ref={root} className="relative">
       <button type="button" aria-label={t("top.notices")} aria-expanded={open} onClick={() => setOpen((v) => !v)} className="relative flex size-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground">
         <Bell className="size-4" strokeWidth={1.75} />
-        {pending.length > 0 ? <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-accent" aria-hidden /> : null}
+        {pending.length > 0 ? <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-brand" aria-hidden /> : null}
       </button>
       {open ? (
         <div ref={panel} role="dialog" aria-label={t("top.notices")} className="absolute right-0 top-full z-50 mt-2 w-80 rounded-card border border-border bg-surface p-3">

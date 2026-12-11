@@ -13,7 +13,7 @@ export function AgendaList({ events }: { events: AgendaEvent[] }) {
         const Icon = icons[e.kind];
         return (
           <li key={e.id} className="flex items-center gap-4 rounded-card border border-border bg-surface p-2.5">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand">
               <Icon className="size-[18px]" />
             </span>
             <div className="min-w-0">

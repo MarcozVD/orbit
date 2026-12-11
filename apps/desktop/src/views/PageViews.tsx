@@ -158,7 +158,7 @@ export function AccountView() {
       <Card title={t("account.plans")} wide>
         <ul className="grid gap-3 sm:grid-cols-3">
           {PLANS.map((p) => (
-            <li key={p.id} className={`rounded-card border p-3 ${p.current ? "border-accent" : "border-border"}`}>
+            <li key={p.id} className={`rounded-card border p-3 ${p.current ? "border-brand" : "border-border"}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold">{t(`account.plan.${p.id}`)}</span>
                 {p.current ? <span className="text-xs text-muted-foreground">{t("account.plan.current")}</span> : null}

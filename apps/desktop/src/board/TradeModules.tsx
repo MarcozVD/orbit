@@ -79,7 +79,7 @@ export function SemaphoreModule() {
   return (
     <ul className="flex flex-col gap-2">
       {rows.map((r) => (
-        <li key={r.projectId} className={`flex items-center gap-3 rounded-card border bg-surface p-2.5 ${selectedId === r.itemId ? "border-accent" : "border-border"}`}>
+        <li key={r.projectId} className={`flex items-center gap-3 rounded-card border bg-surface p-2.5 ${selectedId === r.itemId ? "border-brand" : "border-border"}`}>
           <Dot tone={r.tone} />
           <button type="button" onClick={() => openItem(items.find((i) => i.id === r.itemId) ?? null)} className="min-w-0 flex-1 cursor-pointer text-left">
             <span className="block truncate text-[14px] font-semibold">{r.projectName}</span>
@@ -228,7 +228,7 @@ export function WeekModule() {
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2">
         {week.map((d, i) => (
-          <section key={d.date} className={`min-w-0 rounded-card border p-2 ${d.isToday ? "border-accent bg-accent-soft/40" : "border-border bg-surface"}`} aria-label={`${WEEKDAYS[i]} ${d.date}`}>
+          <section key={d.date} className={`min-w-0 rounded-card border p-2 ${d.isToday ? "border-brand bg-brand-soft/40" : "border-border bg-surface"}`} aria-label={`${WEEKDAYS[i]} ${d.date}`}>
             <h3 className="label-mono mb-1.5">
               {WEEKDAYS[i]} {d.date.slice(8)}
             </h3>

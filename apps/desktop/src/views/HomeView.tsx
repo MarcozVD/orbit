@@ -159,7 +159,7 @@ export function HomeView() {
                 <button
                   type="submit"
                   disabled={!assistant.onSubmit || Boolean(assistant.unavailable) || assistant.thinking || value.trim().length === 0}
-                  className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-accent text-accent-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-brand text-brand-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label={assistantText.send}
                 >
                   <ArrowUp className="size-4" />
@@ -190,7 +190,7 @@ export function HomeView() {
                             ? "size-1.5 rounded-full bg-danger"
                             : step.status === "ok"
                               ? "size-1.5 rounded-full bg-ok"
-                              : "size-1.5 animate-pulse rounded-full bg-accent"
+                              : "size-1.5 animate-pulse rounded-full bg-brand"
                         }
                         aria-hidden
                       />

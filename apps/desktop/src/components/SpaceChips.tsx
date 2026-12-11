@@ -20,7 +20,7 @@ export function SpaceChips({
       aria-pressed={value === id}
       className={cn(
         "cursor-pointer rounded-field px-2.5 py-1 text-[13px] transition-colors",
-        value === id ? "bg-accent text-accent-foreground" : "bg-surface hover:bg-muted",
+        value === id ? "bg-brand text-brand-foreground" : "bg-surface hover:bg-muted",
       )}
     >
       {label}

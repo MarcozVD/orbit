@@ -25,9 +25,9 @@
   --muted: #eceef3;
   --muted-foreground: #62646d;
   --border: #e4e6ec;
-  --accent: #2a5ce6;
-  --accent-soft: #e8eefd;
-  --accent-foreground: #ffffff;
+  --brand: #2a5ce6;
+  --brand-soft: #e8eefd;
+  --brand-foreground: #ffffff;
   --ring: #2a5ce6;
   --danger: #c2362b;
   --danger-soft: #fdeceb;
@@ -53,9 +53,9 @@
   --muted: #2a2a2e;
   --muted-foreground: #a0a2ab;
   --border: #2d2d32;
-  --accent: #5b83eb;
-  --accent-soft: #172033;
-  --accent-foreground: #0d1226;
+  --brand: #5b83eb;
+  --brand-soft: #172033;
+  --brand-foreground: #0d1226;
   --ring: #8eaaf0;
   --danger: #ff8a80;
   --danger-soft: #3a1f1d;
@@ -80,14 +80,46 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-foreground: var(--brand-foreground);
   --color-ring: var(--ring);
-  /* Names the 21st.dev components use (shadcn convention), mapped to Orbit tokens. */
+  /* shadcn token names (components in src/ui), mapped once to the Orbit tokens above. `accent` is shadcn's
+     hover surface; Orbit's blue is `brand`. */
   --color-card: var(--surface);
-  --color-primary: var(--accent);
-  --color-primary-foreground: var(--accent-foreground);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--brand);
+  --color-primary-foreground: var(--brand-foreground);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--danger);
+  --color-input: var(--border);
+  --color-sidebar: var(--background);
+  --color-sidebar-foreground: var(--foreground);
+  --color-sidebar-primary: var(--brand);
+  --color-sidebar-primary-foreground: var(--brand-foreground);
+  --color-sidebar-accent: var(--surface);
+  --color-sidebar-accent-foreground: var(--foreground);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-ring: var(--ring);
+  /* Flat design (D62): no shadows anywhere. */
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
+  --radius-4xl: 8px;
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-warn: var(--warn);

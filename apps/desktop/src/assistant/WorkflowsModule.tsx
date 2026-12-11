@@ -21,7 +21,7 @@ type Phase =
 
 const NODES = {
   ready: { icon: Circle, style: "border-border bg-surface text-muted-foreground" },
-  running: { icon: Play, style: "border-accent bg-accent-soft text-accent" },
+  running: { icon: Play, style: "border-brand bg-brand-soft text-brand" },
   done: { icon: Check, style: "border-ok bg-surface text-ok" },
   failed: { icon: X, style: "border-danger bg-surface text-danger" },
 };

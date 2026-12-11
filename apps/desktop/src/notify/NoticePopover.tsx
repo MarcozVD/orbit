@@ -27,7 +27,7 @@ export function NoticePopover({ handleRef, onOpenItem }: { handleRef: Ref<Notice
     <>
       <Button variant="ghost" size="sm" type="button" aria-label={count ? `${t("alerts.title")} (${count})` : t("alerts.title")} aria-expanded={open} aria-controls="orbit-alerts" popoverTarget="orbit-alerts" className="relative mx-1 size-8 p-0">
         <Bell aria-hidden="true" />
-        {count > 0 && <span className="absolute right-1 top-1 size-2 rounded-full bg-accent ring-2 ring-background" aria-hidden="true" />}
+        {count > 0 && <span className="absolute right-1 top-1 size-2 rounded-full bg-brand ring-2 ring-background" aria-hidden="true" />}
       </Button>
       <div ref={popover} popover="auto" id="orbit-alerts" onToggle={(event) => setOpen(event.currentTarget.matches(":popover-open"))}
         role="dialog" aria-labelledby="orbit-alerts-title"

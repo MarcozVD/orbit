@@ -35,7 +35,7 @@ export function Calendar({ className, classNames, showOutsideDays = true, ...pro
         week: "mt-1 flex w-full",
         day: "relative flex flex-1 items-center justify-center p-0 text-center text-sm",
         day_button: "relative flex size-9 cursor-pointer items-center justify-center rounded-control border border-transparent transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
-        selected: "[&>button]:border-accent [&>button]:bg-accent [&>button]:text-accent-foreground [&>button:hover]:bg-accent",
+        selected: "[&>button]:border-brand [&>button]:bg-brand [&>button]:text-brand-foreground [&>button:hover]:bg-brand",
         today: "[&>button]:border-border [&>button]:bg-muted [&>button]:font-semibold",
         outside: "text-muted-foreground/60",
         disabled: "text-muted-foreground/40",

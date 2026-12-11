@@ -14,21 +14,21 @@ body,
   --fc-border-color: var(--border);
   --fc-page-bg-color: var(--surface);
   --fc-neutral-bg-color: var(--muted);
-  --fc-today-bg-color: var(--accent-soft);
-  --fc-event-bg-color: var(--accent);
-  --fc-event-border-color: var(--accent);
-  --fc-event-text-color: var(--accent-foreground);
+  --fc-today-bg-color: var(--brand-soft);
+  --fc-event-bg-color: var(--brand);
+  --fc-event-border-color: var(--brand);
+  --fc-event-text-color: var(--brand-foreground);
   --fc-button-bg-color: var(--surface);
   --fc-button-border-color: var(--border);
   --fc-button-text-color: var(--foreground);
   --fc-button-hover-bg-color: var(--muted);
   --fc-button-hover-border-color: var(--border);
-  --fc-button-active-bg-color: var(--accent);
-  --fc-button-active-border-color: var(--accent);
+  --fc-button-active-bg-color: var(--brand);
+  --fc-button-active-border-color: var(--brand);
   font-size: 14px;
 }
 .orbit-calendar .fc-button-primary:not(:disabled).fc-button-active {
-  color: var(--accent-foreground);
+  color: var(--brand-foreground);
 }
 .orbit-calendar .fc-toolbar-title {
   font-size: 1.125rem;
@@ -112,7 +112,7 @@ body,
 
 /* T34: the item the assistant just touched keeps a sober ring for a moment (no shadow or glow). */
 .orbit-arrived {
-  outline: 1px solid var(--accent);
+  outline: 1px solid var(--brand);
   outline-offset: 1px;
-  background-color: var(--accent-soft) !important;
+  background-color: var(--brand-soft) !important;
 }

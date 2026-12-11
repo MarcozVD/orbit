@@ -32,7 +32,7 @@ export function ErrorBlock({ offline, onRetry }: { offline: boolean; onRetry: ()
 export function EmptyBlock({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
     <div className="flex items-start gap-3 rounded-card border border-border bg-surface p-3">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand">
         <Inbox className="size-4" />
       </span>
       <div className="min-w-0">

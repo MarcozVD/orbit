@@ -61,7 +61,7 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (projectId: str
                     <span className="font-mono">{Math.round(p.progress)}%</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-control bg-muted" role="progressbar" aria-valuenow={Math.round(p.progress)} aria-valuemin={0} aria-valuemax={100}>
-                    <div className="h-full rounded-control bg-accent" style={{ width: `${Math.min(100, Math.max(0, p.progress))}%` }} />
+                    <div className="h-full rounded-control bg-brand" style={{ width: `${Math.min(100, Math.max(0, p.progress))}%` }} />
                   </div>
                 </div>
                 <p className="mt-3 font-mono text-xs text-muted-foreground">

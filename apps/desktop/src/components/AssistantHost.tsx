@@ -141,7 +141,7 @@ export function AssistantActivity() {
     >
       <p className="label-mono mb-2 flex items-center gap-2 text-muted-foreground">
         <span
-          className={thinking ? "size-1.5 animate-pulse rounded-full bg-accent" : "size-1.5 rounded-full bg-ok"}
+          className={thinking ? "size-1.5 animate-pulse rounded-full bg-brand" : "size-1.5 rounded-full bg-ok"}
           aria-hidden
         />
         {thinking ? "Trabajando" : "Listo"}
@@ -155,7 +155,7 @@ export function AssistantActivity() {
                   ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-danger"
                   : step.status === "ok"
                     ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-ok"
-                    : "mt-1.5 size-1.5 shrink-0 animate-pulse rounded-full bg-accent"
+                    : "mt-1.5 size-1.5 shrink-0 animate-pulse rounded-full bg-brand"
               }
               aria-hidden
             />

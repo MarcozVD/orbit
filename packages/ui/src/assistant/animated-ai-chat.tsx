@@ -188,7 +188,7 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
               <ol className="space-y-1 text-xs text-muted-foreground">
                 {steps.map((s) => (
                   <li key={s.id} className="flex items-center gap-2">
-                    <span className={cn("size-1.5 rounded-full", s.status === "error" ? "bg-danger" : s.status === "ok" ? "bg-ok" : "animate-pulse bg-accent")} aria-hidden />
+                    <span className={cn("size-1.5 rounded-full", s.status === "error" ? "bg-danger" : s.status === "ok" ? "bg-ok" : "animate-pulse bg-brand")} aria-hidden />
                     {s.label}
                   </li>
                 ))}

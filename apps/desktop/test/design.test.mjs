@@ -32,9 +32,9 @@ const PAIRS = [
   ["muted-foreground", "surface"],
   ["muted-foreground", "background"],
   ["muted-foreground", "muted"],
-  ["accent-foreground", "accent"],
-  ["accent", "surface"],
-  ["accent", "accent-soft"],
+  ["brand-foreground", "brand"],
+  ["brand", "surface"],
+  ["brand", "brand-soft"],
   ["danger", "surface"],
   ["danger", "danger-soft"],
   ["warn", "surface"],
@@ -46,10 +46,10 @@ const PAIRS = [
 test("the Sky palette has the agreed anchors", () => {
   assert.equal(light.background, "#f4f5f8");
   assert.equal(light.surface, "#ffffff");
-  assert.equal(light.accent, "#2a5ce6");
+  assert.equal(light.brand, "#2a5ce6");
   assert.equal(dark.background, "#141416");
   assert.equal(dark.surface, "#1c1c1f");
-  assert.equal(dark.accent, "#5b83eb");
+  assert.equal(dark.brand, "#5b83eb");
   assert.equal(light["sky-via"], "#8eaaf0");
 });
 

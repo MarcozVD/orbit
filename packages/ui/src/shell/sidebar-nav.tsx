@@ -21,7 +21,7 @@ export interface NavItemData {
   dot?: "accent" | "warn" | "ok" | "danger" | "muted";
 }
 
-const DOT_CLASS = { accent: "bg-accent", warn: "bg-warn", ok: "bg-ok", danger: "bg-danger", muted: "bg-muted-foreground" } as const;
+const DOT_CLASS = { accent: "bg-brand", warn: "bg-warn", ok: "bg-ok", danger: "bg-danger", muted: "bg-muted-foreground" } as const;
 
 /** A card at the foot of the bar (the plan, in the reference): title, text and one action. */
 export interface NavFooterCard {
@@ -56,7 +56,7 @@ export interface WorkspaceData {
 const ROW = "flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-control border border-transparent px-2.5 py-1.5 text-left text-[13px] transition-colors";
 
 function Badge({ value }: { value: number | string }) {
-  return <span className="rounded-field bg-accent-soft px-1.5 text-[11px] font-medium text-accent">{value}</span>;
+  return <span className="rounded-field bg-brand-soft px-1.5 text-[11px] font-medium text-brand">{value}</span>;
 }
 
 function contains(item: NavItemData, id: string): boolean {
@@ -166,7 +166,7 @@ export function SidebarNav({ groups, bottomItems, activeId, onSelect, workspace,
         <div className="mb-2 mt-2 rounded-card border border-border bg-background p-3">
           <p className="text-[13px] font-semibold">{footerCard.title}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{footerCard.body}</p>
-          <button type="button" onClick={footerCard.onAction} className="mt-2.5 h-8 w-full cursor-pointer rounded-control border border-border bg-surface text-[13px] font-medium transition-colors hover:border-accent">
+          <button type="button" onClick={footerCard.onAction} className="mt-2.5 h-8 w-full cursor-pointer rounded-control border border-border bg-surface text-[13px] font-medium transition-colors hover:border-brand">
             {footerCard.action}
           </button>
         </div>

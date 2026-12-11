@@ -32,7 +32,7 @@ function DraggableCard({ item, today, projectName, onOpen, selected }: { item: I
   );
 }
 
-const BAR: Record<ItemStatus, string> = { backlog: "bg-muted-foreground", todo: "bg-accent", in_progress: "bg-warn", blocked: "bg-danger", done: "bg-ok", cancelled: "bg-muted-foreground" };
+const BAR: Record<ItemStatus, string> = { backlog: "bg-muted-foreground", todo: "bg-brand", in_progress: "bg-warn", blocked: "bg-danger", done: "bg-ok", cancelled: "bg-muted-foreground" };
 
 /** A column as in the reference board: a colour bar, the name, a count and the cards below. */
 function Lane({ status, title, count, children }: { status: ItemStatus; title: string; count: number; children: React.ReactNode }) {
@@ -41,7 +41,7 @@ function Lane({ status, title, count, children }: { status: ItemStatus; title: s
     <section
       ref={setNodeRef}
       aria-label={title}
-      className={cn("flex min-h-[240px] min-w-[240px] flex-1 flex-col rounded-card border border-border bg-background p-2.5 transition-colors", isOver && "border-accent bg-accent-soft")}
+      className={cn("flex min-h-[240px] min-w-[240px] flex-1 flex-col rounded-card border border-border bg-background p-2.5 transition-colors", isOver && "border-brand bg-brand-soft")}
     >
       <h2 className="mb-3 flex items-center gap-2 px-1 text-sm font-semibold">
         <span className={cn("h-4 w-1 rounded-full", BAR[status])} aria-hidden />

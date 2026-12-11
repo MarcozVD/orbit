@@ -6,7 +6,7 @@ const badgeVariants = cva("inline-flex items-center gap-1 rounded-field px-1.5 p
   variants: {
     tone: {
       neutral: "bg-muted text-muted-foreground",
-      accent: "bg-accent-soft text-accent",
+      accent: "bg-brand-soft text-brand",
       danger: "bg-danger-soft text-danger",
       warn: "bg-warn-soft text-warn",
       ok: "bg-ok-soft text-ok",

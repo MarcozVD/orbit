@@ -10,10 +10,10 @@ export function Avatar({ name, className, src }: { name: string; className?: str
     .toUpperCase();
   return (
     <AvatarPrimitive.Root
-      className={cn("inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent-soft", className)}
+      className={cn("inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-soft", className)}
     >
       {src ? <AvatarPrimitive.Image src={src} alt={name} className="size-full object-cover" /> : null}
-      <AvatarPrimitive.Fallback className="text-xs font-semibold text-accent">{initials}</AvatarPrimitive.Fallback>
+      <AvatarPrimitive.Fallback className="text-xs font-semibold text-brand">{initials}</AvatarPrimitive.Fallback>
     </AvatarPrimitive.Root>
   );
 }
