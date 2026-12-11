@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { z } from "zod";
 
 import { ASSISTANT_TOOLS, findTool } from "../tools.ts";
 import { runWorkflowArgs } from "../schemas.ts";
@@ -253,6 +254,42 @@ test("invented variable names are normalized and ids come from the earlier steps
   assert.equal(run.ok, true);
   assert.equal(api.calls.createItem[0].space_id, "space:procesos");
   assert.equal(api.calls.createItem[0].project_id, "project:perez");
+});
+
+test("a new mutating tool is blocked without the click, even if no list knows it", async () => {
+  let runs = 0;
+  const writer = {
+    name: "write_magic",
+    label: "Escribe algo",
+    description: "Herramienta de prueba que escribe.",
+    parameters: {},
+    schema: z.object({}),
+    mutates: true,
+    async run() {
+      runs += 1;
+      return { written: true };
+    },
+  };
+  const workflow = {
+    id: "w-magic",
+    name: "Magia",
+    trigger: "escribe magia",
+    steps: [{ tool: "write_magic", args: {} }],
+    createdFrom: "escrito",
+    runs: 0,
+  };
+  const api = makeApi();
+  const context = { api, artifacts: {}, now: () => new Date("2026-12-10T08:00:00-05:00") };
+  const tools = [...ASSISTANT_TOOLS, writer];
+
+  const blocked = await executeWorkflow(workflow, {}, context, tools);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error, /Ejecutar/);
+  assert.equal(runs, 0, "a mutating tool declared by itself is still blocked");
+
+  const allowed = await executeWorkflow(workflow, {}, { ...context, confirmed: true }, tools);
+  assert.equal(allowed.ok, true);
+  assert.equal(runs, 1);
 });
 
 test("run_workflow only proposes and never executes", async () => {

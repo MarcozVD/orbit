@@ -21,9 +21,6 @@ export interface WorkflowRunResult {
   error?: string;
 }
 
-/** Tools that change data; a workflow cannot run them without the person's click (T24b). */
-const MUTATING = new Set(["create_item", "schedule_block", "schedule_reminder"]);
-
 export async function executeWorkflow(
   workflow: Workflow,
   variables: Record<string, string>,
@@ -47,8 +44,8 @@ export async function executeWorkflow(
     if (!tool || tool.name === "run_workflow") {
       return { ok: false, steps: done, error: `Paso no permitido: ${step.tool}.` };
     }
-    // The model never sets `confirmed`: only the app's "Ejecutar" button does (T24b).
-    if (MUTATING.has(tool.name) && context.confirmed !== true) {
+    // The model never sets `confirmed`: only the app's "Ejecutar" button does (T24b/T30).
+    if (tool.mutates && context.confirmed !== true) {
       return {
         ok: false,
         steps: done,
