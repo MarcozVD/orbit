@@ -39,6 +39,8 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
     provider,
     api,
     profileId: profile?.id,
+    profileKind: profile?.kind,
+    ruleIds: profile?.rule_ids,
     spaces: spaces.map((space) => ({ id: space.id, name: space.name })),
   });
   const [connected, setConnected] = useState<boolean | null>(null);
