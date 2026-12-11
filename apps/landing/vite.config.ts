@@ -7,5 +7,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: { port: 4180, strictPort: true },
   preview: { port: 4180, strictPort: true },
-  build: { target: "chrome105", sourcemap: true },
+  build: { target: "chrome105", sourcemap: false },
 });
+
