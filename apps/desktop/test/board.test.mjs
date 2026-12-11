@@ -22,8 +22,9 @@ test("every view has its tabs: one theme each, a space or project has board, lis
   assert.deepEqual(tabsFor("calendar").map((t) => t.id), ["agenda", "month"]);
   assert.deepEqual(tabsFor("inbox").map((t) => t.id), ["inbox"]);
   assert.deepEqual(tabsFor("agents").map((t) => t.id), ["agents"]);
-  assert.deepEqual(tabsFor("space:s1").map((t) => t.id), ["board", "list", "due"]);
-  assert.deepEqual(tabsFor("project:p1").map((t) => t.id), ["board", "list", "due"]);
+  // T50 Q28: Tabla and Cronograma join Tablero and Lista.
+  assert.deepEqual(tabsFor("space:s1").map((t) => t.id), ["board", "list", "table", "timeline", "due"]);
+  assert.deepEqual(tabsFor("project:p1").map((t) => t.id), ["board", "list", "table", "timeline", "due"]);
   assert.deepEqual(tabsFor("settings"), []);
 });
 

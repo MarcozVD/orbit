@@ -230,7 +230,7 @@ export function resetAllViews(store: KeyValueStore & { length: number; key(i: nu
 
 // ── tabs ─────────────────────────────────────────────────────────────────────
 
-export type TabId = "summary" | "inbox" | "agenda" | "month" | "agents" | "board" | "list" | "due";
+export type TabId = "summary" | "inbox" | "agenda" | "month" | "agents" | "board" | "list" | "table" | "timeline" | "due";
 
 export interface TabSpec {
   id: TabId;
@@ -238,6 +238,13 @@ export interface TabSpec {
 }
 
 /** The sub-views of each view (the pill tabs under the title, as in R-kanban-vista). */
+/** The new view that fits each trade best (T50 Q28, R3 §1.2); marked "sugerida" on its tab. */
+export function suggestedTab(profileId: string | null | undefined): TabId | null {
+  if (profileId === "profile:lawyer" || profileId === "profile:student") return "timeline";
+  if (profileId === "profile:accountant") return "table";
+  return null;
+}
+
 export function tabsFor(section: SectionKey): TabSpec[] {
   if (section === "today") return [{ id: "summary", label: "Resumen" }];
   if (section === "inbox") return [{ id: "inbox", label: "Pendientes" }];
@@ -251,6 +258,9 @@ export function tabsFor(section: SectionKey): TabSpec[] {
     return [
       { id: "board", label: "Tablero" },
       { id: "list", label: "Lista" },
+      // T50 Q28: two views that serve almost every trade (R3 §1.1).
+      { id: "table", label: "Tabla" },
+      { id: "timeline", label: "Cronograma" },
       { id: "due", label: "Vencimientos" },
     ];
   return [];

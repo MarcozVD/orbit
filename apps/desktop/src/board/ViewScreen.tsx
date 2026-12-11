@@ -15,6 +15,7 @@ import {
   SIZE_LABEL,
   addViewModule,
   defaultViewModules,
+  suggestedTab,
   loadViewModules,
   modulesInSlot,
   moveViewModule,
@@ -34,6 +35,8 @@ import { InboxView } from "../views/InboxView.tsx";
 import { KanbanView } from "../views/KanbanView.tsx";
 import { ListView } from "../views/ListView.tsx";
 import { SummaryScreen } from "../views/SummaryScreen.tsx";
+import { TableView } from "../views/TableView.tsx";
+import { TimelineView } from "../views/TimelineView.tsx";
 
 /** Module title with the profile's own words (proceso, materia…) and the space or project it is scoped to. */
 export function titleFor(params: PanelParams, spaces: Space[], projects: Project[], profile: Profile | null): string {
@@ -104,6 +107,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
   const profileId = profile?.id ?? "";
   const tradeProfile = profile ? { id: profile.id, kind: profile.kind } : null;
   const tabs = useMemo(() => tabsFor(section), [section]);
+  const suggested = suggestedTab(profile?.id);
   const [tab, setTabState] = useState<TabId>(() => lastTab.get(`${profileId}:${section}`) ?? tabs[0]?.id ?? "summary");
   const setTab = (id: TabId) => {
     lastTab.set(`${profileId}:${section}`, id);
@@ -202,6 +206,8 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
       {tab === "agents" ? <AgentsModule questionId={focusQuestionId} /> : null}
       {tab === "board" ? <KanbanView spaceId={scope.spaceId ?? null} projectId={scope.projectId ?? null} onOpenItem={openItem} /> : null}
       {tab === "list" ? <ListView projectId={scope.projectId ?? null} spaceId={scope.spaceId ?? null} onClearProject={() => undefined} onOpenItem={openItem} /> : null}
+      {tab === "table" ? <TableView spaceId={scope.spaceId ?? null} projectId={scope.projectId ?? null} onOpenItem={openItem} /> : null}
+      {tab === "timeline" ? <TimelineView spaceId={scope.spaceId ?? null} projectId={scope.projectId ?? null} onOpenItem={openItem} /> : null}
       {tab === "due" ? <DueModule spaceId={scope.spaceId} projectId={scope.projectId} /> : null}
     </div>
   );
@@ -216,6 +222,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
                 {tabs.map((x) => (
                   <TabsTrigger key={x.id} value={x.id}>
                     {x.label}
+                    {x.id === suggested ? <span className="ml-1 rounded-field border border-border px-1 text-[10px] font-normal text-muted-foreground">sugerida</span> : null}
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -263,6 +270,8 @@ function themeParams(section: SectionKey, tab: TabId, scope: { spaceId?: string;
     case "board":
       return [{ module: "kanban", ...scope }];
     case "list":
+    case "table":
+    case "timeline":
       return [{ module: "list", ...scope }];
     case "due":
       return [{ module: "due", ...scope }];
