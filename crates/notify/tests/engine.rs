@@ -7,7 +7,7 @@ use chrono::{DateTime, NaiveTime, Utc};
 use notify::{Clock, Engine, InApp};
 use orbit_core::{
     Actor, ActorKind, EventName, Item, ItemKind, ItemPriority, ItemSource, ItemStatus,
-    NoticeAnswer, NoticeKind,
+    NoticeAnswer, NoticeKind, QuietHours,
 };
 use rules::Calendar;
 use store::Store;
@@ -84,6 +84,49 @@ async fn reminders_respect_quiet_hours() {
     let (engine, store, actor) = fixture(clock.clone(), "08:00").await;
     reminder(&store, &actor, "2026-09-10T23:00:00-05:00").await;
     assert!(engine.tick().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn quiet_hours_come_from_the_stored_setting() {
+    let clock = Arc::new(TestClock::new("2026-09-10T02:30:00-05:00"));
+    let (engine, store, actor) = fixture(clock.clone(), "08:00").await;
+    reminder(&store, &actor, "2026-09-10T02:30:00-05:00").await;
+
+    // The default window (22:00–07:00) covers 02:30.
+    assert!(engine.tick().await.unwrap().is_empty());
+
+    // A same-day window (13:00–15:00) makes 02:30 audible without touching the engine.
+    store
+        .save_quiet_hours(QuietHours {
+            enabled: true,
+            start_hour: 13,
+            end_hour: 15,
+        })
+        .await
+        .unwrap();
+    let sent = engine.tick().await.unwrap();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].kind, NoticeKind::Reminder);
+}
+
+#[tokio::test]
+async fn turning_quiet_hours_off_delivers_at_night() {
+    let clock = Arc::new(TestClock::new("2026-09-10T23:00:00-05:00"));
+    let (engine, store, actor) = fixture(clock.clone(), "08:00").await;
+    reminder(&store, &actor, "2026-09-10T23:00:00-05:00").await;
+    store
+        .save_quiet_hours(QuietHours {
+            enabled: false,
+            start_hour: 22,
+            end_hour: 7,
+        })
+        .await
+        .unwrap();
+    let sent = engine.tick().await.unwrap();
+    assert!(
+        sent.iter().any(|notice| notice.kind == NoticeKind::Reminder),
+        "with quiet hours off, the night reminder is delivered"
+    );
 }
 
 async fn reminder(store: &Store, actor: &Actor, at: &str) {

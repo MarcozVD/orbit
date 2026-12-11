@@ -152,6 +152,10 @@ impl Server {
             .route("/api/day-plan", get(routes::day_plan))
             .route("/api/notices", get(routes::list_notices))
             .route("/api/notices/{id}/respond", post(routes::respond_notice))
+            .route(
+                "/api/settings/quiet-hours",
+                get(routes::quiet_hours).put(routes::save_quiet_hours),
+            )
             .route("/ws", get(routes::websocket));
         let router = if demo || cfg!(debug_assertions) {
             router.route("/api/notices/tick", post(routes::tick_notices))

@@ -6,6 +6,7 @@ mod profiles;
 mod projects;
 mod questions;
 mod runs;
+mod settings;
 
 pub use bridge::{BridgeSnapshot, BridgeTask, BRIDGE_PROJECT_ID};
 pub use questions::QuestionDraft;

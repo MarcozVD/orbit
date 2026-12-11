@@ -8,7 +8,7 @@ pub use channel::{Delivery, InApp, NoticeChannel};
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveTime, Timelike, Utc};
-use orbit_core::{Actor, ActorKind, Item, ItemKind, ItemStatus, Notice, NoticeAnswer, ProposedBlock};
+use orbit_core::{in_quiet_hours, Actor, ActorKind, Item, ItemKind, ItemStatus, Notice, NoticeAnswer, ProposedBlock};
 use plan::{deadlines, Board, Planner};
 use rules::Calendar;
 use serde_json::Value;
@@ -123,7 +123,7 @@ impl<C: NoticeChannel> Engine<C> {
         let local = instant.with_timezone(&self.zone);
         let day = local.date_naive();
         let time = local.time();
-        let quiet = !(7..22).contains(&time.hour());
+        let quiet = in_quiet_hours(time.hour() as u8, self.store.quiet_hours().await?);
         let digest_now =
             time >= self.digest_time && (!quiet || minute(time) == minute(self.digest_time));
         if quiet && !digest_now {

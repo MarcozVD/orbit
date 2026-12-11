@@ -1,19 +1,27 @@
+import type { QuietHours } from "@orbit/shared";
+
 /**
- * Quiet hours and the deferred desktop toasts (L4.10, T22).
+ * Quiet hours and the deferred desktop toasts (L4.10, T22/T31).
  *
- * Between 22:00 and 07:00 local the app stays silent at the OS level: proactive notices never
- * become a Windows toast, and agent questions are kept in the app and only notified when the
- * window closes. The in-app notice (Sileo / the answer card) is unaffected: the person is at
- * the machine and can see it.
+ * The window is a setting (start, end, enabled), stored in the core and read by both the Rust
+ * engine and this module. Outside the window the app can raise a Windows toast; inside it, the
+ * app stays silent at the OS level, questions wait in the app and are notified when the window
+ * closes. The in-app notice is unaffected: the person is at the machine and can see it.
  */
 
-export const QUIET_START_HOUR = 22;
-export const QUIET_END_HOUR = 7;
+/** The documented default: 22:00–07:00, enabled. */
+export const DEFAULT_QUIET_HOURS: QuietHours = { enabled: true, start_hour: 22, end_hour: 7 };
 
-/** True from 22:00 up to (not including) 07:00, in the machine's local time. */
-export function isQuietHour(date: Date): boolean {
+/**
+ * True from `start_hour` up to (not including) `end_hour`, in the machine's local time.
+ * Supports ranges that cross midnight (22 → 7) and ranges within one day (13 → 15).
+ */
+export function isQuietHour(date: Date, hours: QuietHours = DEFAULT_QUIET_HOURS): boolean {
+  if (!hours.enabled) return false;
   const hour = date.getHours();
-  return hour >= QUIET_START_HOUR || hour < QUIET_END_HOUR;
+  return hours.start_hour < hours.end_hour
+    ? hour >= hours.start_hour && hour < hours.end_hour
+    : hour >= hours.start_hour || hour < hours.end_hour;
 }
 
 export interface DeferredDesktopNotice {
@@ -28,7 +36,7 @@ export interface DeferredDesktopNotice {
 export interface DeferredNotices {
   defer(notice: DeferredDesktopNotice): void;
   /** The notices to deliver now; empty inside quiet hours. */
-  due(now: Date): DeferredDesktopNotice[];
+  due(now: Date, quiet?: boolean): DeferredDesktopNotice[];
   size(): number;
 }
 
@@ -39,8 +47,8 @@ export function createDeferredNotices(): DeferredNotices {
     defer(notice) {
       if (!pending.has(notice.key)) pending.set(notice.key, notice);
     },
-    due(now) {
-      if (isQuietHour(now) || pending.size === 0) return [];
+    due(now, quiet = isQuietHour(now)) {
+      if (quiet || pending.size === 0) return [];
       const items = [...pending.values()];
       pending.clear();
       return items;

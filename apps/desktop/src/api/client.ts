@@ -1,4 +1,4 @@
-import type { Calculation, DeadlineRequest, DeadlineResult, Item, ItemStatus, Profile, Project, Question, Run, Space } from "@orbit/shared";
+import type { Calculation, DeadlineRequest, DeadlineResult, Item, ItemStatus, Profile, Project, Question, QuietHours, Run, Space } from "@orbit/shared";
 import type { ApiConfig, CreateItem, CreateProject, OrbitEvent, UpdateItem } from "./types.ts";
 
 /** Error from the local API. `status === 0` means the server could not be reached at all. */
@@ -87,6 +87,11 @@ export function createClient(config: ApiConfig, fetchImpl: Fetch = (...args) => 
         `/api/notices/${encodeURIComponent(id)}/respond`,
         input,
       ),
+    /** The one notification setting (T31): quiet hours shared with the Rust engine. */
+    quietHours: async () =>
+      (await request<{ quiet_hours: QuietHours }>("GET", "/api/settings/quiet-hours")).quiet_hours,
+    saveQuietHours: async (hours: QuietHours) =>
+      (await request<{ quiet_hours: QuietHours }>("PUT", "/api/settings/quiet-hours", hours)).quiet_hours,
   };
 }
 

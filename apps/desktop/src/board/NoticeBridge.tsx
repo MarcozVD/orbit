@@ -5,6 +5,7 @@ import { focusWindow, shouldNotifyDesktop, showDesktopNotice, windowState } from
 import { notify, useNoticePosition } from "../notify/notify.tsx";
 import { addPendingNotice } from "../notify/pending.ts";
 import { deferredNotices, desktopAction, isQuietHour } from "../notify/quiet.ts";
+import { currentQuietHours, loadQuietHours } from "../notify/quietSettings.ts";
 import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
 import type { OrbitEvent } from "../api/types.ts";
 import type { SectionBoardHandle } from "./SectionBoard.tsx";
@@ -61,7 +62,7 @@ async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date(
   if (!body) return;
 
   const notice = { key, title, body, target };
-  const quiet = isQuietHour(now);
+  const quiet = isQuietHour(now, currentQuietHours());
   const inFront = !quiet ? !shouldNotifyDesktop(await windowState()) : false;
   const decision = desktopAction({
     kind: event.name === "notice.sent" ? "notice" : "question",
@@ -70,8 +71,8 @@ async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date(
     notice,
   });
 
-  // L4.10: no native toast between 22:00 and 07:00. Questions stay in the app and are notified
-  // once the window closes; notices already respect quiet hours at the engine.
+  // L4.10: no native toast inside the configured quiet hours. Questions stay in the app and are
+  // notified once the window closes; notices already respect the same window at the engine.
   if (decision.action === "defer") {
     deferredNotices.defer(decision.notice);
     return;
@@ -118,8 +119,10 @@ export function NoticeBridge({ boardRef, navigate }: { boardRef: { current: Sect
 
   // Catch-up: questions that arrived during quiet hours are notified when the window closes.
   useEffect(() => {
+    void loadQuietHours();
     const timer = window.setInterval(() => {
-      for (const notice of deferredNotices.due(new Date())) {
+      const now = new Date();
+      for (const notice of deferredNotices.due(now, isQuietHour(now, currentQuietHours()))) {
         void showDesktopNotice({
           key: notice.key,
           title: notice.title,

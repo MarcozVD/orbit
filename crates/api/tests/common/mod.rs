@@ -1,3 +1,6 @@
+// Shared HTTP fixture for the integration tests; each test binary uses a different subset.
+#![allow(dead_code)]
+
 use std::path::Path;
 
 use api::{ApiConfig, Server};
@@ -55,6 +58,12 @@ impl Fixture {
     pub fn post(&self, path: &str) -> reqwest::RequestBuilder {
         self.client
             .post(self.url(path))
+            .header("X-Orbit-Token", &self.config.token)
+    }
+
+    pub fn put(&self, path: &str) -> reqwest::RequestBuilder {
+        self.client
+            .put(self.url(path))
             .header("X-Orbit-Token", &self.config.token)
     }
 }

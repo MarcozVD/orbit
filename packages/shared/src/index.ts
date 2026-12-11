@@ -36,6 +36,7 @@ export * from "../types/ProjectStatus";
 export * from "../types/Question";
 export * from "../types/QuestionSource";
 export * from "../types/QuestionState";
+export * from "../types/QuietHours";
 export * from "../types/RuleRef";
 export * from "../types/Run";
 export * from "../types/RunStatus";
