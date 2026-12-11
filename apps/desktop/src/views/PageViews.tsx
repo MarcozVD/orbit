@@ -7,6 +7,7 @@ import { LANDING_URL } from "../config.ts";
 import { resetAllViews } from "../board/view-layout.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
+import { QuietHoursSettings } from "../notify/QuietHoursSettings.tsx";
 
 const NAME_KEY = "orbit.name";
 
@@ -61,6 +62,7 @@ export function SettingsView({ dark, onSetDark }: { dark: boolean; onSetDark: (d
           {choice(t("settings.theme.dark"), dark, () => onSetDark(true))}
         </div>
       </Card>
+      <QuietHoursSettings />
       <Card title={t("settings.assistant")}>
         <p className="text-sm" role="status">
           {assistant.state === "loading" ? t("state.loading") : assistant.state === "on" ? `${t("settings.assistant.on")}${assistant.model ? ` · ${assistant.model}` : ""}` : assistant.state === "off" ? t("settings.assistant.off") : t("settings.assistant.unknown")}

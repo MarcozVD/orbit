@@ -9,7 +9,7 @@ import { cardMessage, createDeferredNotices, desktopAction, isQuietHour } from "
 
 const at = (hour, minute = 0) => new Date(2026, 11, 10, hour, minute, 0);
 
-test("quiet hours run from 22:00 to 07:00 local", () => {
+test("quiet hours run from 22:00 to 07:00 local by default", () => {
   assert.equal(isQuietHour(at(21, 59)), false);
   assert.equal(isQuietHour(at(22, 0)), true);
   assert.equal(isQuietHour(at(23, 30)), true);
@@ -17,6 +17,27 @@ test("quiet hours run from 22:00 to 07:00 local", () => {
   assert.equal(isQuietHour(at(6, 59)), true);
   assert.equal(isQuietHour(at(7, 0)), false);
   assert.equal(isQuietHour(at(12, 0)), false);
+});
+
+test("a stored window changes the range and can stay inside one day", () => {
+  const sameDay = { enabled: true, start_hour: 13, end_hour: 15 };
+  assert.equal(isQuietHour(at(12, 59), sameDay), false);
+  assert.equal(isQuietHour(at(13, 0), sameDay), true);
+  assert.equal(isQuietHour(at(14, 30), sameDay), true);
+  assert.equal(isQuietHour(at(15, 0), sameDay), false);
+  assert.equal(isQuietHour(at(23, 0), sameDay), false);
+
+  const early = { enabled: true, start_hour: 1, end_hour: 5 };
+  assert.equal(isQuietHour(at(0, 30), early), false);
+  assert.equal(isQuietHour(at(1, 0), early), true);
+  assert.equal(isQuietHour(at(4, 59), early), true);
+  assert.equal(isQuietHour(at(5, 0), early), false);
+});
+
+test("turning quiet hours off never silences", () => {
+  const off = { enabled: false, start_hour: 22, end_hour: 7 };
+  assert.equal(isQuietHour(at(23, 0), off), false);
+  assert.equal(isQuietHour(at(3, 0), off), false);
 });
 
 test("questions wait in the queue until the window closes", () => {

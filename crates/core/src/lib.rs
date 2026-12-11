@@ -16,6 +16,7 @@ pub mod profile;
 pub mod project;
 pub mod question;
 pub mod run;
+pub mod settings;
 
 pub use actor::*;
 pub use deadline::*;
@@ -27,6 +28,7 @@ pub use profile::*;
 pub use project::*;
 pub use question::*;
 pub use run::*;
+pub use settings::*;
 
 use ts_rs::{Config, ExportError, TS};
 
@@ -65,6 +67,7 @@ pub fn export_bindings() -> Result<(), ExportError> {
     Question::export_all(&cfg)?;
     QuestionSource::export_all(&cfg)?;
     QuestionState::export_all(&cfg)?;
+    QuietHours::export_all(&cfg)?;
     RuleRef::export_all(&cfg)?;
     Run::export_all(&cfg)?;
     RunStatus::export_all(&cfg)?;

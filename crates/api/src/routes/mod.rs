@@ -2,11 +2,13 @@ mod deadlines;
 mod items;
 mod notices;
 mod questions;
+mod settings;
 
 pub(super) use deadlines::*;
 pub(super) use items::*;
 pub(super) use notices::*;
 pub(super) use questions::*;
+pub(super) use settings::*;
 
 use axum::{
     extract::{
