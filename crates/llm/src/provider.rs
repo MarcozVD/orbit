@@ -20,7 +20,11 @@ use crate::secrets::load_api_key;
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Default chat model: GPT-OSS 120B is a production Groq model with tool calling support
-/// (`console.groq.com/docs/models`, checked 2026-12: 131k context, 250K TPM on the dev plan).
+/// (`console.groq.com/docs/models`, checked 2026-12: 131k context). On the **free** plan the
+/// per-minute limit is 8 000 tokens and every text model is capped there
+/// (`console.groq.com/docs/rate-limits`, checked 2026-12-11); on the Developer plan it is 250K.
+/// GPT-OSS models also support Groq's automatic prompt cache, whose cached tokens do not count
+/// towards the limit. See T37.
 pub const DEFAULT_CHAT_MODEL: &str = "openai/gpt-oss-120b";
 
 /// Default transcription model: Whisper Large V3 (multilingual, best accuracy for Spanish and
@@ -174,6 +178,14 @@ impl LlmProvider for GroqProvider {
             });
             if let Some(tools) = request.tools {
                 payload["tools"] = tools;
+            }
+            // GPT-OSS reasons before answering and its reasoning tokens count as completion
+            // tokens against the per-minute limit. Tool calls here are short, so low reasoning
+            // keeps the demo inside the free plan's 8K TPM without changing the answer quality.
+            // Other OpenAI-compatible providers may reject the field, so it is sent only when the
+            // configured model is a GPT-OSS one (T37).
+            if self.chat_model.contains("gpt-oss") {
+                payload["reasoning_effort"] = json!("low");
             }
 
             let mut attempt = 0;
