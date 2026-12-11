@@ -138,9 +138,9 @@ pub async fn seed(store: &Store, rules_dir: &Path) -> Result<()> {
         let calendar = rules::Calendar::load(rules_dir)?;
         let request = DeadlineRequest {
             start_date: "2026-12-04".parse()?,
-            amount: 3,
-            unit: DeadlineUnit::BusinessDays,
-            calendar: "co-judicial".into(),
+            amount: Some(3),
+            unit: Some(DeadlineUnit::BusinessDays),
+            calendar: Some("co-judicial".into()),
             rule_id: Some("reposicion".into()),
         };
         let result = rules::compute(request.clone(), &calendar)?;

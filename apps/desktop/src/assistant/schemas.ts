@@ -1,0 +1,178 @@
+/**
+ * Runtime schemas for everything the assistant sees from outside (L4.2).
+ *
+ * The model proposes tool arguments; none of them is trusted. Each argument set has a strict
+ * zod schema here, and tool results / API responses are validated with the small schemas at the
+ * bottom before they reach the loop. Domain *types* still come from `@orbit/shared` (generated
+ * from Rust, L2.3); these schemas validate the wire, they do not redefine the model.
+ */
+
+import { z } from "zod";
+
+/** `YYYY-MM-DD`, the `due_date` shape of the contract (§1). */
+export const dateOnly = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida: usa AAAA-MM-DD.");
+
+/** RFC 3339 timestamp with offset, e.g. `2026-12-10T09:00:00-05:00`. */
+export const timestamp = z
+  .string()
+  .regex(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/,
+    "Fecha y hora inválidas: usa formato ISO 8601 con zona.",
+  );
+
+export const itemKind = z.enum([
+  "task",
+  "event",
+  "deadline",
+  "note",
+  "milestone",
+  "reminder",
+  "time_block",
+]);
+
+export const itemPriority = z.enum(["low", "medium", "high", "urgent"]);
+
+export const deadlineUnit = z.enum(["business_days", "calendar_days", "months"]);
+
+/** `find_project` arguments: find a project (the lawyer's "proceso") by name. */
+export const findProjectArgs = z.strictObject({
+  query: z.string().min(1, "Dime qué proceso o proyecto busco.").max(200),
+});
+
+/** `create_item` arguments. `space_id` is required by the domain (§1). */
+export const createItemArgs = z.strictObject({
+  title: z.string().min(1, "El título no puede estar vacío.").max(300),
+  space_id: z.string().min(1),
+  kind: itemKind.optional(),
+  project_id: z.string().min(1).nullable().optional(),
+  due_date: dateOnly.nullable().optional(),
+  description: z.string().max(2_000).nullable().optional(),
+  estimated_minutes: z.number().int().positive().max(6_000).nullable().optional(),
+  priority: itemPriority.optional(),
+  tags: z.array(z.string().max(40)).max(20).optional(),
+});
+
+/** `compute_deadline` arguments. `rule_id` selects the calendar rule (§7). */
+export const computeDeadlineArgs = z.strictObject({
+  start_date: dateOnly,
+  rule_id: z.string().min(1).max(120).optional(),
+  amount: z.number().int().positive().max(400).optional(),
+  unit: deadlineUnit.optional(),
+  calendar: z.string().min(1).max(40).optional(),
+});
+
+/** `schedule_block` arguments: a working block before a deadline (demo step 4). */
+export const scheduleBlockArgs = z
+  .strictObject({
+    starts_at: timestamp,
+    ends_at: timestamp,
+    title: z.string().min(1).max(300).optional(),
+    space_id: z.string().min(1).optional(),
+    project_id: z.string().min(1).nullable().optional(),
+    source_item_id: z.string().min(1).nullable().optional(),
+  })
+  .refine(
+    (block) => Date.parse(block.ends_at) > Date.parse(block.starts_at),
+    "El bloque debe terminar después de empezar.",
+  );
+
+/** `schedule_reminder` arguments (tool returns "not available yet" until T9). */
+export const scheduleReminderArgs = z.strictObject({
+  title: z.string().min(1).max(300).optional(),
+  due_date: dateOnly.optional(),
+});
+
+/** `list_today` arguments: nothing to ask, the server decides what "today" means. */
+export const listTodayArgs = z.strictObject({});
+
+/** A chat message as sent back by the provider (OpenAI-compatible). */
+export const toolCallSchema = z.object({
+  id: z.string().min(1),
+  type: z.literal("function").optional(),
+  function: z.object({
+    name: z.string().min(1),
+    arguments: z.string(),
+  }),
+});
+
+export const assistantMessageSchema = z.object({
+  role: z.string().optional(),
+  content: z.string().nullable().optional(),
+  tool_calls: z.array(toolCallSchema).optional(),
+});
+
+/** The chat-completions envelope the backend proxies unchanged. */
+export const chatCompletionSchema = z.object({
+  choices: z
+    .array(z.object({ message: assistantMessageSchema }))
+    .min(1, "El modelo no devolvió ninguna respuesta."),
+});
+
+/** Minimal shape of a project we trust from `GET /api/projects`. */
+export const projectsResponseSchema = z.object({
+  projects: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string(),
+      space_id: z.string().min(1),
+    }),
+  ),
+});
+
+/** Minimal shape of an item we trust from `POST /api/items`. */
+export const itemEnvelopeSchema = z.object({
+  item: z.object({
+    id: z.string().min(1),
+    title: z.string(),
+    due_date: z.string().nullable().optional(),
+    project_id: z.string().nullable().optional(),
+  }),
+});
+
+/** Minimal shape of an item list from `GET /api/items`. */
+export const itemsResponseSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.string().min(1),
+      title: z.string(),
+      kind: z.string(),
+      status: z.string(),
+      due_date: z.string().nullable().optional(),
+      starts_at: z.string().nullable().optional(),
+      project_id: z.string().nullable().optional(),
+    }),
+  ),
+});
+
+/** `POST /api/deadlines/calculate` returns `{ result }` (§3, §7). */
+export const deadlineResponseSchema = z.object({
+  result: z.object({
+    due_date: z.string(),
+    explanation_es: z.string(),
+    rule: z.object({ id: z.string(), name: z.string(), norm: z.string() }),
+    counted_days: z.array(z.string()),
+    excluded_days: z.array(
+      z.object({
+        date: z.string(),
+        reason: z.enum(["weekend", "holiday", "judicial_recess"]),
+        label: z.string(),
+      }),
+    ),
+  }),
+});
+
+/** `POST /api/items/:id/deadlines/calculate` persists the calculation and links it (§3). */
+export const itemDeadlineResponseSchema = z.object({
+  result: deadlineResponseSchema.shape.result,
+  calculation: z.object({ id: z.string().min(1), item_id: z.string().min(1) }),
+});
+
+export type FindProjectArgs = z.infer<typeof findProjectArgs>;
+export type CreateItemArgs = z.infer<typeof createItemArgs>;
+export type ComputeDeadlineArgs = z.infer<typeof computeDeadlineArgs>;
+export type ScheduleBlockArgs = z.infer<typeof scheduleBlockArgs>;
+export type ScheduleReminderArgs = z.infer<typeof scheduleReminderArgs>;
+export type ToolCall = z.infer<typeof toolCallSchema>;
+export type AssistantMessage = z.infer<typeof assistantMessageSchema>;

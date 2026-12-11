@@ -156,16 +156,25 @@ impl Calendar {
         })
     }
 
-    pub(crate) fn rule_for(&self, req: &DeadlineRequest) -> Result<&RuleRef, RulesError> {
-        if req.calendar != CALENDAR_ID {
-            return Err(RulesError::UnknownCalendar(req.calendar.clone()));
-        }
+    pub(crate) fn rule_for(
+        &self,
+        req: &DeadlineRequest,
+    ) -> Result<(&RuleRef, u32, DeadlineUnit), RulesError> {
         if let Some(id) = &req.rule_id {
+            if req
+                .calendar
+                .as_deref()
+                .is_some_and(|value| value != CALENDAR_ID)
+            {
+                return Err(RulesError::RuleMismatch(id.clone()));
+            }
             if let Some(term) = self.rules.terms.iter().find(|term| term.rule.id == *id) {
-                if term.amount != req.amount || term.unit != req.unit {
+                if req.amount.is_some_and(|amount| amount != term.amount)
+                    || req.unit.is_some_and(|unit| unit != term.unit)
+                {
                     return Err(RulesError::RuleMismatch(id.clone()));
                 }
-                return Ok(&term.rule);
+                return Ok((&term.rule, term.amount, term.unit));
             }
             if let Some(entry) = self
                 .rules
@@ -173,19 +182,29 @@ impl Calendar {
                 .iter()
                 .find(|entry| entry.rule.id == *id)
             {
-                if entry.unit != req.unit {
+                if req.unit.is_some_and(|unit| unit != entry.unit) {
                     return Err(RulesError::RuleMismatch(id.clone()));
                 }
-                return Ok(&entry.rule);
+                let amount = req.amount.ok_or(RulesError::MissingField("amount"))?;
+                return Ok((&entry.rule, amount, entry.unit));
             }
             return Err(RulesError::UnknownRule(id.clone()));
         }
+        let calendar = req
+            .calendar
+            .as_deref()
+            .ok_or(RulesError::MissingField("calendar"))?;
+        if calendar != CALENDAR_ID {
+            return Err(RulesError::UnknownCalendar(calendar.into()));
+        }
+        let amount = req.amount.ok_or(RulesError::MissingField("amount"))?;
+        let unit = req.unit.ok_or(RulesError::MissingField("unit"))?;
         self.rules
             .defaults
             .iter()
-            .find(|entry| entry.unit == req.unit)
-            .map(|entry| &entry.rule)
-            .ok_or_else(|| RulesError::UnknownRule(format!("{:?}", req.unit)))
+            .find(|entry| entry.unit == unit)
+            .map(|entry| (&entry.rule, amount, unit))
+            .ok_or_else(|| RulesError::UnknownRule(format!("{unit:?}")))
     }
 
     /// Local work planning follows public holidays and weekends, independent of judicial recess.

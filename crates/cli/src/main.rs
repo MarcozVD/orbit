@@ -2,6 +2,7 @@
 mod seed;
 
 use std::{
+    fs, io,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -155,10 +156,44 @@ impl BrowserEnv {
             "VITE_ORBIT_API={}\nVITE_ORBIT_TOKEN={}\n",
             config.base_url, config.token
         );
-        api::write_private_file(&path, contents.as_bytes())
-            .context("could not create apps/desktop/.env.local for this demo session")?;
+        write_browser_env(&path, contents.as_bytes())
+            .context("could not write apps/desktop/.env.local for this demo session")?;
         Ok(Self { path, contents })
     }
+}
+
+fn write_browser_env(path: &Path, contents: &[u8]) -> io::Result<()> {
+    match api::write_private_file(path, contents) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            if !fs::symlink_metadata(path)?.is_file() || !is_demo_env(&fs::read_to_string(path)?) {
+                return Err(error);
+            }
+        }
+        result => return result,
+    }
+
+    let temporary = path.with_file_name(format!(".orbit-demo-{}.tmp", api::new_token()));
+    api::write_private_file(&temporary, contents)?;
+    let replaced = fs::rename(&temporary, path);
+    if replaced.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    replaced
+}
+
+fn is_demo_env(contents: &str) -> bool {
+    let mut lines = contents.lines();
+    let port = lines
+        .next()
+        .and_then(|line| line.strip_prefix("VITE_ORBIT_API=http://127.0.0.1:"));
+    let token = lines
+        .next()
+        .and_then(|line| line.strip_prefix("VITE_ORBIT_TOKEN="));
+    port.is_some_and(|port| port.parse::<u16>().is_ok())
+        && token.is_some_and(|token| {
+            token.len() == 64 && token.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+        && lines.next().is_none()
 }
 
 impl Drop for BrowserEnv {
@@ -181,5 +216,42 @@ fn pnpm(args: &[&str]) -> Command {
         let mut command = Command::new("pnpm");
         command.args(args);
         command
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replaces_an_orphaned_demo_env_and_preserves_user_configuration() {
+        let root = std::env::temp_dir().join(format!("orbit-demo-test-{}", api::new_token()));
+        let desktop = root.join("apps/desktop");
+        fs::create_dir_all(&desktop).unwrap();
+        let path = desktop.join(".env.local");
+        let config = api::ApiConfig {
+            base_url: "http://127.0.0.1:49390".into(),
+            token: "b".repeat(64),
+        };
+        fs::write(
+            &path,
+            format!(
+                "VITE_ORBIT_API=http://127.0.0.1:49391\nVITE_ORBIT_TOKEN={}\n",
+                "a".repeat(64)
+            ),
+        )
+        .unwrap();
+        let env = BrowserEnv::create(&root, &config).unwrap();
+        assert!(fs::read_to_string(&path).unwrap() == env.contents);
+        drop(env);
+        assert!(!path.exists());
+
+        fs::write(&path, "CUSTOM_SETTING=1\n").unwrap();
+        assert!(BrowserEnv::create(&root, &config).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "CUSTOM_SETTING=1\n");
+        fs::remove_file(&path).unwrap();
+        fs::remove_dir(&desktop).unwrap();
+        fs::remove_dir(root.join("apps")).unwrap();
+        fs::remove_dir(root).unwrap();
     }
 }

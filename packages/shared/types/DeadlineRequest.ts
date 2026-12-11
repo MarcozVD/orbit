@@ -10,13 +10,17 @@ export type DeadlineRequest = {
  */
 start_date: string, 
 /**
- * How many units to count.
+ * How many units to count. A fixed term supplies this value when omitted.
  */
-amount: number, unit: DeadlineUnit, 
+amount?: number, 
 /**
- * Exclusion calendar, e.g. `"co-judicial"`.
+ * Unit of the count. A named rule supplies this value when omitted.
  */
-calendar: string, 
+unit?: DeadlineUnit, 
+/**
+ * Exclusion calendar, e.g. `"co-judicial"`. A named rule can supply it.
+ */
+calendar?: string, 
 /**
  * Which rule of `rules/` to apply. `None` means a raw count with the calendar only.
  */
