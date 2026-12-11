@@ -1,9 +1,11 @@
+import { useEffect } from "react";
 import type { DockviewApi } from "dockview-react";
 import { t } from "../i18n.ts";
 import { noticeFor, type NoticeText } from "../notify/mapping.ts";
 import { focusWindow, shouldNotifyDesktop, showDesktopNotice, windowState } from "../notify/desktop.ts";
 import { notify, useNoticePosition } from "../notify/notify.tsx";
 import { addPendingNotice } from "../notify/pending.ts";
+import { deferredNotices, desktopAction, isQuietHour } from "../notify/quiet.ts";
 import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
 import type { OrbitEvent } from "../api/types.ts";
 import { viewingKeys, moduleForTarget, type ModuleKey, type PanelParams } from "./layouts.ts";
@@ -38,9 +40,7 @@ const text = (value: unknown): string | undefined =>
  * window (T22). The in-app notice keeps its own path; a toast tap focuses the app and opens the
  * module that holds the thing.
  */
-async function maybeDesktop(event: OrbitEvent, openModule: Open): Promise<void> {
-  const state = await windowState();
-  if (!shouldNotifyDesktop(state)) return;
+async function maybeDesktop(event: OrbitEvent, openModule: Open, now: Date = new Date()): Promise<void> {
   const payload = record(event.payload) ?? {};
   let title = t("notice.sent");
   let body = "";
@@ -60,6 +60,24 @@ async function maybeDesktop(event: OrbitEvent, openModule: Open): Promise<void> 
     target = questionId ? `agents:${questionId}` : "inbox";
   }
   if (!body) return;
+
+  const notice = { key, title, body, target };
+  const quiet = isQuietHour(now);
+  const inFront = !quiet ? !shouldNotifyDesktop(await windowState()) : false;
+  const decision = desktopAction({
+    kind: event.name === "notice.sent" ? "notice" : "question",
+    quiet,
+    inFront,
+    notice,
+  });
+
+  // L4.10: no native toast between 22:00 and 07:00. Questions stay in the app and are notified
+  // once the window closes; notices already respect quiet hours at the engine.
+  if (decision.action === "defer") {
+    deferredNotices.defer(decision.notice);
+    return;
+  }
+  if (decision.action === "skip") return;
 
   await showDesktopNotice({
     key,
@@ -98,5 +116,24 @@ export function NoticeBridge({ api, openModule }: { api: DockviewApi | null; ope
       void maybeDesktop(event, openModule);
     }
   });
+
+  // Catch-up: questions that arrived during quiet hours are notified when the window closes.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      for (const notice of deferredNotices.due(new Date())) {
+        void showDesktopNotice({
+          key: notice.key,
+          title: notice.title,
+          body: notice.body,
+          onOpen: () => {
+            void focusWindow();
+            openTarget(notice.target, openModule);
+          },
+        });
+      }
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [openModule]);
+
   return null;
 }

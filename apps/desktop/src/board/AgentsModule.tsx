@@ -109,9 +109,10 @@ export function AgentsModule({ questionId }: { questionId?: string } = {}) {
   // Opened from a desktop notification: bring the question into view once it is on screen.
   useEffect(() => {
     if (!questionId) return;
-    document
-      .querySelector(`[data-question-id="${questionId}"]`)
-      ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const target = [...document.querySelectorAll<HTMLElement>("[data-question-id]")].find(
+      (element) => element.dataset.questionId === questionId,
+    );
+    target?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [questionId, phase]);
 
   if (phase.kind === "loading") return <LoadingBlock />;

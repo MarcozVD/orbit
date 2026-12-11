@@ -3,6 +3,7 @@ import { ApiError, createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { t } from "../i18n.ts";
 import { removePendingNotice, usePendingNotices, type PendingNotice } from "./pending.ts";
+import { cardMessage } from "./quiet.ts";
 
 type Answer = "yes" | "no" | "other";
 
@@ -63,7 +64,7 @@ function AnswerCard({ notice }: { notice: PendingNotice }) {
       aria-label={t("notice.answerTitle")}
       data-testid="notice-answer-card"
     >
-      <p className="text-sm leading-snug">{notice.message}</p>
+      <p className="text-sm leading-snug">{cardMessage(notice.message)}</p>
       {error ? <p className="mt-2 text-xs text-danger">{error}</p> : null}
       {answer === "other" && suggestions.length > 0 ? (
         <div className="mt-2 text-xs">
