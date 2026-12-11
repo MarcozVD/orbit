@@ -28,6 +28,7 @@ import { ViewTransition } from "./motion/ViewTransition.tsx";
 import { AppSidebar } from "./shell/AppSidebar.tsx";
 import { AssistantPanel } from "./shell/AssistantPanel.tsx";
 import { HeaderStrip } from "./shell/HeaderStrip.tsx";
+import { StageChip, useStage } from "./shell/useStage.tsx";
 import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
 import { HomeView } from "./views/HomeView.tsx";
 
@@ -50,6 +51,7 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
   // Notices about approvals land on the bell, where they are answered (T42 Q7).
   const goFromNotice = useCallback((target: NavEntry) => (target.section === "inbox" ? notices.current?.show() : go(target)), [go]);
   const setSection = useCallback((id: string) => go({ section: id }), [go]);
+  const stage = useStage(setSection, section);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const [assistantOpen, setAssistantOpen] = useState(() => window.localStorage.getItem(ASSISTANT_KEY) === "1");
@@ -280,7 +282,10 @@ function Workspace({ dark, onSetDark }: { dark: boolean; onSetDark: (dark: boole
             notices={<NoticePopover handleRef={notices} onOpenItem={openItem} onSeeAll={() => go({ section: "inbox" })} />}
           />
           <div className="flex min-h-0 flex-1">
-            <ViewTransition id={`${section}:${profile?.id ?? ""}`} className="min-h-0 min-w-0 flex-1">{body}</ViewTransition>
+            <div className="relative min-h-0 min-w-0 flex-1">
+              <ViewTransition id={`${section}:${profile?.id ?? ""}`} className="h-full">{body}</ViewTransition>
+              <StageChip step={stage.step} onSkip={stage.skip} />
+            </div>
             <div ref={panel} className="h-full shrink-0 overflow-hidden border-l border-border" style={{ width: assistantOpen ? PANEL_WIDTH : 0 }} inert={!assistantOpen}>
               <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} dark={dark} />
             </div>

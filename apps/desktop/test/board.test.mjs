@@ -27,8 +27,9 @@ test("every view has its tabs: one theme each, a space or project has board, lis
   assert.deepEqual(tabsFor("settings"), []);
 });
 
+// T42 Q6: the assistant lives in its side panel, so Hoy no longer starts with a Chat box.
 test("default modules: a few per view, never the theme itself", () => {
-  assert.deepEqual(mods(defaultViewModules("today")), ["agenda", "chat"]);
+  assert.deepEqual(mods(defaultViewModules("today")), ["agenda"]);
   assert.deepEqual(mods(defaultViewModules("calendar")), ["due"]);
   assert.deepEqual(mods(defaultViewModules("inbox")), ["detail"]);
   assert.deepEqual(mods(defaultViewModules("space:s")), ["detail"]);
