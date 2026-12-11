@@ -295,3 +295,6 @@
 - 13:35 · usuario · D68: tras los merges, commit de lo pendiente + push a GitHub y worktree limpio; luego lanzar Opus y avisar por Telegram. Líder escanea secretos antes del commit (repo público).
 - 13:58 · líder · #42–#47 fusionados; commit 0ff5dec (486 archivos, sin secretos; telegram-salida.log fuera del repo) + push a origin/main; worktree limpio; P4 (target t23-preview 983 MB). Web demo detenida. Opus 5.5 medium lanzado en orbit-app (t11b), rama feat/t42-refactor-app desde 0ff5dec, con el prompt de la persona (T42-prompt-persona-app.md).
 - 14:10 · usuario · D69/T48: Codex desarrolla cuentas Gratis/Pro/Equipos (apps/cloud, listo para Vercel) mientras Opus rehace el frontend. Worktree orbit-wt/t48-cloud, rama feat/t48-cloud; terminal orbit-nucleo t11c (Codex gpt-6.2-sol medium). P2 antes de fusionar.
+- 14:24 T42 app: planning con persona cerrado (19 decisiones) → .team/briefs/T42-plan-acordado.md. Arranca builder (Opus 5.5) en feat/t42-refactor-app.
+12-11 15:23 · T42 builder-app HECHO · PR #49 feat/t42-refactor-app @ 6b84d86 · check.sh verde, 221/221 · handoff .team/handoffs/T42-builder-app.md
+- 14:38 · usuario · D70: todo funcional (Codex, T49, orbit-nucleo2 t11d, worktree t49-funcional) + visuales extra para Opus (T42-prompt-persona-app-2.md, enviado a t11b). Push de 3f5aa2c hecho (autorizado).
