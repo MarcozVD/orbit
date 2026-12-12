@@ -502,6 +502,9 @@ mod tests {
     async fn a_document_request_with_instruction_shows_all_five_agents() {
         let mut answers = vec![Ok(answer("Extraer fechas y riesgos del documento."))];
         answers.extend(chain_answers());
+        answers[4] = Ok(answer(
+            r#"{"acciones":[{"herramienta":"create_item","argumentos":{"title":"Preparar entrega","space_id":"perfil-activo"}}],"respuesta":"Ya creé la tarea."}"#,
+        ));
         let provider = ScriptedProvider::new(answers);
         let app = router(state(provider, Config::default()));
         let (status, _, body) = send(app, post(
@@ -529,6 +532,8 @@ mod tests {
         );
         assert!(body.contains("\"type\":\"final\""));
         assert!(body.contains("\"clasificacion\""));
+        assert!(body.contains("Preparé una propuesta"));
+        assert!(!body.contains("Ya creé la tarea."));
     }
 
     #[tokio::test]

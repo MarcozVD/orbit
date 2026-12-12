@@ -268,7 +268,18 @@ fn validate_token(token: String) -> Result<String, LlmError> {
 /// Builds the provider the configuration asks for. Without a key it is the no-model provider:
 /// the assistant is off but the app never breaks (§13b).
 fn provider_for(config: &ProviderConfig) -> Result<Arc<dyn LlmProvider>, LlmError> {
-    let Some(key) = secrets::load_key(config.kind) else {
+    let key = secrets::load_key(config.kind).or_else(|| {
+        if config.kind != ProviderKind::Groq
+            || config.base_url.trim_end_matches('/') != DEFAULT_GROQ_BASE_URL
+        {
+            return None;
+        }
+        let directory = secrets::agent_config_directory()?;
+        secrets::read_agent_keys(&directory)
+            .ok()?
+            .remove("GROQ_API_KEY")
+    });
+    let Some(key) = key else {
         return Ok(Arc::new(NoModelProvider));
     };
     match config.kind {

@@ -12,7 +12,7 @@ use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
 use tokio::net::TcpListener;
 
 use crate::auth::{Claims, Verifier};
-use crate::config::Models;
+use crate::config::{Auth, Models};
 use crate::secrets::Secrets;
 use crate::{http, AppState, Config};
 
@@ -27,7 +27,17 @@ pub fn configuration(directory: &Path) -> Result<Config, LocalError> {
     let path = directory.join("agentd.local.toml");
     let config = match path.try_exists()? {
         true => Config::load(&path).map_err(|_| "Revisa el formato de agentd.local.toml.")?,
-        false => toml::from_str(include_str!("../agentd.local.toml"))?,
+        false => Config {
+            auth: Auth {
+                alg: "HS256".into(),
+                hs256_secret_env: Some("AGENTD_LOCAL_SECRET".into()),
+                allow_hs256_dev: true,
+                issuer: Some(ISSUER.into()),
+                audience: Some(AUDIENCE.into()),
+                ..Auth::default()
+            },
+            ..Config::default()
+        },
     };
     Ok(config)
 }
@@ -220,6 +230,14 @@ mod tests {
             assert!(address(bind).is_err());
         }
         assert!(address("127.0.0.1:0").is_ok());
+    }
+
+    #[test]
+    fn the_local_template_matches_the_default_auth_and_address() {
+        let file = toml::from_str::<Config>(include_str!("../agentd.local.toml")).unwrap();
+        let defaults = configuration(Path::new("nonexistent-agentd-test-dir")).unwrap();
+        assert_eq!(file.auth, defaults.auth);
+        assert_eq!(file.bind, defaults.bind);
     }
 
     #[test]

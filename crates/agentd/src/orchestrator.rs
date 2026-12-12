@@ -348,17 +348,40 @@ async fn run_chain_inner(
         "vocabulario": vocabulary,
     });
     let mut plan_output = runner.step(Agent::Planificador, input, true).await?;
-    if prepared.instruction.is_some() {
-        if let Some(result) = plan_output.as_object_mut() {
-            result.insert("clasificacion".into(), clasificacion);
-        }
-    }
-
     let actions = plan_output
         .get("acciones")
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
+    if prepared.instruction.is_some() {
+        if let Some(result) = plan_output.as_object_mut() {
+            result.insert("clasificacion".into(), clasificacion);
+            // The model can describe its suggested tool calls in the past tense. The desktop
+            // response reflects actual state and gets the explanation from the document summary.
+            let summary = sintesis
+                .get("resumen")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim();
+            let status = match actions.len() {
+                0 => "Terminé de revisar el documento.".to_string(),
+                1 => "Preparé una propuesta. Revísala y confirma para aplicarla.".to_string(),
+                count => {
+                    format!("Preparé {count} propuestas. Revísalas y confirma para aplicarlas.")
+                }
+            };
+            result.insert(
+                "respuesta".into(),
+                Value::String(
+                    [summary, &status]
+                        .into_iter()
+                        .filter(|line| !line.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n\n"),
+                ),
+            );
+        }
+    }
     Ok(FinalEvent {
         request_id: request_id.to_string(),
         result: plan_output,
@@ -810,18 +833,19 @@ fn summarize(agent: Agent, value: &Value) -> String {
 /// Rules verified per profile are data in `rules/` (layer 2). The profile is already normalized,
 /// so the file name cannot escape the directory. A missing file is simply no rules.
 fn load_rules(state: &AppState, profile: &str) -> Option<String> {
-    if let Some(directory) = &state.config.rules_dir {
-        let path = directory.join(format!("{profile}.json"));
+    let directory = state.config.rules_dir.as_ref()?;
+    let mut paths = vec![directory.join(format!("{profile}.json"))];
+    if state.config.auth.issuer.as_deref() == Some(crate::local::ISSUER)
+        && matches!(profile, "lawyer" | "abogado")
+    {
+        paths.push(directory.join("co/lawyer/terms.json"));
+    }
+    for path in paths {
         match std::fs::read_to_string(&path) {
             Ok(text) if text.len() <= 32_768 => return Some(text),
             Ok(_) => tracing::warn!(%profile, "rules file is too large; ignored"),
             Err(_) => {}
         }
-    }
-    if state.config.auth.issuer.as_deref() == Some(crate::local::ISSUER)
-        && matches!(profile, "lawyer" | "abogado")
-    {
-        return Some(include_str!("../../../rules/co/lawyer/terms.json").to_string());
     }
     None
 }

@@ -32,6 +32,14 @@ fn api_config(config: State<'_, api::ApiConfig>) -> api::ApiConfig {
     config.inner().clone()
 }
 
+fn rules_directory(app: &tauri::App) -> tauri::Result<std::path::PathBuf> {
+    if cfg!(debug_assertions) {
+        Ok(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../rules"))
+    } else {
+        Ok(app.path().resource_dir()?.join("rules"))
+    }
+}
+
 fn start_api(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data_directory = app.path().app_local_data_dir()?;
     let database = std::env::var_os("ORBIT_DB_PATH")
@@ -42,11 +50,7 @@ fn start_api(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .filter(|path| !path.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     let token_path = token_directory.join("api.token");
-    let rules_dir = if cfg!(debug_assertions) {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../rules")
-    } else {
-        app.path().resource_dir()?.join("rules")
-    };
+    let rules_dir = rules_directory(app)?;
     let port = api::configured_port()?;
     let (server, mut events) = tauri::async_runtime::block_on(async {
         let store = store::Store::open(database).await?;

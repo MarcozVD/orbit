@@ -95,7 +95,10 @@ export function useAssistantConversation(options: ConversationOptions) {
     setActionOutcomes([]);
     setAgentPrompt(null);
     setAgentSelected(Boolean(request));
-    const current = { id: crypto.randomUUID(), profileId, source, prompt: text };
+    const current: PendingTurn = {
+      id: crypto.randomUUID(), profileId, source, prompt: text,
+      ...(request?.kind === "document" ? { document: true } : {}),
+    };
     turn.current = current;
     setActive(current);
     try {
@@ -196,10 +199,11 @@ export function useAssistantConversation(options: ConversationOptions) {
     playback.cancel();
     run.cancel();
     agent.cancel();
+    discard();
     application.current?.abort();
     const current = turn.current;
     if (current) finish(current, "interrupted", "Solicitud interrumpida.");
-  }, [agent.cancel, finish, playback.cancel, run.cancel, voice.cancel]);
+  }, [agent.cancel, discard, finish, playback.cancel, run.cancel, voice.cancel]);
 
   useEffect(() => {
     if (previousProfile.current === profileId) return;
@@ -207,13 +211,12 @@ export function useAssistantConversation(options: ConversationOptions) {
     cancel();
     run.reset();
     agent.reset();
-    discard();
     setAgentPrompt(null);
     setAgentSelected(false);
     setActionOutcomes([]);
     history.current = mergeConversation(readConversation(storage, profileId), history.current);
     setTurns(history.current);
-  }, [agent.reset, cancel, discard, profileId, run.reset, storage]);
+  }, [agent.reset, cancel, profileId, run.reset, storage]);
 
   useEffect(() => {
     const transcript = voice.transcript;
@@ -240,7 +243,6 @@ export function useAssistantConversation(options: ConversationOptions) {
     cancel();
     run.reset();
     agent.reset();
-    discard();
     setAgentPrompt(null);
     setAgentSelected(false);
     setActionOutcomes([]);
@@ -254,7 +256,7 @@ export function useAssistantConversation(options: ConversationOptions) {
     setTurns(history.current);
     setPersistenceError(false);
     return true;
-  }, [agent.reset, cancel, discard, profileId, run.reset, storage]);
+  }, [agent.reset, cancel, profileId, run.reset, storage]);
 
   return {
     status,

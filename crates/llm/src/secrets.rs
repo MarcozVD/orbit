@@ -39,14 +39,6 @@ pub fn load_key(kind: ProviderKind) -> Option<String> {
     if let Some(key) = read_keychain(kind) {
         return Some(key);
     }
-    if kind == ProviderKind::Groq {
-        if let Some(key) = agent_config_directory()
-            .and_then(|directory| read_agent_keys(&directory).ok())
-            .and_then(|mut keys| keys.remove("GROQ_API_KEY"))
-        {
-            return Some(key);
-        }
-    }
     read_env(kind)
 }
 

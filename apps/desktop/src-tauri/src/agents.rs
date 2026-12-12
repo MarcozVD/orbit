@@ -48,6 +48,9 @@ async fn start_service(app: &tauri::App) -> Result<(String, LocalIssuer), String
         .map_err(|_| "No se pudo preparar el secreto local de agentes.")?;
     let mut config = local::configuration(&directory)
         .map_err(|_| "Revisa agentd.local.toml en la carpeta de Orbit.")?;
+    if config.rules_dir.is_none() {
+        config.rules_dir = super::rules_directory(app).ok();
+    }
     // Each app instance owns its service; a standalone process can still use port 8787.
     local::address(&config.bind).map_err(|_| "Los agentes deben escuchar en 127.0.0.1.")?;
     config.bind = "127.0.0.1:0".into();
