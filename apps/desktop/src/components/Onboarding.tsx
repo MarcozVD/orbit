@@ -37,7 +37,7 @@ export function IdentityStep({ initial, onSave }: { initial: Identity; onSave: (
             }}
             placeholder={t("identity.name.placeholder")}
             autoFocus
-            maxLength={80}
+            maxLength={60}
             autoComplete="name"
           />
         </div>
@@ -52,7 +52,7 @@ export function IdentityStep({ initial, onSave }: { initial: Identity; onSave: (
                 ? `Por ejemplo: ${first}, o Dra. ${last}`
                 : t("identity.callme.placeholder")
             }
-            maxLength={80}
+            maxLength={40}
           />
           <p className="text-xs text-muted-foreground">{t("identity.callme.hint")}</p>
         </div>

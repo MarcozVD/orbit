@@ -147,11 +147,11 @@ function IdentitySettings() {
       <div className="space-y-3">
         <div className="space-y-1.5">
           <Label htmlFor="settings-name">{t("settings.identity.name")}</Label>
-          <Input id="settings-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" />
+          <Input id="settings-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="name" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="settings-callme">{t("settings.identity.callme")}</Label>
-          <Input id="settings-callme" value={callMe} onChange={(e) => setCallMe(e.target.value)} maxLength={80} />
+          <Input id="settings-callme" value={callMe} onChange={(e) => setCallMe(e.target.value)} maxLength={40} />
         </div>
         <Button
           size="sm"

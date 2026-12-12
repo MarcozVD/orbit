@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { t, type MessageKey } from "../i18n.ts";
+import { cleanAddress, cleanName } from "../lib/identity.ts";
 
 /**
  * Plan preview, profile allowance and the person's name (T60, D89).
@@ -130,15 +131,17 @@ export interface Identity {
   callMe: string;
 }
 
-const MAX_NAME = 80;
-const clean = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
-
+// The name and the form of address go into the system prompt: they are cleaned here, at the save
+// boundary, and again in `assistant/prompts.ts` before they reach the model (P2 of #60).
 export function readIdentity(storage: Store | undefined = globalThis.localStorage): Identity {
-  return { name: clean(safe(() => storage?.getItem(NAME_KEY) ?? "", "")), callMe: clean(safe(() => storage?.getItem(CALL_KEY) ?? "", "")) };
+  return {
+    name: cleanName(safe(() => storage?.getItem(NAME_KEY) ?? "", "")),
+    callMe: cleanAddress(safe(() => storage?.getItem(CALL_KEY) ?? "", "")),
+  };
 }
 
 export function saveIdentity(identity: Identity, storage: Store | undefined = globalThis.localStorage): Identity {
-  const next = { name: clean(identity.name), callMe: clean(identity.callMe) };
+  const next = { name: cleanName(identity.name), callMe: cleanAddress(identity.callMe) };
   safe(() => {
     storage?.setItem(NAME_KEY, next.name);
     storage?.setItem(CALL_KEY, next.callMe);
