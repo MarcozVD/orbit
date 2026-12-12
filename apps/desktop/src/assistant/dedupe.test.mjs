@@ -100,6 +100,49 @@ test("the same pendiente asked twice is created once with the weekday's date", a
   assert.equal(result.artifacts.itemId, "item:1");
 });
 
+test("a deadline that comes from the engine keeps its legal date", async () => {
+  // P2 on PR #57: snapping must only touch the model's own arithmetic. «el viernes» sits three
+  // days from the engine's Monday, so the old code silently moved a legal term.
+  const created = [];
+  const provider = makeProvider([
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [toolCall("d1", "compute_deadline", { rule_id: "reposicion", start_date: "2026-12-11" })],
+    },
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [toolCall("c1", "create_item", { title: "Reposición contra el auto", space_id: "space:procesos" })],
+    },
+    { role: "assistant", content: "Listo: el término vence el 14." },
+  ]);
+  const api = {
+    ...makeApi(created),
+    async calculateDeadline() {
+      return {
+        due_date: "2026-12-14",
+        explanation_es: "3 días hábiles desde el 11 de diciembre; vence el 14.",
+        rule: { id: "reposicion", name: "Recurso de reposición", norm: "art. 318 CGP" },
+        counted_days: [],
+        excluded_days: [],
+      };
+    },
+  };
+
+  await runAssistant({
+    prompt: "me notificaron por estado el viernes un auto en el Proceso Pérez",
+    provider,
+    api,
+    tools: selectTools({ profileKind: "lawyer", ruleIds: ["reposicion"], hasSpaces: true, prompt: "me notificaron por estado el viernes un auto en el Proceso Pérez" }),
+    spaces: [{ id: "space:procesos", name: "Procesos" }],
+    now: () => TODAY,
+  });
+
+  assert.equal(created.length, 1);
+  assert.equal(created[0].due_date, "2026-12-14", "the engine's date wins over the weekday wording");
+});
+
 test("plan_blocks snaps the two dates and creates them once", async () => {
   const created = [];
   const provider = makeProvider([

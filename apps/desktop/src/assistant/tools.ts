@@ -149,9 +149,17 @@ const createItem: AssistantTool = {
   schema: createItemArgs,
   async run(rawArgs, context) {
     const args = createItemArgs.parse(rawArgs);
-    const stated = args.due_date ?? context.artifacts.calculation?.due_date ?? null;
-    // H97: the model's arithmetic is not trusted; a weekday said by the person wins when close.
-    const dueDate = stated ? snapDueDate(args.title, stated, context.prompt ?? "", context.now()) : null;
+    const modelDate = args.due_date ?? null;
+    const calculated = context.artifacts.calculation?.due_date ?? null;
+    const stated = modelDate ?? calculated;
+    // H97: only the model's own arithmetic is corrected. When the date comes from the deadline
+    // engine (or the model repeated it unchanged) it is a legal term and must not be snapped.
+    const dueDate =
+      stated === null
+        ? null
+        : modelDate !== null && modelDate !== calculated
+          ? snapDueDate(args.title, modelDate, context.prompt ?? "", context.now())
+          : stated;
 
     // H97: the same pendiente must not be created twice when the model repeats the call with a
     // slightly different date. What this run already wrote wins; then a persisted item with the
