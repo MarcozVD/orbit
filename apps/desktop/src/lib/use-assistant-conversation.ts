@@ -333,15 +333,21 @@ export function useAssistantConversation(options: ConversationOptions) {
     return true;
   }, [agent.reset, cancel, profileId, run.reset, storage]);
 
+  // The existing thread renders assistant text only for an active turn. Show local routing
+  // prompts there without starting a model turn or adding the supplied text to history.
+  const routingTurn: PendingTurn | null = routing && previousProfile.current === profileId
+    ? { id: `routing-${profileId}`, profileId, prompt: "Texto enviado", source: "text" }
+    : null;
+
   return {
-    status,
-    steps: agentSelected ? agentSteps : run.steps,
+    status: routingTurn ? "idle" as const : status,
+    steps: routingTurn ? [] : agentSelected ? agentSteps : run.steps,
     answer,
-    error,
+    error: routingTurn ? null : error,
     artifacts,
-    waiting: agentSelected ? null : run.waiting,
+    waiting: routingTurn || agentSelected ? null : run.waiting,
     turns,
-    active,
+    active: active ?? routingTurn,
     submit,
     submitAttachment,
     routing,
