@@ -7,3 +7,51 @@ allow_hs256_dev = true
 hs256_secret_env = "AGENTD_LOCAL_SECRET"
 issuer = "orbit-local"
 audience = "agentd-local"
+
+[models.fast.primary]
+provider = "tokenharbor"
+base_url = "https://tokenharbor.ai/v1"
+model = "deepseek-v4.1-flash-1017"
+key_env = "TOKENHARBOR_API_KEY"
+
+[models.fast.fallback]
+provider = "tokenrouter"
+base_url = "https://api.tokenrouter.com/v1"
+model = "deepseek/deepseek-v4.1-flash-1017-free"
+key_env = "TOKENROUTER_API_KEY"
+
+[models.medium.primary]
+provider = "tokenharbor"
+base_url = "https://tokenharbor.ai/v1"
+model = "deepseek-v4.1-flash-1017"
+key_env = "TOKENHARBOR_API_KEY"
+
+[models.medium.fallback]
+provider = "tokenrouter"
+base_url = "https://api.tokenrouter.com/v1"
+model = "deepseek/deepseek-v4.1-flash-1017-free"
+key_env = "TOKENROUTER_API_KEY"
+
+[models.long.primary]
+provider = "tokenharbor"
+base_url = "https://tokenharbor.ai/v1"
+model = "deepseek-v4.1-flash-1017"
+key_env = "TOKENHARBOR_API_KEY"
+
+[models.long.fallback]
+provider = "tokenrouter"
+base_url = "https://api.tokenrouter.com/v1"
+model = "deepseek/deepseek-v4.1-flash-1017-free"
+key_env = "TOKENROUTER_API_KEY"
+
+[models.strong.primary]
+provider = "groq"
+base_url = "https://api.groq.com/openai/v1"
+model = "openai/gpt-oss-120b"
+key_env = "GROQ_API_KEY"
+
+[models.strong.fallback]
+provider = "tokenharbor"
+base_url = "https://tokenharbor.ai/v1"
+model = "deepseek-v4.1-flash-1017"
+key_env = "TOKENHARBOR_API_KEY"

@@ -223,6 +223,11 @@ el secreto de firma fuera de JavaScript.
    a la misma carpeta y edita esa copia. Los niveles personalizados respetan los destinos
    configurados y las credenciales se limitan a sus endpoints conocidos.
 
+En el plantel local, Rápido, Medio y Largo usan DeepSeek de pago en Tokenharbor
+(`deepseek-v4.1-flash-1017`) con respaldo DeepSeek Free en TokenRouter
+(`deepseek/deepseek-v4.1-flash-1017-free`). Fuerte usa Groq
+(`openai/gpt-oss-120b`) con respaldo Tokenharbor.
+
 La coordinación y la aplicación de propuestas ocurren en el equipo. El texto de la petición
 viaja al proveedor de modelo configurado. La app avisa antes de enviarlo. El servicio propone
 acciones y la app las valida y aplica después de que la persona confirme.

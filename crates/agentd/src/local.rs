@@ -36,10 +36,21 @@ pub fn configuration(directory: &Path) -> Result<Config, LocalError> {
                 audience: Some(AUDIENCE.into()),
                 ..Auth::default()
             },
+            models: local_models(),
             ..Config::default()
         },
     };
     Ok(config)
+}
+
+fn local_models() -> Models {
+    let mut models = Models::default();
+    for pair in [&mut models.fast, &mut models.medium, &mut models.long] {
+        if let Some(target) = &mut pair.fallback {
+            target.model = "deepseek/deepseek-v4.1-flash-1017-free".into();
+        }
+    }
+    models
 }
 
 pub struct LocalIssuer(EncodingKey);
@@ -94,6 +105,9 @@ pub async fn prepare(
     let address = address(&config.bind)?;
     let issuer = LocalIssuer::new(secret)?;
     let secrets = load_model_keys(directory)?;
+    if config.models == Models::default() {
+        config.models = local_models();
+    }
     fill_default_levels(&mut config.models, &secrets);
     // Credentials from a desktop file/keychain belong to these endpoints only.
     for (_, pair) in config.model_pairs() {
@@ -144,7 +158,7 @@ pub fn load_model_keys(directory: &Path) -> Result<Secrets, LocalError> {
 }
 
 fn fill_default_levels(models: &mut Models, secrets: &Secrets) {
-    if *models != Models::default() {
+    if *models != local_models() {
         return;
     }
     let available = |target: &crate::config::Target| secrets.get(&target.key_env).is_some();
@@ -233,11 +247,12 @@ mod tests {
     }
 
     #[test]
-    fn the_local_template_matches_the_default_auth_and_address() {
+    fn the_local_template_matches_the_default_auth_address_and_models() {
         let file = toml::from_str::<Config>(include_str!("../agentd.local.toml")).unwrap();
         let defaults = configuration(Path::new("nonexistent-agentd-test-dir")).unwrap();
         assert_eq!(file.auth, defaults.auth);
         assert_eq!(file.bind, defaults.bind);
+        assert_eq!(file.models, defaults.models);
     }
 
     #[test]
@@ -255,7 +270,10 @@ mod tests {
         for name in ["TOKENHARBOR_API_KEY", "TOKENROUTER_API_KEY", "GROQ_API_KEY"] {
             let secrets =
                 Secrets::from_map([(name.to_string(), "example".to_string())].into()).unwrap();
-            let mut config = Config::default();
+            let mut config = Config {
+                models: local_models(),
+                ..Config::default()
+            };
             fill_default_levels(&mut config.models, &secrets);
             assert!(config
                 .model_pairs()
