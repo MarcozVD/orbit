@@ -3,6 +3,11 @@ import { Hero } from "./sections/Hero.tsx";
 import { Problem } from "./sections/Problem.tsx";
 import { Shatter } from "./sections/Shatter.tsx";
 import { Inside } from "./sections/Inside.tsx";
+import { Trades } from "./sections/Trades.tsx";
+import { Versus } from "./sections/Versus.tsx";
+import { Plans } from "./sections/Plans.tsx";
+import { Faq } from "./sections/Faq.tsx";
+import { Footer } from "./sections/Footer.tsx";
 
 export function App() {
   return (
@@ -17,9 +22,14 @@ export function App() {
       <main id="contenido">
         <Hero />
         <Problem />
+        <Trades />
         <Shatter />
         <Inside />
+        <Versus />
+        <Plans />
+        <Faq />
       </main>
+      <Footer />
     </>
   );
 }

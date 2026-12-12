@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { asciiMark } from "../lib/orbit-shape.ts";
 import { gsap, prefersReducedMotion } from "../lib/motion.ts";
-import { createParticleMark, hasWebGL } from "../hero/particle-mark.ts";
+import { hasWebGL } from "../lib/webgl.ts";
+import type { ParticleMark } from "../hero/particle-mark.ts";
 
 const WORD = "Orbit".split("");
 
@@ -25,25 +26,20 @@ export function Hero() {
       gsap.from("[data-hero-in]", { y: 18, opacity: 0, duration: 1.1, ease: "expo.out", stagger: 0.07, delay: 0.25 });
       if (!live || !surface) return;
 
-      const mark = createParticleMark(surface, {
-        count: window.innerWidth < 768 ? 2400 : 6500,
-        ink: "#e9eef8",
-        accent: "#7da0ff",
-      });
-      const intro = { v: 0 };
-      gsap.to(intro, { v: 1, duration: 2.8, ease: "expo.out", delay: 0.1, onUpdate: () => mark.assemble(intro.v) });
-
+      // three.js arrives in its own chunk, after the copy has painted.
+      let mark: ParticleMark | null = null;
+      let cancelled = false;
       const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
       const move = (e: PointerEvent) => {
         const r = surface.getBoundingClientRect();
-        mark.pointer({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 });
+        mark?.pointer({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 });
       };
-      const leave = () => mark.pointer(null);
+      const leave = () => mark?.pointer(null);
+      const onResize = () => mark?.resize();
       if (fine) {
         section.addEventListener("pointermove", move);
         section.addEventListener("pointerleave", leave);
       }
-      const onResize = () => mark.resize();
       window.addEventListener("resize", onResize);
 
       // Scroll plays with the mark instead of moving the page (pinned ~2 screens).
@@ -52,17 +48,26 @@ export function Hero() {
         defaults: { ease: "none" },
         scrollTrigger: { trigger: section, start: "top top", end: "+=180%", pin: true, scrub: 0.8, anticipatePin: 1 },
       });
-      tl.to(state, { v: 1, duration: 1, onUpdate: () => mark.progress(state.v) }, 0)
+      tl.to(state, { v: 1, duration: 1, onUpdate: () => mark?.progress(state.v) }, 0)
         .to("[data-letter]", { xPercent: (i: number) => (i - 2) * 140, yPercent: (i: number) => (i % 2 ? -1 : 1) * 30, opacity: 0, filter: "blur(10px)", duration: 0.55, ease: "power2.in" }, 0.05)
         .to("[data-hero-a]", { x: () => -window.innerWidth * 0.25, opacity: 0, duration: 0.35 }, 0)
         .fromTo("[data-hero-b]", { x: () => window.innerWidth * 0.3, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 0.45)
         .to("[data-hero-cue]", { opacity: 0, duration: 0.15 }, 0);
 
+      void import("../hero/particle-mark.ts").then(({ createParticleMark }) => {
+        if (cancelled) return;
+        mark = createParticleMark(surface, { count: window.innerWidth < 768 ? 2400 : 6500, ink: "#e9eef8", accent: "#7da0ff" });
+        mark.progress(state.v);
+        const intro = { v: 0 };
+        gsap.to(intro, { v: 1, duration: 2.8, ease: "expo.out", onUpdate: () => mark?.assemble(intro.v) });
+      });
+
       return () => {
+        cancelled = true;
         section.removeEventListener("pointermove", move);
         section.removeEventListener("pointerleave", leave);
         window.removeEventListener("resize", onResize);
-        mark.dispose();
+        mark?.dispose();
       };
     }, section);
     return () => ctx.revert();

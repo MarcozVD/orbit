@@ -15,41 +15,6 @@ export const steps = [
   },
 ] as const;
 
-export const values = [
-  { title: "Local-first", body: "Tus datos viven en tu equipo. La nube es opcional." },
-  { title: "Voz y texto", body: "Habla y el asistente actúa; o escribe, si prefieres." },
-  { title: "Con reglas del oficio", body: "Festivos, vacancia, términos y su cálculo a la vista." },
-  { title: "Con agentes, si los usas", body: "Cualquier orquestador reporta avance en su apartado." },
-] as const;
-
-export const differentials = [
-  {
-    title: "Habla y se hace",
-    body: "Dictas “entrega de Cálculo para el viernes” y aparece el ítem, con su bloque de estudio y su recordatorio.",
-    icon: "mic" as const,
-  },
-  {
-    title: "Flujos que aprende",
-    body: "Le enseñas una vez la cadena que repites —buscar el proceso, crear la actuación, calcular el plazo— y la guarda como flujo.",
-    icon: "flow" as const,
-  },
-  {
-    title: "Módulos por oficio",
-    body: "Cada sección es un tablero: pones el calendario junto al kanban, el chat junto a los vencimientos.",
-    icon: "layout" as const,
-  },
-  {
-    title: "Tus agentes, a la vista",
-    body: "Si trabajas con agentes de IA, ves su avance, sus preguntas y sus aprobaciones sin abrir una terminal.",
-    icon: "plug" as const,
-  },
-  {
-    title: "Todo local",
-    body: "Sin cuenta obligatoria y sin depender de la nube. Si conectas un modelo, la app te avisa cuando lo usa.",
-    icon: "lock" as const,
-  },
-] as const;
-
 /** The trades that exist today (crates/store/data/profiles.json). Persona: "por ahora 4, para más profesiones". */
 export const trades = [
   {
