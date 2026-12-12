@@ -1,4 +1,5 @@
 import type { ItemKind } from "@orbit/shared";
+import { reminderWindowProblem } from "../assistant/reminder-window.ts";
 
 /**
  * The five agents of Orbit's assistant (T52 agentd, D87) as the person sees them: who each one is, the
@@ -99,6 +100,8 @@ export interface ProposedItem {
   due_date: string | null;
   starts_at: string | null;
   ends_at: string | null;
+  /** Known before confirming: why this one cannot be created as proposed (it starts unchecked). */
+  problem?: string | null;
 }
 
 export type RunPhase = "idle" | "running" | "proposal" | "done" | "discarded" | "failed";
@@ -254,18 +257,34 @@ export function chainFrom(agent: AgentSnapshot, words: number, discarded: boolea
   if (agent.status === "running") return run;
   const done = run.steps.map((s) => (s.state === "working" ? { ...s, state: "done" as const } : s));
   const totals = agent.result ? { tokens: safeCount(agent.result.tokens_in) + safeCount(agent.result.tokens_out), ms: safeCount(agent.result.ms) } : null;
-  if (agent.proposal) {
-    const { items, skipped } = proposalFrom(agent.proposal.actions);
-    if (items.length) return { ...run, steps: done, totals, phase: "proposal", proposal: items, skipped };
+  const applied = new Set(agent.outcomes.filter((o) => o.status === "applied").map((o) => o.index));
+  const all = agent.proposal ? proposalFrom(agent.proposal.actions) : null;
+  const note = outcomeNote(all?.items ?? [], agent.outcomes, applied.size);
+  if (agent.proposal && all) {
+    // After a partial write only what is left stays proposed: retrying never duplicates.
+    const remaining = all.items.filter((i) => !applied.has(i.index));
+    if (remaining.length) return { ...run, steps: done, totals, phase: "proposal", proposal: remaining, skipped: all.skipped, created: applied.size, outcomeError: note };
   }
-  if (agent.outcomes.length) {
-    const created = agent.outcomes.filter((o) => o.status === "applied").length;
-    const failed = agent.outcomes.find((o) => o.status === "failed");
-    return { ...run, steps: done, totals, phase: "done", created, outcomeError: failed ? `Se crearon ${created} de ${agent.outcomes.length}. ${failed.error ?? ""}`.trim() : null };
-  }
+  if (agent.outcomes.length) return { ...run, steps: done, totals, phase: "done", created: applied.size, outcomeError: note };
   if (discarded) return { ...run, steps: done, totals, phase: "discarded" };
   if (agent.status === "cancelled") return idleRun();
   return { ...run, steps: done, totals, phase: "done" };
+}
+
+const lowerFirst = (text: string) => (text ? text[0].toLowerCase() + text.slice(1) : text);
+
+/** "Creé 3 de 4: «X» no se creó porque …" — which one failed and why, or `null` when none failed. */
+export function outcomeNote(items: ProposedItem[], outcomes: AgentSnapshot["outcomes"], created: number): string | null {
+  const failed = outcomes.filter((o) => o.status !== "applied");
+  if (failed.length === 0) return null;
+  const why = failed
+    .map((o) => {
+      const title = items.find((i) => i.index === o.index)?.title ?? "una propuesta";
+      const reason = o.status === "skipped" ? "se detuvo antes de llegar a ella" : lowerFirst((o.error ?? "falló").replace(/\.$/, ""));
+      return `«${title}» no se creó porque ${reason}`;
+    })
+    .join("; ");
+  return `Creé ${created} de ${created + failed.length}: ${why}.`;
 }
 
 /** Pasted text that looks like a document rather than a request: long, or several lines. */
@@ -291,7 +310,7 @@ const instant = (v: unknown): string | null => (typeof v === "string" && ISO_TIM
  * person can confirm. Everything is validated here before it can become a write (L4.2): unknown tools,
  * missing titles and malformed dates are dropped and counted, never guessed.
  */
-export function proposalFrom(actions: unknown[]): { items: ProposedItem[]; skipped: number } {
+export function proposalFrom(actions: unknown[], now: Date = new Date()): { items: ProposedItem[]; skipped: number } {
   const items: ProposedItem[] = [];
   let skipped = 0;
   for (const [index, raw] of (Array.isArray(actions) ? actions : []).entries()) {
@@ -310,7 +329,7 @@ export function proposalFrom(actions: unknown[]): { items: ProposedItem[]; skipp
       if (starts && ends && Date.parse(ends) > Date.parse(starts)) item = { kind: "time_block", title, due_date: null, starts_at: starts, ends_at: ends };
     } else if (title && args && tool === "schedule_reminder") {
       const at = instant(args.at);
-      if (at) item = { kind: "reminder", title, due_date: null, starts_at: at, ends_at: null };
+      if (at) item = { kind: "reminder", title, due_date: null, starts_at: at, ends_at: null, problem: reminderWindowProblem(new Date(at), now) };
     }
     if (item && items.length < MAX_ITEMS) items.push({ ...item, id: `p${index}`, index });
     else skipped += 1;

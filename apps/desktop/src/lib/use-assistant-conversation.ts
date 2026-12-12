@@ -41,6 +41,7 @@ export function useAssistantConversation(options: ConversationOptions) {
   const [agentPrompt, setAgentPrompt] = useState<string | null>(null);
   const [proposal, setProposal] = useState<AgentResult | null>(null);
   const pendingProposal = useRef<{ profileId: string; result: AgentResult } | null>(null);
+  const appliedIndexes = useRef<number[]>([]);
   const application = useRef<AbortController | null>(null);
   const [applying, setApplying] = useState(false);
   const [actionOutcomes, setActionOutcomes] = useState<AgentActionOutcome[]>([]);
@@ -105,6 +106,7 @@ export function useAssistantConversation(options: ConversationOptions) {
       if (request) {
         const result = await agent.run(request);
         if (turn.current === current && result && result.actions.length > 0) {
+          appliedIndexes.current = [];
           pendingProposal.current = { profileId, result };
           setProposal(result);
         }
@@ -153,16 +155,25 @@ export function useAssistantConversation(options: ConversationOptions) {
       || previousProfile.current !== profileId || application.current || turn.current) {
       throw new Error("La propuesta ya no está disponible.");
     }
-    const actions = prepareAgentActions(pending.result.actions, selection, {
+    // What was already created for this proposal is never sent again (T56: retry only what failed).
+    const applied = new Set(appliedIndexes.current);
+    const fresh = selection.filter((edit) => !applied.has(edit.index));
+    if (fresh.length === 0) throw new Error("Eso ya se creó.");
+    const actions = prepareAgentActions(pending.result.actions, fresh, {
       spaces: options.spaces ?? [], projects: options.projects ?? [], ruleIds: options.ruleIds ?? [],
     });
     const controller = new AbortController();
     application.current = controller;
-    discard();
     setApplying(true);
     try {
       const outcomes = await applyAgentActions(actions, options.api, options.now ?? (() => new Date()), controller.signal);
-      if (previousProfile.current === profileId) setActionOutcomes(outcomes);
+      for (const outcome of outcomes) if (outcome.status === "applied") appliedIndexes.current.push(outcome.index);
+      if (previousProfile.current === profileId) {
+        setActionOutcomes((previous) => [...previous.filter((old) => !outcomes.some((o) => o.index === old.index)), ...outcomes]);
+      }
+      // Everything chosen went through: the proposal is settled. Otherwise it stays open so the
+      // person can retry only what failed, without duplicating what was created.
+      if (outcomes.every((outcome) => outcome.status === "applied")) discard();
       return outcomes;
     } finally {
       application.current = null;

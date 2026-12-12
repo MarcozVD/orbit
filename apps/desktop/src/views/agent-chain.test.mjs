@@ -1,7 +1,7 @@
 /** T56: the five agents' chain, the proposal from the planner and the honest failures. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, chainFrom, failureFor, failureFromMessage, handoffTo, isDocument, proposalFrom, SAMPLE_DOCUMENT, startRun } from "./agent-chain.ts";
+import { applyEvent, chainFrom, failureFor, failureFromMessage, outcomeNote, handoffTo, isDocument, proposalFrom, SAMPLE_DOCUMENT, startRun } from "./agent-chain.ts";
 import { demoScenario, simulatedEvents } from "./agent-demo.ts";
 
 const play = (scenario) => simulatedEvents(scenario, new Date(2026, 11, 11)).reduce((run, [, event]) => applyEvent(run, event), startRun(SAMPLE_DOCUMENT, true));
@@ -105,7 +105,7 @@ test("the real chain (T55 agent state) maps to the view: running, proposal with 
   const partial = chainFrom(snapshot({ status: "done", outcomes: [{ index: 1, status: "applied" }, { index: 2, status: "failed", error: "Sin espacio" }] }), 40, false);
   assert.equal(partial.phase, "done");
   assert.equal(partial.created, 1);
-  assert.match(partial.outcomeError, /1 de 2.*Sin espacio/);
+  assert.match(partial.outcomeError, /^Creé 1 de 2: .*no se creó porque sin espacio\.$/);
   assert.equal(chainFrom(snapshot({ status: "done" }), 40, true).phase, "discarded");
 });
 
@@ -130,4 +130,38 @@ test("the scripted demonstration only exists in development and only when asked 
   assert.equal(demoScenario(true, { getItem: () => null }), null, "development without the key runs the real chain");
   assert.equal(demoScenario(true, storage), "quota");
   assert.equal(demoScenario(true, { getItem: () => "otra" }), null);
+});
+
+test("'se creó 3 de 4': the view names the one that failed and why, and only it stays to retry", () => {
+  const actions = [
+    { herramienta: "create_item", argumentos: { title: "Contestar", space_id: "perfil-activo" } },
+    { herramienta: "create_item", argumentos: { title: "Pruebas", space_id: "perfil-activo" } },
+    { herramienta: "schedule_block", argumentos: { title: "Audiencia", starts_at: "2027-01-21T09:00:00-05:00", ends_at: "2027-01-21T11:00:00-05:00" } },
+    { herramienta: "schedule_reminder", argumentos: { title: "Recordar la audiencia", at: "2027-01-20T09:00:00-05:00" } },
+  ];
+  const outcomes = [
+    { index: 0, status: "applied" }, { index: 1, status: "applied" }, { index: 2, status: "applied" },
+    { index: 3, status: "failed", error: "Puedo programar recordatorios hasta un mes adelante." },
+  ];
+  const run = chainFrom(snapshot({ status: "done", proposal: { request_id: "r", actions }, outcomes }), 80, false);
+  assert.equal(run.phase, "proposal", "the proposal stays open with what is left");
+  assert.deepEqual(run.proposal.map((p) => p.title), ["Recordar la audiencia"], "what was created is not offered again");
+  assert.equal(run.created, 3);
+  assert.equal(run.outcomeError, "Creé 3 de 4: «Recordar la audiencia» no se creó porque puedo programar recordatorios hasta un mes adelante.");
+  // Once everything went through, the conversation settles the proposal (no proposal left).
+  const settled = chainFrom(snapshot({ status: "done", outcomes: outcomes.map((o) => ({ index: o.index, status: "applied" })) }), 80, false);
+  assert.deepEqual([settled.phase, settled.created, settled.outcomeError], ["done", 4, null]);
+  assert.equal(outcomeNote([], [{ index: 0, status: "applied" }], 1), null);
+});
+
+test("a reminder that cannot be scheduled is flagged before confirming (and starts unchecked)", () => {
+  const now = new Date("2026-12-11T10:00:00-05:00");
+  const { items } = proposalFrom([
+    { herramienta: "schedule_reminder", argumentos: { title: "Lejos", at: "2027-01-20T09:00:00-05:00" } },
+    { herramienta: "schedule_reminder", argumentos: { title: "Cerca", at: "2026-12-20T09:00:00-05:00" } },
+    { herramienta: "schedule_reminder", argumentos: { title: "Pasado", at: "2026-12-01T09:00:00-05:00" } },
+  ], now);
+  assert.match(items[0].problem, /hasta un mes adelante/);
+  assert.equal(items[1].problem, null);
+  assert.match(items[2].problem, /ya pasó/);
 });

@@ -150,7 +150,9 @@ export function ProposalCard({ run, doc }: { run: ChainRun; doc: DocumentRun }) 
   const card = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState(false);
   const [items, setItems] = useState(run.proposal);
-  const [chosen, setChosen] = useState<Set<string>>(() => new Set(run.proposal.map((p) => p.id)));
+  // What cannot be created as proposed (a reminder too far ahead…) starts unchecked, with the reason.
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(run.proposal.filter((p) => !p.problem).map((p) => p.id)));
+  const retry = run.created > 0;
   const [error, setError] = useState<string | null>(null);
   const picked = items.filter((i) => chosen.has(i.id) && i.title.trim());
   const saving = doc.applying;
@@ -174,7 +176,8 @@ export function ProposalCard({ run, doc }: { run: ChainRun; doc: DocumentRun }) 
   return (
     <Arrive watch="proposal" className="rounded-card border border-foreground/20 bg-surface-2 p-3 relief">
       <section ref={card} tabIndex={-1} aria-label="Propuesta de los agentes" data-testid="agent-proposal" className="outline-none">
-        <h3 className="text-[14px] font-semibold">¿Crear {items.length === 1 ? "esto" : `estos ${items.length}`}?</h3>
+        {run.outcomeError ? <p role="alert" className="mb-2 text-[12px] leading-snug text-danger">{run.outcomeError}</p> : null}
+        <h3 className="text-[14px] font-semibold">{retry ? (items.length === 1 ? "¿Reintentar este?" : `¿Reintentar estos ${items.length}?`) : `¿Crear ${items.length === 1 ? "esto" : `estos ${items.length}`}?`}</h3>
         {run.simulated ? <p className="mt-1 text-[11px] text-muted-foreground">Ejemplo de desarrollo: no viene de tu documento y no se puede crear.</p> : null}
         <ul className="mt-2.5 space-y-1.5">
           {items.map((item) => (
@@ -194,6 +197,7 @@ export function ProposalCard({ run, doc }: { run: ChainRun; doc: DocumentRun }) 
                   <span className="block text-[13px] leading-snug">{item.title}</span>
                 )}
                 <span className="mt-0.5 block text-[11px] text-muted-foreground">{KIND_LABEL[item.kind] ?? "Elemento"} · {when(item)}</span>
+                {item.problem ? <span className="mt-0.5 block text-[11px] text-warn">{item.problem}</span> : null}
               </span>
             </li>
           ))}
@@ -202,7 +206,7 @@ export function ProposalCard({ run, doc }: { run: ChainRun; doc: DocumentRun }) 
         {error ? <p role="alert" className="mt-2 text-[12px] text-danger">{error}</p> : null}
         <div className="mt-3 flex flex-wrap gap-1.5">
           <Button size="sm" onClick={() => void confirm()} disabled={saving || run.simulated || picked.length === 0} data-testid="proposal-confirm">
-            <Check /> {saving ? "Creando…" : `Crear ${picked.length}`}
+            <Check /> {saving ? "Creando…" : `${retry ? "Reintentar" : "Crear"} ${picked.length}`}
           </Button>
           <Button size="sm" variant="outline" onClick={() => setEditing((v) => !v)} aria-pressed={editing} disabled={saving}>
             <PenLine /> {editing ? "Listo" : "Editar"}
