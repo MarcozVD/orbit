@@ -8,7 +8,7 @@
 ## Antes de darle a grabar
 
 - [ ] Una sola instancia de Orbit abierta (C19, H105): dos comparten `%LOCALAPPDATA%\app.orbit.desktop\EBWebView` y la segunda no abre.
-- [ ] `pnpm demo` (seed + API `127.0.0.1:8765` + app Tauri con `ORBIT_DEMO=1`). El seed ya calcula el recurso Pérez relativo a hoy (H100).
+- [ ] `pnpm demo` (seed + API `127.0.0.1:8765` + app Tauri con `ORBIT_DEMO=1`). **La primera vez compila el escritorio**: lanzarlo con ≥20 min de margen. El seed calcula el recurso Pérez relativo a hoy (H100, tapado).
 - [ ] Claves de modelo en `%USERPROFILE%\.config\orbit\agentd.env` o Groq en Configuración; el indicador del asistente debe decir conectado. Nunca mostrar la clave ni ese archivo en cámara.
 - [ ] El aviso del paso 4 se dispara con el gancho de demo (H72), porque el seed vence el **lunes 14** y el motor solo avisa a **hoy/mañana**. Con `pnpm demo` ya existe la ruta:
       `$t = (Get-Content .\data\api.token -Raw).Trim()`
