@@ -341,6 +341,9 @@ export function AssistantConversation({
       <ol className="space-y-5" aria-live="polite">
         {assistant.turns.map((turn) => <DoneTurn key={turn.id} turn={turn} />)}
         <LiveTurnView />
+        {assistant.agent?.documentNotice ? (
+          <li className="text-xs text-muted-foreground" data-testid="document-notice">{assistant.agent.documentNotice}</li>
+        ) : null}
       </ol>
     );
 
