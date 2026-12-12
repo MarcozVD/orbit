@@ -514,3 +514,73 @@ async fn a_used_up_daily_quota_answers_once_with_an_honest_message() {
     assert!(message.contains("cupo de hoy"), "{message}");
     assert!(message.contains("Configuración"), "{message}");
 }
+
+/// H12: the webview holds the token that spends the provider quota, so a loop of chat calls is
+/// cut off after the local window, with `Retry-After` and an honest message. Other routes keep
+/// their own pace.
+#[tokio::test]
+async fn a_loop_of_chat_requests_is_cut_off_after_the_local_limit() {
+    let app = router(state(Arc::new(FakeProvider::new(true, true))));
+    let chat =
+        || Body::from(json!({ "messages": [{ "role": "user", "content": "hola" }] }).to_string());
+
+    for call in 0..30 {
+        let response = app
+            .clone()
+            .oneshot(post("/api/assistant/chat", Some(TOKEN), chat()))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK, "call {call}");
+    }
+
+    let response = app
+        .clone()
+        .oneshot(post("/api/assistant/chat", Some(TOKEN), chat()))
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    let retry = response
+        .headers()
+        .get("retry-after")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+        .expect("a numeric Retry-After");
+    assert!((1..=60).contains(&retry), "{retry}");
+    let body = json_body(response).await;
+    let message = body["error"].as_str().expect("error");
+    assert!(message.contains("Demasiadas solicitudes"), "{message}");
+
+    let status = app
+        .oneshot(get("/api/assistant/status", Some(TOKEN)))
+        .await
+        .expect("response");
+    assert_eq!(
+        status.status(),
+        StatusCode::OK,
+        "another route keeps its window"
+    );
+}
+
+/// The guard runs first: a wrong token never spends the person's pace (H12 + L4.4).
+#[tokio::test]
+async fn rejected_tokens_do_not_consume_the_local_pace() {
+    let app = router(state(Arc::new(FakeProvider::new(true, true))));
+    let chat =
+        || Body::from(json!({ "messages": [{ "role": "user", "content": "hola" }] }).to_string());
+    let wrong = "wrong-token-0123456789";
+
+    for _ in 0..40 {
+        let response = app
+            .clone()
+            .oneshot(post("/api/assistant/chat", Some(wrong), chat()))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    let response = app
+        .oneshot(post("/api/assistant/chat", Some(TOKEN), chat()))
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::OK);
+}
