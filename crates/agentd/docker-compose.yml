@@ -1,0 +1,34 @@
+# agentd on the person's VPS (D77, D78). Only loopback is published: put a reverse proxy with
+# TLS in front. Keys come from `.env` (never committed); the JWT public key is mounted read-only.
+services:
+  agentd:
+    build:
+      context: ../..
+      dockerfile: crates/agentd/Dockerfile
+    image: orbit-agentd:local
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:8787:8787"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./agentd.toml:/etc/agentd/agentd.toml:ro
+      - ./prompts:/etc/agentd/prompts:ro
+      - ./rules:/etc/agentd/rules:ro
+      - ./jwt-public.pem:/etc/orbit/jwt-public.pem:ro
+      - agentd-records:/var/lib/agentd
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  agentd-records:

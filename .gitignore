@@ -18,6 +18,11 @@ dist-ssr/
 # --- Rust ---
 target/
 
+# --- agentd (server) ---
+# The real configuration and key material live on the server, never in the repo.
+crates/agentd/agentd.toml
+crates/agentd/*.pem
+
 # --- Tauri ---
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
