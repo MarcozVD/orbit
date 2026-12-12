@@ -1,5 +1,6 @@
 import type { Actor, Item } from "@orbit/shared";
 import type { OrbitEvent } from "../api/types.ts";
+import { cardMessage } from "./quiet.ts";
 
 export type NoticeKind = "success" | "error" | "info" | "action";
 
@@ -107,11 +108,12 @@ export function noticeFor(event: OrbitEvent, view: ViewContext, copy: NoticeText
       const proposed = record(notice.proposed_block);
       const urgent = kind === "deadline_soon" || kind === "calendar_clash";
       const needsAnswer = proposed !== null || kind === "pending_question" || kind === "pending_approval";
+      const message = text(notice.message);
       return {
         key: text(notice.id) ?? key,
         kind: urgent ? "error" : needsAnswer ? "action" : "info",
         title: copy.noticeSent,
-        description: text(notice.message),
+        description: message && proposed ? cardMessage(message) : message,
         target: needsAnswer ? "inbox" : "today",
         actionLabel: needsAnswer ? copy.answer : copy.view,
         persistent: needsAnswer,

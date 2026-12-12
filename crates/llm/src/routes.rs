@@ -17,7 +17,6 @@ use serde_json::{json, Value};
 use crate::config::{Limits, ProviderConfig, ProviderKind};
 use crate::error::LlmError;
 use crate::provider::{AudioInput, ChatRequest};
-use crate::secrets;
 use crate::LlmState;
 
 /// `Content-Type` used when the webview does not send one.
@@ -153,7 +152,10 @@ pub(crate) async fn chat(
 
     let tools = match body.get("tools") {
         None | Some(Value::Null) => None,
-        Some(Value::Array(_)) => Some(body["tools"].clone()),
+        Some(Value::Array(tools)) if state.config().tool_calls && !tools.is_empty() => {
+            Some(Value::Array(tools.clone()))
+        }
+        Some(Value::Array(_)) => None,
         Some(_) => {
             return Err(LlmError::BadRequest(
                 "El campo 'tools' debe ser un arreglo.".to_string(),
@@ -268,7 +270,7 @@ pub(crate) async fn status(State(state): State<LlmState>) -> Json<Value> {
     let config = state.config();
     let provider = state.provider();
     let has_key = provider.has_key();
-    let mut view = config.public(has_key, secrets::key_hint(config.kind));
+    let mut view = config.public(has_key, state.key_hint(config.kind));
     view["connected"] = json!(has_key);
     view["model"] = json!(config.model);
     Json(view)
@@ -307,7 +309,7 @@ pub(crate) async fn test(State(state): State<LlmState>) -> Result<Json<Value>, L
         Err(error) => return Err(error),
     };
 
-    let config = state.set_tool_calls(tool_calls);
+    let config = state.set_tool_calls(&provider, tool_calls)?;
     Ok(Json(json!({
         "connected": true,
         "model": config.model,
@@ -334,7 +336,7 @@ pub(crate) struct ConfigBody {
 pub(crate) async fn config_get(State(state): State<LlmState>) -> Json<Value> {
     let config = state.config();
     let has_key = state.provider().has_key();
-    Json(config.public(has_key, secrets::key_hint(config.kind)))
+    Json(config.public(has_key, state.key_hint(config.kind)))
 }
 
 /// `PUT /api/assistant/config` — validated save. Changing the model resets the tool-support
@@ -375,7 +377,7 @@ pub(crate) async fn config_put(
     };
     let saved = state.apply(config)?;
     let has_key = state.provider().has_key();
-    Ok(Json(saved.public(has_key, secrets::key_hint(saved.kind))))
+    Ok(Json(saved.public(has_key, state.key_hint(saved.kind))))
 }
 
 /// Body of `POST /api/assistant/key` — the only place a key arrives, and it goes to the keychain.
@@ -392,7 +394,7 @@ pub(crate) async fn key_save(
 ) -> Result<Json<Value>, LlmError> {
     let config = state.save_key(&body.key)?;
     let has_key = state.provider().has_key();
-    Ok(Json(config.public(has_key, secrets::key_hint(config.kind))))
+    Ok(Json(config.public(has_key, state.key_hint(config.kind))))
 }
 
 /// `DELETE /api/assistant/key` — forgets the key of the current provider.

@@ -272,7 +272,7 @@ export function createRateLimitedProvider(options: RateLimitOptions): ChatProvid
     for (let tryIndex = 0; tryIndex < maxAttempts; tryIndex += 1) {
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
       try {
-        const message = await provider.chat(input);
+        const message = await provider.chat(input, signal);
         recordOutput(message, now());
         if (limits.tokensPerDay !== undefined) {
           const spentToday = options.dailyUsage?.read() ?? dayTokens;

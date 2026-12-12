@@ -69,6 +69,7 @@ pub struct LlmState {
     settings: Arc<RwLock<Settings>>,
     /// Where the JSON config lives; `None` means the platform path at save time.
     config_path: Option<PathBuf>,
+    use_system_credentials: bool,
 }
 
 impl LlmState {
@@ -89,6 +90,7 @@ impl LlmState {
             token: validate_token(token.into())?,
             settings: Arc::new(RwLock::new(Settings { config, provider })),
             config_path: None,
+            use_system_credentials: false,
         })
     }
 
@@ -112,6 +114,7 @@ impl LlmState {
                 config,
             })),
             config_path: Some(path),
+            use_system_credentials: true,
         })
     }
 
@@ -150,6 +153,14 @@ impl LlmState {
             .unwrap_or_else(|_| Arc::new(NoModelProvider))
     }
 
+    fn key_hint(&self, kind: ProviderKind) -> Option<String> {
+        if self.use_system_credentials {
+            secrets::key_hint(kind)
+        } else {
+            None
+        }
+    }
+
     /// Saves the configuration (validated by the route), rebuilds the provider and persists it.
     /// The key is not part of the config: it is already in the keychain.
     pub fn apply(&self, config: ProviderConfig) -> Result<ProviderConfig, LlmError> {
@@ -157,7 +168,7 @@ impl LlmState {
         let previous = self.config();
         let host_changed = crate::provider::base_host(&previous.base_url)
             != crate::provider::base_host(&config.base_url);
-        if host_changed {
+        if self.use_system_credentials && host_changed {
             // A key belongs to the service it was given for. Moving the base URL to another host
             // must not hand that key (keychain or `.env`) to the new one: it is forgotten and the
             // person types it again (T43 security review).
@@ -165,14 +176,14 @@ impl LlmState {
         }
         let provider = if host_changed {
             Arc::new(NoModelProvider)
+        } else if !self.use_system_credentials {
+            self.provider()
         } else {
             provider_for(&config)?
         };
-        let path = self
-            .config_path
-            .clone()
-            .unwrap_or_else(config::default_path);
-        config::save(&path, &config)?;
+        if let Some(path) = &self.config_path {
+            config::save(path, &config)?;
+        }
         *self.settings.write().map_err(|_| LlmError::Config)? = Settings {
             config: config.clone(),
             provider,
@@ -188,6 +199,9 @@ impl LlmState {
                 "La clave del modelo no puede estar vacía.".to_string(),
             ));
         }
+        if !self.use_system_credentials {
+            return Err(LlmError::Keychain);
+        }
         let config = self.config();
         secrets::store_key(config.kind, key)?;
         let provider = provider_for(&config)?;
@@ -200,6 +214,9 @@ impl LlmState {
 
     /// Forgets the key of the current provider (T43). A missing entry is not an error.
     pub fn forget_key(&self) -> Result<ProviderConfig, LlmError> {
+        if !self.use_system_credentials {
+            return Err(LlmError::Keychain);
+        }
         let config = self.config();
         secrets::delete_key(config.kind)?;
         let provider = provider_for(&config)?;
@@ -211,20 +228,24 @@ impl LlmState {
     }
 
     /// Records the result of a connection test (tool support) without touching the key.
-    pub fn set_tool_calls(&self, supported: bool) -> ProviderConfig {
-        let mut config = self.config();
+    fn set_tool_calls(
+        &self,
+        tested: &Arc<dyn LlmProvider>,
+        supported: bool,
+    ) -> Result<ProviderConfig, LlmError> {
+        let mut settings = self.settings.write().map_err(|_| LlmError::Config)?;
+        if !Arc::ptr_eq(tested, &settings.provider) {
+            return Err(LlmError::BadRequest(
+                "El proveedor cambió durante la prueba. Vuelve a probar la conexión.".into(),
+            ));
+        }
+        let mut config = settings.config.clone();
         config.tool_calls = supported;
-        if let Ok(mut settings) = self.settings.write() {
-            settings.config = config.clone();
+        if let Some(path) = &self.config_path {
+            config::save(path, &config)?;
         }
-        if let Some(path) = self
-            .config_path
-            .clone()
-            .or_else(|| Some(config::default_path()))
-        {
-            let _ = config::save(&path, &config);
-        }
-        config
+        settings.config = config.clone();
+        Ok(config)
     }
 }
 
@@ -255,7 +276,7 @@ fn provider_for(config: &ProviderConfig) -> Result<Arc<dyn LlmProvider>, LlmErro
                 key,
                 config.base_url.clone(),
                 config.model.clone(),
-                DEFAULT_TRANSCRIBE_MODEL,
+                transcription_model(config, std::env::var("ORBIT_LLM_TRANSCRIBE_MODEL").ok()),
             )?
             .with_fallback(config.fallback_model.clone()),
         )),
@@ -266,6 +287,23 @@ fn provider_for(config: &ProviderConfig) -> Result<Arc<dyn LlmProvider>, LlmErro
             config.fallback_model.clone(),
         ))),
     }
+}
+
+fn transcription_model(config: &ProviderConfig, configured: Option<String>) -> String {
+    if let Some(model) = configured
+        .map(|model| model.trim().to_owned())
+        .filter(|model| {
+            !model.is_empty() && model.len() <= 120 && !model.chars().any(char::is_control)
+        })
+    {
+        return model;
+    }
+    if config.kind == ProviderKind::OpenAi
+        && crate::provider::base_host(&config.base_url).as_deref() == Some("api.openai.com")
+    {
+        return "gpt-transcribe".into();
+    }
+    DEFAULT_TRANSCRIBE_MODEL.into()
 }
 
 /// Mounts the assistant routes on a fresh [`Router`].
@@ -326,5 +364,27 @@ mod tests {
         let state = LlmState::new("a".repeat(MIN_TOKEN_BYTES), "model", provider()).expect("state");
         assert_eq!(state.config().model, "model");
         assert!(!state.provider().has_key());
+    }
+
+    #[test]
+    fn transcription_model_matches_the_endpoint_and_accepts_an_override() {
+        let groq = ProviderConfig::default();
+        let openai = ProviderConfig::for_kind(ProviderKind::OpenAi);
+        assert_eq!(transcription_model(&groq, None), DEFAULT_TRANSCRIBE_MODEL);
+        assert_eq!(transcription_model(&openai, None), "gpt-transcribe");
+        assert_eq!(
+            transcription_model(&openai, Some(" another-model ".into())),
+            "another-model"
+        );
+    }
+
+    #[test]
+    fn an_explicit_provider_never_has_access_to_the_system_credentials() {
+        let state = LlmState::new("a".repeat(MIN_TOKEN_BYTES), "model", provider()).expect("state");
+        assert!(matches!(
+            state.save_key("fictitious-test-key"),
+            Err(LlmError::Keychain)
+        ));
+        assert!(matches!(state.forget_key(), Err(LlmError::Keychain)));
     }
 }

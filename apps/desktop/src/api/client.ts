@@ -146,6 +146,7 @@ export function createClient(config: ApiConfig, fetchImpl: Fetch = (...args) => 
     createItem: async (input: CreateItem) => (await request<{ item: Item }>("POST", "/api/items", input)).item,
     updateItem: async (id: string, patch: UpdateItem) =>
       (await request<{ item: Item }>("PATCH", `/api/items/${encodeURIComponent(id)}`, patch)).item,
+    deleteItem: (id: string) => request<void>("DELETE", `/api/items/${encodeURIComponent(id)}`),
     moveItem: async (id: string, status: ItemStatus, order?: number) =>
       (await request<{ item: Item }>("POST", `/api/items/${encodeURIComponent(id)}/move`, { status, order })).item,
     listSpaces: async (profileId?: string) =>
