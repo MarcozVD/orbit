@@ -192,7 +192,8 @@ export function AssistantConversation({
   const recording = assistant.voice.state === "recording";
   const transcribing = assistant.voice.state === "transcribing";
   const dictating = assistant.voice.mode === "dictate";
-  const blocked = !assistant.submit || Boolean(assistant.unavailable);
+  const blocked = !assistant.submit;
+  const voiceBlocked = blocked || Boolean(assistant.unavailable);
   // The assistant cannot take another turn while it works or speaks (T49 rules); say why instead of
   // leaving a dead button (T50 Q25: writing, talking and the microphone used to block each other).
   const busyReason = doc.applying
@@ -356,7 +357,7 @@ export function AssistantConversation({
                 setValue(s.prompt);
                 textarea.current?.focus();
               }}
-              disabled={blocked || assistant.thinking}
+              disabled={voiceBlocked || assistant.thinking}
               className={cn(
                 "flex cursor-pointer items-center gap-2 rounded-control border border-border bg-surface-2 text-left text-[13px] text-foreground relief transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50",
                 hero ? "px-3 py-1.5" : "w-full px-3 py-2",
@@ -439,7 +440,7 @@ export function AssistantConversation({
             variant={dictating && mine ? "secondary" : "ghost"}
             size="icon-sm"
             onClick={() => (dictating && recording ? assistant.voice.stop() : startVoice("dictate"))}
-            disabled={blocked || transcribing}
+            disabled={voiceBlocked || transcribing}
             aria-pressed={dictating && mine}
             aria-label={dictating && recording ? "Terminar dictado" : "Dictar"}
             title={dictating && recording ? "Terminar dictado (no se envía)" : "Dictar: el texto aparece aquí y tú decides cuándo enviar"}
@@ -451,7 +452,7 @@ export function AssistantConversation({
             variant="ghost"
             size={hero ? "sm" : "icon-sm"}
             onClick={() => startVoice("talk")}
-            disabled={blocked || transcribing || (dictating && recording)}
+            disabled={voiceBlocked || transcribing || (dictating && recording)}
             aria-label="Hablar con el asistente"
             title="Hablar: conversación por voz, el asistente te responde"
             data-testid={variant === "panel" ? "assistant-talk-start" : `assistant-talk-start-${variant}`}

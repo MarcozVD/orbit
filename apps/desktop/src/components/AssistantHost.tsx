@@ -177,7 +177,7 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
   const view = useMemo<AssistantView>(
     () => ({
       thinking: convo.status === "running",
-      unavailable: connected === false ? "Asistente sin conectar · configúralo en Configuración" : undefined,
+      unavailable: connected === false ? "Chat sin conectar · configúralo en Configuración" : undefined,
       onSubmit: (text) => void convo.submit(text),
       submit: convo.submit,
       submitAttachment: convo.submitAttachment,

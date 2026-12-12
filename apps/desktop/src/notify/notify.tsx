@@ -59,6 +59,7 @@ export const notify = {
   clear() {
     visible.length = 0;
     sileo.clear();
+    listeners.forEach((fn) => fn(""));
   },
 };
 
