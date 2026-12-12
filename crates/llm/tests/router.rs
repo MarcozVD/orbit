@@ -523,8 +523,9 @@ async fn a_loop_of_chat_requests_is_cut_off_after_the_local_limit() {
     let app = router(state(Arc::new(FakeProvider::new(true, true))));
     let chat =
         || Body::from(json!({ "messages": [{ "role": "user", "content": "hola" }] }).to_string());
+    let limit = 120;
 
-    for call in 0..30 {
+    for call in 0..limit {
         let response = app
             .clone()
             .oneshot(post("/api/assistant/chat", Some(TOKEN), chat()))
@@ -559,6 +560,34 @@ async fn a_loop_of_chat_requests_is_cut_off_after_the_local_limit() {
         StatusCode::OK,
         "another route keeps its window"
     );
+}
+
+/// P2 of #68: the real use must never hit the local limit. One minute of live dictation (a
+/// chunk every 1.5 s = 40 uploads) and two demo runs back to back (step 3 + step 5 twice, ~40
+/// chat turns) pass; the take would abort on the first 429.
+#[tokio::test]
+async fn live_dictation_and_two_demo_runs_are_never_limited() {
+    let app = router(state(Arc::new(FakeProvider::new(true, true))));
+    let chat =
+        || Body::from(json!({ "messages": [{ "role": "user", "content": "hola" }] }).to_string());
+    let audio = || Body::from(vec![0u8; 1_024]);
+
+    for chunk in 0..40 {
+        let response = app
+            .clone()
+            .oneshot(post("/api/assistant/transcribe", Some(TOKEN), audio()))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK, "dictation chunk {chunk}");
+    }
+    for turn in 0..40 {
+        let response = app
+            .clone()
+            .oneshot(post("/api/assistant/chat", Some(TOKEN), chat()))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK, "demo turn {turn}");
+    }
 }
 
 /// The guard runs first: a wrong token never spends the person's pace (H12 + L4.4).
