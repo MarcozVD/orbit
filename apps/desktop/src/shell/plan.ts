@@ -8,6 +8,8 @@ import { t, type MessageKey } from "../i18n.ts";
  * The cloud account is not published, so the plan is a **local preview** chosen in Cuenta → Planes
  * and always labelled as such: no charge, no account data. The rules mirror
  * `apps/cloud/src/plans.ts` (Gratis: 2 profiles; Pro and Equipos: every trade).
+ * HUECO: the core and the API know nothing about plans yet (the cloud account is not deployed), so
+ * the allowance is enforced in this app only; moving it to the core needs a contract first.
  */
 
 export type PlanId = "free" | "pro" | "team";
