@@ -63,7 +63,7 @@ export function Hero() {
         if (cancelled) return;
         const small = window.innerWidth < 768;
         mark = createParticleMark(surface, { start: small ? 1600 : 2500, max: small ? 2400 : 6000, ink: "#e9eef8", accent: "#7da0ff" });
-        // Exposed for the performance check (fps and particles drawn); read-only.
+        // HUECO: debug hook for the performance check (particles drawn, read-only); remove after the video.
         (window as unknown as { __orbitMark?: () => number }).__orbitMark = () => mark?.drawn() ?? 0;
         rect = surface.getBoundingClientRect();
         mark.progress(state.v);
