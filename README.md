@@ -4,6 +4,12 @@
 
 > Hackatón del 10 al 12 de diciembre de 2026. App de escritorio (Tauri 2 + Rust + React). Datos locales. **Demo ficticia, rotulada como ficticia.**
 
+## Video
+
+[![Teaser de Orbit: le hablas, calcula el plazo y muestra de dónde sale la fecha](docs/assets/orbit-teaser.jpg)](docs/assets/orbit-teaser.mp4)
+
+Teaser de 20 s hecho con /brag-slim. El video completo (2 min) se añade al enviar.
+
 <!-- GIF: pendiente de la grabación final (tag demo-ok-video) -->
 
 **Video (2 min):** `<pendiente de grabación>` <!-- sin verificar -->
