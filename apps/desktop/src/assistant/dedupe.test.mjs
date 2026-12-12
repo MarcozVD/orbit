@@ -12,6 +12,8 @@ import { selectTools } from "./tools.ts";
 const STEP_5 = "tengo parcial de cálculo el viernes y entrega del proyecto de software el lunes";
 /** Thursday 10 December 2026, as in the demo script. */
 const TODAY = new Date("2026-12-10T08:00:00-05:00");
+/** Saturday 12 December 2026: the day QA ran the demo (T66). */
+const SATURDAY = new Date("2026-12-12T08:00:00-05:00");
 
 function toolCall(id, name, args) {
   return { id, type: "function", function: { name, arguments: JSON.stringify(args) } };
@@ -139,8 +141,10 @@ test("a deadline that comes from the engine keeps its legal date", async () => {
     now: () => TODAY,
   });
 
-  assert.equal(created.length, 1);
-  assert.equal(created[0].due_date, "2026-12-14", "the engine's date wins over the weekday wording");
+  // The term item keeps the engine's date; the notice the app schedules is a separate item (T66).
+  const items = created.filter((payload) => payload.kind !== "reminder");
+  assert.equal(items.length, 1);
+  assert.equal(items[0].due_date, "2026-12-14", "the engine's date wins over the weekday wording");
 });
 
 test("plan_blocks snaps the two dates and creates them once", async () => {
@@ -175,6 +179,44 @@ test("plan_blocks snaps the two dates and creates them once", async () => {
     deadlines.map((item) => [item.title, item.due_date]),
     [
       ["Parcial de cálculo", "2026-12-11"],
+      ["Entrega del proyecto de software", "2026-12-14"],
+    ],
+  );
+});
+
+test("on a Saturday the plan lands on the Monday the person said, not the model's Saturday", async () => {
+  // QA on 2026-12-12 (a Saturday): «el lunes» reached plan_blocks as 2026-12-19, another Saturday.
+  const created = [];
+  const provider = makeProvider([
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        toolCall("p1", "plan_blocks", {
+          commitments: [
+            { title: "Parcial de cálculo", due_date: "2026-12-18", hours: 1 },
+            { title: "Entrega del proyecto de software", due_date: "2026-12-19", hours: 1 },
+          ],
+        }),
+      ],
+    },
+    { role: "assistant", content: "Listo: armé el plan de la semana." },
+  ]);
+
+  await runAssistant({
+    prompt: STEP_5,
+    provider,
+    api: makeApi(created),
+    tools: selectTools({ profileKind: "student", hasSpaces: true, prompt: STEP_5 }),
+    spaces: [{ id: "space:entregas", name: "Entregas" }],
+    now: () => SATURDAY,
+  });
+
+  const deadlines = created.filter((item) => item.kind === "deadline");
+  assert.deepEqual(
+    deadlines.map((item) => [item.title, item.due_date]),
+    [
+      ["Parcial de cálculo", "2026-12-18"],
       ["Entrega del proyecto de software", "2026-12-14"],
     ],
   );

@@ -251,6 +251,79 @@ test("caps the number of tool calls in one turn", async () => {
   assert.equal(limited.length, 10);
 });
 
+test("a computed deadline schedules the notice the model forgot, and the reply says when", async () => {
+  const api = makeApi();
+  const base = api.calculateDeadline;
+  api.calculateDeadline = async (request) => ({ ...(await base(request)), due_date: "2026-12-15" });
+
+  const provider = makeProvider([
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        toolCall("c1", "compute_deadline", {
+          start_date: "2026-12-10",
+          rule_id: "co.cgp.318.reposicion",
+        }),
+      ],
+    },
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        toolCall("c2", "create_item", { title: "Recurso de reposición", space_id: "space:procesos" }),
+      ],
+    },
+    {
+      role: "assistant",
+      content: "Creé el recurso, calculé el vencimiento y lo notifiqué.",
+    },
+  ]);
+
+  const result = await runAssistant({
+    prompt: "me notificaron un auto en el proceso Pérez",
+    provider,
+    api,
+    now: () => TODAY,
+  });
+
+  const reminders = api.calls.createItem.filter((payload) => payload.kind === "reminder");
+  assert.equal(reminders.length, 1, "the notice is really stored");
+  assert.equal(reminders[0].starts_at, "2026-12-14T09:00:00-05:00", "the day before at 09:00");
+  assert.equal(result.artifacts.reminderId, "item:1");
+  assert.equal(result.steps.filter((step) => step.tool === "schedule_reminder").length, 1);
+  assert.match(result.answer, /programé el aviso para el 14\/12/);
+  assert.doesNotMatch(result.answer, /notifiqué/i);
+});
+
+test("without a reminder the assistant does not claim it notified", async () => {
+  const api = makeApi();
+  const provider = makeProvider([
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        toolCall("c1", "create_item", { title: "Reunión con el cliente", space_id: "space:procesos" }),
+      ],
+    },
+    {
+      role: "assistant",
+      content: "Creé «Reunión con el cliente» y lo notifiqué.",
+    },
+  ]);
+
+  const result = await runAssistant({
+    prompt: "crea la reunión con el cliente",
+    provider,
+    api,
+    now: () => TODAY,
+  });
+
+  assert.equal(api.calls.createItem.filter((payload) => payload.kind === "reminder").length, 0);
+  assert.doesNotMatch(result.answer, /notifiqué/i);
+  assert.match(result.answer, /no programé ningún aviso/);
+});
+
 test("schedule_reminder creates a reminder item at the requested time", async () => {
   const api = makeApi();
   const provider = makeProvider([

@@ -183,6 +183,7 @@ const createItem: AssistantTool = {
       );
     if (existing) {
       context.artifacts.itemId = existing.id;
+      context.artifacts.itemTitle = existing.title;
       context.artifacts.spaceId = existing.space_id ?? args.space_id;
       return {
         item_id: existing.id,
@@ -217,6 +218,7 @@ const createItem: AssistantTool = {
 
     const item = await context.api.createItem(payload);
     context.artifacts.itemId = item.id;
+    context.artifacts.itemTitle = item.title;
     context.artifacts.spaceId = payload.space_id;
     const written = context.artifacts.createdItems ?? [];
     written.push({
@@ -357,6 +359,63 @@ const scheduleBlock: AssistantTool = {
   },
 };
 
+/** The local 09:00 of the day before `dueDate`, if the reminder window still allows it. */
+function deadlineReminderAt(dueDate: string, now: Date): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dueDate);
+  if (!match) return null;
+  const at = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) - 1, 9, 0, 0);
+  return reminderWindowProblem(at, now) ? null : at;
+}
+
+/**
+ * The notice of a legal term (T66): when a deadline was computed and the item exists but the
+ * model forgot `schedule_reminder`, the app schedules it the day before at 09:00. A reminder the
+ * model scheduled itself wins (`reminderId` is already set). Returns what it wrote, or `null`
+ * when there is nothing to schedule; a failed write never breaks the run.
+ */
+export async function ensureDeadlineReminder(
+  context: ToolContext,
+): Promise<{ id: string; at: string; spoken: string } | null> {
+  const due = context.artifacts.calculation?.due_date;
+  if (!due || !context.artifacts.itemId || context.artifacts.reminderId) return null;
+  const now = context.now();
+  const at = deadlineReminderAt(due, now);
+  if (!at) return null;
+  const spaceId =
+    context.artifacts.spaceId ??
+    (context.api.listSpaces ? (await context.api.listSpaces())[0]?.id : undefined);
+  if (!spaceId) return null;
+  const startsAt = formatLocalTimestamp(at);
+  const payload: CreateItemPayload = {
+    kind: "reminder",
+    title: `Vence: ${context.artifacts.itemTitle ?? "el vencimiento"}`,
+    description: null,
+    status: "todo",
+    space_id: spaceId,
+    project_id: context.artifacts.projectId ?? null,
+    assignee: null,
+    starts_at: startsAt,
+    ends_at: null,
+    due_date: null,
+    calculation_id: null,
+    estimated_minutes: null,
+    priority: "medium",
+    tags: [],
+    depends_on: [],
+    recurrence: null,
+    source: "assistant",
+  };
+  try {
+    const item = await context.api.createItem(payload);
+    context.artifacts.reminderId = item.id;
+    context.artifacts.reminderAt = startsAt;
+    const day = `${String(at.getDate()).padStart(2, "0")}/${String(at.getMonth() + 1).padStart(2, "0")}`;
+    return { id: item.id, at: startsAt, spoken: `Programé el aviso para el ${day}` };
+  } catch {
+    return null;
+  }
+}
+
 const scheduleReminder: AssistantTool = {
   name: "schedule_reminder",
   mutates: true,
@@ -383,6 +442,19 @@ const scheduleReminder: AssistantTool = {
     const problem = reminderWindowProblem(at, now);
     if (problem) throw new Error(problem);
     const startsAt = args.at ?? formatLocalTimestamp(at);
+    // The same notice at the same minute is not stored twice (T66: the app may have scheduled it).
+    if (
+      context.artifacts.reminderId &&
+      context.artifacts.reminderAt &&
+      Math.abs(Date.parse(startsAt) - Date.parse(context.artifacts.reminderAt)) < 60_000
+    ) {
+      return {
+        reminder_id: context.artifacts.reminderId,
+        at: context.artifacts.reminderAt,
+        created: false,
+        spoken: "El recordatorio ya estaba; no lo dupliqué",
+      };
+    }
     const spaceId = await reminderSpace(context);
 
     const payload: CreateItemPayload = {
@@ -407,6 +479,7 @@ const scheduleReminder: AssistantTool = {
 
     const item = await context.api.createItem(payload);
     context.artifacts.reminderId = item.id;
+    context.artifacts.reminderAt = startsAt;
     return {
       reminder_id: item.id,
       at: startsAt,
@@ -581,7 +654,7 @@ const planBlocks: AssistantTool = {
     const now = context.now();
 
     // H97: resolve the weekday dates here, not in the model. «viernes»/«lunes» come from the
-    // person's phrase and snap a date that is a couple of days off back onto the right day.
+    // person's phrase and win over the model's date even when it named the wrong weekday (T66).
     const commitments = args.commitments.map((commitment) => ({
       ...commitment,
       due_date: snapDueDate(commitment.title, commitment.due_date, context.prompt ?? "", now),

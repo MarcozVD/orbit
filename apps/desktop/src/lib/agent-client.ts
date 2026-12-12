@@ -58,10 +58,13 @@ export type AgentRequest =
 
 export class AgentRequestError extends Error {
   readonly status: number;
+  /** True when a second attempt can plausibly work (network drop, 502, 504). See `agent-retry.ts`. */
+  readonly transient: boolean;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, transient = false) {
     super(message);
     this.status = status;
+    this.transient = transient;
   }
 }
 
@@ -106,7 +109,7 @@ export async function readAgentStream(
       signal.throwIfAborted();
       const { done, value } = await reader.read();
       signal.throwIfAborted();
-      if (done) throw new AgentRequestError(502, "La cadena de agentes terminó sin respuesta.");
+      if (done) throw new AgentRequestError(502, "La cadena de agentes terminó sin respuesta.", true);
       buffer += decoder.decode(value, { stream: true });
       let boundary = /\r?\n\r?\n/.exec(buffer);
       while (boundary !== null) {
@@ -120,7 +123,10 @@ export async function readAgentStream(
         if (data.length > 0) {
           const event = decodeEvent(data);
           if (event.type === "final") return event;
-          if (event.type === "error") throw new AgentRequestError(event.status, errorMessage(event.status, event.message));
+          if (event.type === "error") {
+            const transient = event.status === 502 || event.status === 504;
+            throw new AgentRequestError(event.status, errorMessage(event.status, event.message), transient);
+          }
           onStep(event);
         }
         signal.throwIfAborted();
@@ -163,14 +169,15 @@ export async function requestAgentRun(
     });
   } catch {
     signal.throwIfAborted();
-    throw new AgentRequestError(503, UNAVAILABLE);
+    throw new AgentRequestError(503, UNAVAILABLE, true);
   }
   if (!response.ok) {
     const error = z.object({ error: z.string() }).safeParse(await response.json().catch(() => null));
-    throw new AgentRequestError(response.status, errorMessage(response.status, error.data?.error));
+    const transient = response.status === 502 || response.status === 504;
+    throw new AgentRequestError(response.status, errorMessage(response.status, error.data?.error), transient);
   }
   if (!response.body || !response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
-    throw new AgentRequestError(502, "El servicio de agentes no abrió la cadena.");
+    throw new AgentRequestError(502, "El servicio de agentes no abrió la cadena.", true);
   }
   return readAgentStream(response.body, onStep, signal);
 }
