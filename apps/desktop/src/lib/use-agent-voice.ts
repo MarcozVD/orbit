@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AssistantArtifacts } from "../assistant/types.ts";
 import { speakLocally, spokenReply } from "./speech.ts";
 
-/** Desktop playback is local and receives a summary built from structured outcomes. */
+/** Desktop playback reads a short, privacy-filtered reply through a local voice. */
 export function useAgentVoice() {
   const playback = useRef<AbortController | null>(null);
   const [speaking, setSpeaking] = useState(false);
@@ -15,13 +15,13 @@ export function useAgentVoice() {
     setSpeaking(false);
   }, []);
 
-  const speak = useCallback((outcome: "answered" | "failed", artifacts: AssistantArtifacts, proposals?: number) => {
+  const speak = useCallback((outcome: "answered" | "failed", answer: string, artifacts: AssistantArtifacts, proposals?: number) => {
     playback.current?.abort();
     const controller = new AbortController();
     playback.current = controller;
     setError(null);
     setSpeaking(true);
-    void speakLocally(spokenReply(outcome, artifacts, proposals), controller.signal)
+    void speakLocally(spokenReply(outcome, artifacts, proposals, answer), controller.signal)
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
           setError(error instanceof Error ? error.message : "No se pudo reproducir la voz del asistente.");

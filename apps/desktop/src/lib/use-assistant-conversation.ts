@@ -9,14 +9,29 @@ import {
 } from "./conversation.ts";
 import { AGENT_DATA_NOTICE, type AgentRequest, type AgentResult } from "./agent-client.ts";
 import {
-  applyAgentActions, DEFAULT_DOCUMENT_INSTRUCTION, documentIntent, prepareAgentActions,
+  applyAgentActions, DEFAULT_DOCUMENT_INSTRUCTION, prepareAgentActions,
   type AgentActionOutcome, type AgentProposalEdit,
 } from "./agent-proposals.ts";
+import {
+  classifyAssistantIntent, exceedsCharacters, INTENT_QUESTION, LARGE_DOCUMENT_TEXT, MAX_ASSISTANT_TEXT,
+  readAssistantAttachment, readIntentChoice, TEXT_TOO_LONG,
+  type AssistantIntentChoice, type AssistantRoutingNotice,
+} from "./assistant-intent.ts";
 import { useAgentRun } from "./use-agent-run.ts";
 import { useAgentVoice } from "./use-agent-voice.ts";
 import type { AssistantArtifacts, AssistantStep } from "../assistant/types.ts";
 
 type PendingTurn = Omit<ConversationTurn, "answer" | "outcome">;
+type PendingIntent = { text: string; source: TurnSource };
+
+const DOCUMENT_PROGRESS = {
+  conversador: "Estoy revisando tu pedido…",
+  lector: "Estoy leyendo el texto…",
+  sintetizador: "Estoy reuniendo lo más importante…",
+  clasificador: "Estoy organizando lo que encontré…",
+  planificador: "Estoy preparando sugerencias…",
+};
+
 type ConversationOptions = UseAssistantRunOptions & {
   transcriber: Transcriber;
   voiceEnabled: boolean;
@@ -38,7 +53,9 @@ export function useAssistantConversation(options: ConversationOptions) {
   const captureProfile = useRef<string | null>(null);
   const agent = useAgentRun();
   const [agentSelected, setAgentSelected] = useState(false);
-  const [agentPrompt, setAgentPrompt] = useState<string | null>(null);
+  const [routing, setRouting] = useState<AssistantRoutingNotice | null>(null);
+  const pendingIntent = useRef<PendingIntent | null>(null);
+  const attachment = useRef<symbol | null>(null);
   const [proposal, setProposal] = useState<AgentResult | null>(null);
   const pendingProposal = useRef<{ profileId: string; result: AgentResult } | null>(null);
   const application = useRef<AbortController | null>(null);
@@ -80,20 +97,35 @@ export function useAssistantConversation(options: ConversationOptions) {
     setProposal(null);
   }, []);
 
+  const clearRouting = useCallback(() => {
+    pendingIntent.current = null;
+    setRouting(null);
+  }, []);
+
+  const notice = useCallback((message: string) => {
+    pendingIntent.current = null;
+    setRouting({ kind: "notice", message });
+    return true;
+  }, []);
+
+  const canSubmit = useCallback((source: TurnSource) => Boolean(profileId)
+    && previousProfile.current === profileId && !turn.current && !application.current && !attachment.current
+    && !playback.isPlaying() && (source !== "text" || !voice.mode),
+  [playback.isPlaying, profileId, voice.mode]);
+
   const submitTurn = useCallback(async (
     prompt: string,
     source: TurnSource,
     request?: AgentRequest,
   ): Promise<boolean> => {
     const text = prompt.trim();
-    if (!text || !profileId || previousProfile.current !== profileId || turn.current || playback.isPlaying() || application.current
-      || (source === "text" && voice.mode)) return false;
+    if (!text || !canSubmit(source)) return false;
     if (!request && pendingProposal.current && /^(?:s[ií]|ok|confirmar?|hazlo|aplicar?|aceptar?)[!. ]*$/i.test(text)) {
       return false;
     }
     discard();
     setActionOutcomes([]);
-    setAgentPrompt(null);
+    clearRouting();
     setAgentSelected(Boolean(request));
     const current: PendingTurn = {
       id: crypto.randomUUID(), profileId, source, prompt: text,
@@ -116,33 +148,70 @@ export function useAssistantConversation(options: ConversationOptions) {
       finish(current, "failed", "No pude completar la solicitud.");
     }
     return true;
-  }, [agent.run, discard, finish, playback.isPlaying, profileId, run.run, voice.mode]);
+  }, [agent.run, canSubmit, clearRouting, discard, finish, profileId, run.run]);
 
   const runDocument = useCallback((
     document: string,
-    instruction = DEFAULT_DOCUMENT_INSTRUCTION,
+    instruction?: string,
     source: TurnSource = "text",
-  ) => submitTurn(instruction, source, {
-    kind: "document", profile: options.profileKind ?? "personal", document: document.trim(), instruction,
-  }), [options.profileKind, submitTurn]);
+  ): Promise<boolean> => {
+    if (!canSubmit(source)) return Promise.resolve(false);
+    const text = document.trim();
+    const task = instruction?.trim() || undefined;
+    if (!text) return Promise.resolve(notice("Pega el texto que quieres que lea."));
+    if (exceedsCharacters(text, MAX_ASSISTANT_TEXT)) return Promise.resolve(notice(TEXT_TOO_LONG));
+    if (task && exceedsCharacters(task, 500)) return Promise.resolve(notice("Acorta el pedido a 500 caracteres."));
+    const message = exceedsCharacters(text, LARGE_DOCUMENT_TEXT)
+      ? `El texto es largo y revisarlo puede tardar más. ¿Quieres enviarlo completo?\n\n${AGENT_DATA_NOTICE}`
+      : AGENT_DATA_NOTICE;
+    if (!window.confirm(message)) return Promise.resolve(false);
+    return submitTurn(task ?? DEFAULT_DOCUMENT_INSTRUCTION, source, {
+      kind: "document", profile: options.profileKind ?? "personal", document: text,
+      ...(task ? { instruction: task } : {}),
+    });
+  }, [canSubmit, notice, options.profileKind, submitTurn]);
 
   const chatAgent = useCallback((message: string, source: TurnSource = "text") =>
     submitTurn(message, source, { kind: "chat", profile: options.profileKind ?? "personal", message }),
   [options.profileKind, submitTurn]);
 
-  const submit = useCallback(async (prompt: string, source: TurnSource = "text"): Promise<boolean> => {
-    const intent = documentIntent(prompt.trim());
-    if (!intent) return submitTurn(prompt, source);
-    if (intent.document) {
-      if (!profileId || previousProfile.current !== profileId || turn.current || application.current
-        || playback.isPlaying() || (source === "text" && voice.mode)) return false;
-      if (!window.confirm(AGENT_DATA_NOTICE)) return false;
-      return runDocument(intent.document, intent.instruction, source);
+  const resolveIntent = useCallback(async (choice: AssistantIntentChoice, source?: TurnSource): Promise<boolean> => {
+    const pending = pendingIntent.current;
+    if (!pending) return false;
+    const turnSource = source ?? pending.source;
+    if (!canSubmit(turnSource)) return false;
+    return choice === "document" ? runDocument(pending.text, undefined, turnSource) : submitTurn(pending.text, turnSource);
+  }, [canSubmit, runDocument, submitTurn]);
+
+  const submit = useCallback(async (prompt: string, source: TurnSource = "text", pasted = false): Promise<boolean> => {
+    if (!canSubmit(source) || !prompt.trim()) return false;
+    const choice = pendingIntent.current && readIntentChoice(prompt);
+    if (choice) return resolveIntent(choice, source);
+    const intent = classifyAssistantIntent(prompt, source === "talk" ? "talk" : pasted ? "paste" : "text");
+    switch (intent.kind) {
+      case "chat": return submitTurn(prompt, source);
+      case "document": return runDocument(intent.document, intent.instruction, source);
+      case "too-long": return notice(TEXT_TOO_LONG);
+      case "missing-document": return notice("Pega el documento después del pedido, separado por dos puntos o un salto de línea.");
+      case "clarification":
+        pendingIntent.current = { text: prompt, source };
+        setRouting({ kind: "clarification", message: INTENT_QUESTION });
+        return true;
     }
-    if (!profileId || previousProfile.current !== profileId || turn.current || application.current) return false;
-    setAgentPrompt("Pega el documento después del pedido, separado por dos puntos o un salto de línea.");
-    return true;
-  }, [playback.isPlaying, profileId, runDocument, submitTurn, voice.mode]);
+  }, [canSubmit, notice, resolveIntent, runDocument, submitTurn]);
+
+  const submitAttachment = useCallback(async (file: File, instruction?: string): Promise<boolean> => {
+    if (!canSubmit("text")) return false;
+    const reading = Symbol();
+    attachment.current = reading;
+    const content = await readAssistantAttachment(file).catch((error: unknown) =>
+      error instanceof Error ? error : new Error("No pude leer el archivo."));
+    if (attachment.current !== reading) return false;
+    attachment.current = null;
+    if (previousProfile.current !== profileId) return false;
+    if (content instanceof Error) return notice(content.message);
+    return runDocument(content, instruction);
+  }, [canSubmit, notice, profileId, runDocument]);
 
   const confirmAgentActions = useCallback(async (
     requestId: string,
@@ -150,7 +219,7 @@ export function useAssistantConversation(options: ConversationOptions) {
   ): Promise<AgentActionOutcome[]> => {
     const pending = pendingProposal.current;
     if (!pending || pending.profileId !== profileId || pending.result.request_id !== requestId
-      || previousProfile.current !== profileId || application.current || turn.current) {
+      || previousProfile.current !== profileId || application.current || turn.current || attachment.current) {
       throw new Error("La propuesta ya no está disponible.");
     }
     const actions = prepareAgentActions(pending.result.actions, selection, {
@@ -171,7 +240,7 @@ export function useAssistantConversation(options: ConversationOptions) {
   }, [discard, options.api, options.now, options.projects, options.ruleIds, options.spaces, profileId]);
 
   const status = agentSelected ? (agent.status === "cancelled" ? "idle" : agent.status) : run.status;
-  const answer = agentPrompt ?? (agentSelected ? agent.result?.result.respuesta ?? "" : run.answer);
+  const answer = routing?.message ?? (agentSelected ? agent.result?.result.respuesta ?? "" : run.answer);
   const error = agentSelected ? agent.error : run.error;
   const agentSteps = useMemo<AssistantStep[]>(() => agent.steps.map((step) => ({
     id: `agent-${step.step}`,
@@ -183,6 +252,10 @@ export function useAssistantConversation(options: ConversationOptions) {
   })), [agent.steps]);
   const emptyArtifacts = useMemo<AssistantArtifacts>(() => ({}), []);
   const artifacts = agentSelected ? emptyArtifacts : run.artifacts;
+  const currentDocumentStep = agent.steps.at(-1);
+  const documentProgress = active?.document && agent.status === "running"
+    ? DOCUMENT_PROGRESS[currentDocumentStep?.agent ?? "lector"]
+    : null;
 
   useEffect(() => {
     if (!active || active.profileId !== profileId || settled !== active.id
@@ -190,11 +263,14 @@ export function useAssistantConversation(options: ConversationOptions) {
     const outcome = status === "done" ? "answered" : "failed";
     const reply = outcome === "answered" ? answer : "No pude completar la solicitud.";
     if (!finish(active, outcome, reply) || active.source !== "talk") return;
-    playback.speak(outcome, artifacts, agentSelected ? agent.result?.actions.length : undefined);
+    const spoken = active.document ? "Ya revisé el documento. Puedes ver el resumen en pantalla." : reply;
+    playback.speak(outcome, spoken, artifacts, agentSelected ? agent.result?.actions.length : undefined);
   }, [active, agent.result, agentSelected, answer, artifacts, finish, playback.speak, profileId, settled, status]);
 
   const cancel = useCallback(() => {
     captureProfile.current = null;
+    attachment.current = null;
+    clearRouting();
     voice.cancel();
     playback.cancel();
     run.cancel();
@@ -203,7 +279,7 @@ export function useAssistantConversation(options: ConversationOptions) {
     application.current?.abort();
     const current = turn.current;
     if (current) finish(current, "interrupted", "Solicitud interrumpida.");
-  }, [agent.cancel, discard, finish, playback.cancel, run.cancel, voice.cancel]);
+  }, [agent.cancel, clearRouting, discard, finish, playback.cancel, run.cancel, voice.cancel]);
 
   useEffect(() => {
     if (previousProfile.current === profileId) return;
@@ -211,7 +287,6 @@ export function useAssistantConversation(options: ConversationOptions) {
     cancel();
     run.reset();
     agent.reset();
-    setAgentPrompt(null);
     setAgentSelected(false);
     setActionOutcomes([]);
     history.current = mergeConversation(readConversation(storage, profileId), history.current);
@@ -226,13 +301,14 @@ export function useAssistantConversation(options: ConversationOptions) {
   }, [profileId, submit, voice.mode, voice.transcript]);
 
   useEffect(() => () => {
+    attachment.current = null;
     application.current?.abort();
     run.cancel();
     turn.current = null;
   }, [run.cancel]);
 
   const start = useCallback((mode: "dictate" | "talk") => {
-    if (!profileId || previousProfile.current !== profileId || turn.current || playback.isPlaying()) return;
+    if (!profileId || previousProfile.current !== profileId || turn.current || attachment.current || playback.isPlaying()) return;
     captureProfile.current = profileId;
     playback.clearError();
     voice.start(mode);
@@ -243,7 +319,6 @@ export function useAssistantConversation(options: ConversationOptions) {
     cancel();
     run.reset();
     agent.reset();
-    setAgentPrompt(null);
     setAgentSelected(false);
     setActionOutcomes([]);
     try {
@@ -268,12 +343,16 @@ export function useAssistantConversation(options: ConversationOptions) {
     turns,
     active,
     submit,
+    submitAttachment,
+    routing,
+    resolveIntent,
+    dismissRouting: clearRouting,
     cancel,
     clearHistory,
     speaking: playback.speaking,
     speechError: playback.error,
     persistenceError,
-    agent: { ...agent, runDocument, chatAgent, proposal, confirm: confirmAgentActions, discard, applying, actionOutcomes },
+    agent: { ...agent, runDocument, chatAgent, documentProgress, proposal, confirm: confirmAgentActions, discard, applying, actionOutcomes },
     voice: { ...voice, start, cancel, transcript: voice.transcript?.mode === "dictate" ? voice.transcript : null },
   };
 }
