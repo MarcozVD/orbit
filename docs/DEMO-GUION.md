@@ -1,42 +1,68 @@
 # Guion del video (2:00)
 
-> Sale de `.team/DEMO.md` (D65, D19, D20) y del veredicto de QA `T29-qa-demo.md`. **Estado al 12 dic (T58):** pasos **3, 4 y 5 cerrados en código** (H96/H97/H100/H103 y el protocolo crudo H99); el 4 depende de **grabar con el build instalado + `ORBIT_DEMO=1`** para el tick (H72) y de observar el toast nativo (H101, aún NO EJECUTADO). Paso 6: el flujo en la app está verificado; el toast nativo sigue sin observarse. 6b: Deska 2.10.0 está instalado, falta la prueba dentro de Deska (H69). Este guion no afirma lo contrario; sirve para grabar cuando el líder cierre esos huecos o decida el plan B.
+> Estado real al **12 dic, `main` @ `16577f2`** (QA `T64-qa-demo.md`; `check.sh` EXIT 0: escritorio 308/308, Rust 247 pruebas en 41 suites). Grabación a las **07:00**; este guion no promete nada que no exista hoy.
 > Regla del equipo: un paso solo es 🟢 si funciona **sin nada simulado** (H4). Datos ficticios del seed sí valen.
-> Grabación final sobre el tag `demo-ok-video`, en modo claro con 1–2 s de oscuro en el cambio de perfil (D20).
+> **Pendiente de verificar al grabar:** el aviso/recordatorio del paso 3 («lo notifiqué») y la fecha de «el lunes» del paso 5 se están corrigiendo en otra rama. Si ya están fusionados, se puede decir «te lo recuerda» y «el lunes»; si no, usar la narración de respaldo marcada abajo y no afirmarlo.
+> La cadena de 5 agentes **solo corre dentro de la app Tauri** (`insideTauri` en `agent-client.ts`): no se graba en el navegador 1420. La guía de grabación está en `.team/GRABACION.md`.
 
 ## Antes de darle a grabar
 
-- [ ] `main` con `scripts/check.sh` **EXIT 0** (al 11 dic: `a7c5a3a`, 157/157 escritorio).
-- [ ] Una sola instancia de Orbit abierta: dos comparten `%LOCALAPPDATA%\app.orbit.desktop\EBWebView` y la segunda no abre (C19, H105).
-- [ ] Clave de Groq en el llavero (`orbit` / `groq_api_key`) o `.env`; comprobar el indicador «modelo conectado».
-- [ ] Seed del día (`orbit demo` o `orbit seed`) y **ventana a 1280×800**. El seed calcula el recurso Pérez relativo a hoy (H100): en día hábil vence mañana; en fin de semana, el lunes siguiente.
-- [ ] **Build de grabación (H71/H72):** usar el **build instalado** para que el toast diga «Orbit» y no «Windows PowerShell», y abrirlo con `ORBIT_DEMO=1` para que exista `POST /api/notices/tick`:
-      `set ORBIT_DEMO=1` · `set ORBIT_DB_PATH=<repo>\data\orbit.sqlite` · `set ORBIT_BRIDGE_DIR=<repo>\.team` · abrir el MSI/NSIS instalado. Con `orbit demo` (dev) el tick también existe, pero el toast sale con el nombre de la consola.
-- [ ] Aviso del paso 4: en día hábil sale del tick real del motor (corre cada 30 s) con el recurso de mañana; si se graba en fin de semana, forzar con `POST /api/notices/tick` a una hora en que el recurso venza «mañana» y decirlo en la ficha del video (H72).
-- [ ] Cerrar notificaciones del sistema que puedan tapar el toast.
+- [ ] Una sola instancia de Orbit abierta (C19, H105): dos comparten `%LOCALAPPDATA%\app.orbit.desktop\EBWebView` y la segunda no abre.
+- [ ] `pnpm demo` (seed + API `127.0.0.1:8765` + app Tauri con `ORBIT_DEMO=1`). El seed ya calcula el recurso Pérez relativo a hoy (H100).
+- [ ] Claves de modelo en `%USERPROFILE%\.config\orbit\agentd.env` o Groq en Configuración; el indicador del asistente debe decir conectado. Nunca mostrar la clave ni ese archivo en cámara.
+- [ ] El aviso del paso 4 se dispara con el gancho de demo (H72), porque el seed vence el **lunes 14** y el motor solo avisa a **hoy/mañana**. Con `pnpm demo` ya existe la ruta:
+      `$t = (Get-Content .\data\api.token -Raw).Trim()`
+      `Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/api/notices/tick -Headers @{ "x-orbit-token" = $t } -ContentType "application/json" -Body '{"now":"2026-12-13T12:00:00Z"}'`
+      Ese `now` es el domingo 13 a las 07:00 de Bogotá: hace que el lunes 14 salga como «mañana». Es un reloj de demo; decirlo en la ficha del video.
+- [ ] Si se graba con el build instalado en vez de `pnpm demo`: `set ORBIT_DEMO=1`, `set ORBIT_DB_PATH=<repo>\data\orbit.sqlite`, `set ORBIT_BRIDGE_DIR=<repo>\.team` antes de abrirlo.
+- [ ] Ventana a **1280×800**, modo claro (1–2 s de oscuro en el cambio de perfil, D20). Cerrar notificaciones del sistema que tapen la ventana.
 
 ## Guion
 
-| # | Tiempo | Pantalla | Qué se dice | Plan B si falla |
-|---|---|---|---|---|
-| 1 | 0:00–0:06 | Notion en blanco / agenda caótica, cortes rápidos | «Las apps de productividad te dan una hoja en blanco. Tú armas todo, tú calculas, tú te acuerdas.» | Material de apoyo; no depende de la app. |
-| 2 | 0:06–0:22 | Onboarding: catálogo de oficios (abogada, estudiante, contador y médica). La persona dice o escribe «soy abogada litigante»; aparecen Procesos, Poderdantes, Audiencias. | «Orbit se arma según tu oficio.» | Si falla la voz, el mismo texto por el cuadro de texto (también es real). Si falla el texto, elegir «Abogado» con el clic. |
-| 3 | 0:22–0:52 | Abogada, por voz: «me notificaron por estado un auto en el proceso Pérez». El asistente muestra cada paso: busca el proceso → calcula el vencimiento (CGP art. 318, días excluidos) → reserva un bloque antes del vencimiento en Hoy → programa el aviso. | «Le pides una cosa y la hace completa: calcula el plazo con las reglas de tu oficio, te muestra cómo, lo agenda y te lo recuerda.» | **T58 (12 dic):** cadena completa con el modelo real y el prompt de `main`: `find_project → compute_deadline → create_item → schedule_block → schedule_reminder`, sin preguntar (H96) y con los reintentos de #43/#44 (H103). Si el proveedor falla, **no simular**: decir en voz alta qué se ve. |
-| 4 | 0:52–1:05 | Escritorio con Orbit minimizada. Llega la notificación de Windows: «Mañana vence el recurso del proceso Pérez. ¿Te reservo 9–11?». Clic → Orbit al frente → «Sí» → el bloque aparece en Hoy. | «Orbit te habla primero.» | **T58 (12 dic):** el seed ya vence mañana / el lunes siguiente (H100) y la tarjeta oculta el protocolo crudo (H99). El avatar visible del toast sigue dependiendo del build: **grabar con el build instalado** (H71). Si el toast nativo no se observa (H101, NO EJECUTADO en QA), plan B: usar la tarjeta de avisos dentro de la app y **decir que es la tarjeta, no la notificación nativa**. El aviso se dispara con `tick` en build instalado con `ORBIT_DEMO=1` (H72): decirlo en la ficha del video. |
-| 5 | 1:05–1:25 | Cambio a perfil estudiante de ingeniería (1–2 s en oscuro): «tengo parcial de cálculo el viernes y entrega del proyecto de software el lunes» → plan en bloques sin choques. | «Otro oficio, otra app. Mismo problema: que no se te pase nada.» | **T58 (12 dic):** una sola llamada a `plan_blocks`, fechas resueltas aquí (no por el modelo) y sin duplicar el pendiente (H97); los reintentos de #43/#44 cubren el 429 (H103). Si el plan no sale, **recortar el paso 5** y alargar el 6; no fingir la cadena. |
-| 6 | 1:25–1:40 | Apartado Agentes: tablero leído de la `.team/` real del equipo. Un agente pregunta; llega el aviso; se responde en Agentes y la respuesta queda en `respuestas.md`. | «¿Trabajas con agentes? Cualquier orquestador reporta aquí. Así construimos Orbit: con un equipo de agentes.» | **Hoy:** el flujo dentro de la app funciona (18 tareas, 17 preguntas, 9 agentes en la última QA); la notificación **nativa** de la pregunta no se observó (H101). Plan B: mostrar el toast de la app y el módulo, y decir «aviso en la app»; no afirmar que salió en Windows. |
-| 6b | 1:40–1:48 | Deska: panel Orbit en el lienzo; un agente de Deska pregunta «¿cuándo vence un recurso de reposición notificado hoy?» y llama `compute_deadline`. | «Y vive dentro de Deska: otros agentes usan sus acciones.» | **T58:** Deska **2.10.0** está instalado en `%LOCALAPPDATA%\Programs\deska` (ya no falta localizarlo). Sigue **sin probarse dentro de Deska** (H69): cargar `apps/deska/dist` y guardar captura. Si no se prueba, **recortar 6b** (pierde +10, no toca la ruta principal, D22) y no presentarlo como funcionando. |
-| 7 | 1:48–2:00 | Tarjeta «Notion vs Orbit» + logo + repo. | «Notion te da una hoja en blanco. Orbit llega armado para tu oficio. Orbit.» | Material de apoyo. |
+| # | Tiempo | Pantalla | Qué se dice | Estado | Plan B si falla |
+|---|---|---|---|---|---|
+| 1 | 0:00–0:04 | Notion en blanco / agenda caótica, cortes rápidos | «Las apps de productividad te dan una hoja en blanco: tú armas todo, tú calculas, tú te acuerdas.» | material | Material de apoyo; no depende de la app. Si falta tiempo, entrar directo a la app. |
+| 2 | 0:04–0:30 | **Primer arranque:** «Hola, ¿cómo te llamas?» → nombre y «Dra. …» → saludo. **Onboarding:** «soy abogada litigante» → Procesos/Poderdantes/Audiencias. **Cupo y planes:** «Gratis: 2 / 2», resto con candado; Cuenta → Planes con Gratis/Pro/Equipos, «PRÓXIMAMENTE», selector «Vista previa del plan». | «Orbit te saluda por tu nombre. Le dices tu oficio y se arma sola. En Gratis abres dos oficios; Pro abre todos. Esto es una vista previa local, sin cobro.» | 🟢 | Si falla la voz del onboarding, escribir la misma frase (también es real); si falla el texto, clic en «Abogado». Si el nombre no se guarda, escribirlo en Configuración antes de grabar. Para el paso 6, dejar el plan en **Pro (vista previa)** aquí mismo. |
+| 3 | 0:30–0:52 | Abogada, por voz o texto: «me notificaron por estado un auto en el proceso Pérez». Línea de tiempo: busca el proceso → calcula el vencimiento (CGP art. 318, días excluidos) → crea la actuación → reserva el bloque antes del vencimiento. | «Le pides una cosa y hace el trabajo completo: busca el proceso, calcula el plazo con la regla de tu oficio y los días excluidos, crea la actuación y te reserva el bloque. Te muestra cada herramienta.» | 🟡 | **NO decir «te lo recuerda» hasta verificar la corrección.** Si el aviso no se programó, el paso 4 lo cubre con el vencimiento sembrado. Si el proveedor falla, no simular: decir en voz alta qué se ve y cortar al paso 4. |
+| 4 | 0:52–1:04 | Orbit con la tarjeta de avisos: «Mañana vence el término del proceso Pérez vs. Gómez (2026-12-14). ¿Te reservo una hora el 2026-12-14 a las 08:00?» → **Sí** → bloque 08:00–09:00 en Hoy. | «Orbit te habla primero: te pregunta antes de mover tu día. Un clic y el bloque queda en Hoy.» | 🟢 (tarjeta in-app; toast nativo NO EJECUTADO) | Si la tarjeta no llega, lanzar el `tick` de arriba 10 s antes de esta toma. Si el toast nativo no aparece, **no afirmar que salió en Windows**: decir «la tarjeta de avisos de Orbit» (H101). |
+| 5 | 1:04–1:22 | Cambio en caliente a **Estudiante de ingeniería** (1–2 s en oscuro): «tengo parcial de cálculo el viernes y entrega del proyecto de software el lunes» → dos entregas y bloque de preparación. | «Otro oficio, otras vistas, otro vocabulario. El mismo problema: que no se te pase nada. Dos entregas y un bloque de preparación.» | 🟡 | **NO decir «el lunes» hasta verificar la corrección:** hoy el modelo resuelve 2026-12-19 (sábado) en vez del lunes 14. Decir solo «dos entregas y un bloque de preparación» y no leer la fecha. Si no sale el plan, recortar este paso y alargar el 6. |
+| 6 | 1:22–1:50 | **Pegar documento:** en el asistente, «Lee este documento:» + el auto ficticio de López vs. Rivas (abajo) → cadena de 5 agentes (Lector, Sintetizador, Clasificador, Planificador) → tarjeta de propuestas → «Crear». **Agentes del equipo:** cambiar a **Ingeniería de sistemas** → Agentes: tablero leído de la `.team/` real (tareas, preguntas, agentes). | «Si le pegas un documento, cinco agentes lo leen, lo resumen, lo clasifican y proponen las tareas; solo se pasan resúmenes, nunca tu documento. Y este es el tablero real del equipo de agentes que construyó Orbit.» | 🟡 | Si el primer envío falla («Los agentes no pudieron terminar»), pulsar **«Volver a intentar»**: el reintento funciona. Si la cadena no termina, mostrar solo Agentes y decir «así trabajamos». No fingir la cadena. Para Agentes, el perfil de Ingeniería necesita el plan en **Pro (vista previa)**. |
+| 7 | 1:50–2:00 | Tarjeta «Notion vs Orbit» + logo + repo; rótulo «Futuro» con los tres ítems. | «Lo que viene: sincronización entre tus dispositivos, Redactor y Verificador, y Code Mode. Orbit.» | material | Si falta tiempo, decir solo «sincronización, dos agentes más y Code Mode» sobre el logo. |
+
+## Texto exacto para el paso 6
+
+Pegar en el asistente, todo junto (es ficticio y sale de `SAMPLE_DOCUMENT`):
+
+```text
+Lee este documento:
+JUZGADO SEGUNDO CIVIL DEL CIRCUITO (ejemplo ficticio)
+Proceso: López vs. Rivas · Radicado 2026-00456
+Auto del 10 de diciembre de 2026
+
+Se admite la demanda presentada por Carlos López contra Marta Rivas. Se ordena notificar a la demandada y correrle traslado por el término de diez (10) días hábiles para contestar.
+Se fija audiencia inicial para el 14 de enero de 2027 a las 9:00 a. m.
+Las partes deberán aportar las pruebas documentales que pretendan hacer valer antes de la audiencia.
+```
+
+El primer intento puede fallar con un error genérico; **«Volver a intentar»** funciona (T64). Si la tarjeta propone un recordatorio a más de un mes, aparece sin marcar y se puede crear el resto.
+
+## Futuro (10 s)
+
+«Lo que viene: **sincronización entre dispositivos**, **Redactor y Verificador** —dos agentes más— y **Code Mode**, para que los agentes usen la API de Orbit como código.»
+
+Nada de eso está terminado: sync y Code Mode están diseñados; Redactor y Verificador están registrados y desactivados («Próximamente»). No decir que ya funcionan.
 
 ## Qué no decir
 
-- No decir que hay Google Calendar ni ICS: no existe (D48, H80). Si se muestra Configuración, se lee «Google Calendar — próximamente» y se explica que es roadmap.
-- No decir que Telegram es canal de Orbit: no lo es (D43). Telegram solo avisa al equipo que construye.
-- No presentar la notificación nativa como observada si no se grabó (H101). El plan del paso 5 ya lo arma el asistente (H97, verificado el 12 dic); si en la grabación no sale, no fingirlo.
-- No presentar Deska como probado en Deska real (H69).
+- No decir que hay Google Calendar, Outlook o ICS: no existen (D48, H80). Si se muestra Configuración, se lee «próximamente» y se explica que es roadmap.
+- No decir que Telegram es canal de Orbit (D43).
+- No presentar el toast nativo como observado si no se vio (H101).
+- No presentar Deska como probado dentro de Deska (H69): **queda fuera de este corte**.
 - No decir «funciona en macOS/Linux»: solo se probó en Windows.
+- No decir que el plan Pro está contratado: es **vista previa local sin cobro**.
 
 ## Después de grabar
 
-- Actualizar `.team/DEMO.md` (estados y última prueba) y `README.md` (enlace al video).
-- Si algún paso se grabó con un plan B, anotarlo en la descripción del video y en `.team/HUECOS.md`.
+- Actualizar `.team/DEMO.md` con lo que realmente salió y marcar los pasos con plan B.
+- Actualizar `README.md` con el enlace al video.
+- Si algún paso salió con plan B o con el `tick`, anotarlo en la descripción del video y en `.team/HUECOS.md`.
