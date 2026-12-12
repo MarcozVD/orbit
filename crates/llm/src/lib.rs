@@ -24,6 +24,7 @@
 mod anthropic;
 mod config;
 mod error;
+mod limit;
 mod provider;
 mod routes;
 pub mod secrets;
@@ -72,6 +73,8 @@ pub struct LlmState {
     /// Where the JSON config lives; `None` means the platform path at save time.
     config_path: Option<PathBuf>,
     use_system_credentials: bool,
+    /// Pace of the assistant routes, in this app process (H12).
+    limits: Arc<limit::RateLimit>,
 }
 
 impl LlmState {
@@ -93,6 +96,7 @@ impl LlmState {
             settings: Arc::new(RwLock::new(Settings { config, provider })),
             config_path: None,
             use_system_credentials: false,
+            limits: Arc::new(limit::RateLimit::new()),
         })
     }
 
@@ -117,6 +121,7 @@ impl LlmState {
             })),
             config_path: Some(path),
             use_system_credentials: true,
+            limits: Arc::new(limit::RateLimit::new()),
         })
     }
 
@@ -153,6 +158,11 @@ impl LlmState {
             .read()
             .map(|settings| settings.provider.clone())
             .unwrap_or_else(|_| Arc::new(NoModelProvider))
+    }
+
+    /// Local pace of the assistant routes (H12); the guard middleware uses it per request.
+    pub(crate) fn rate_limit(&self) -> &limit::RateLimit {
+        &self.limits
     }
 
     fn key_hint(&self, kind: ProviderKind) -> Option<String> {
@@ -340,6 +350,10 @@ pub fn router(state: LlmState) -> Router {
             "/api/assistant/key",
             post(routes::key_save).delete(routes::key_delete),
         )
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            routes::limited,
+        ))
         .layer(middleware::from_fn_with_state(state.clone(), routes::guard))
         .with_state(state)
 }

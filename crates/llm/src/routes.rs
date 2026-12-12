@@ -6,16 +6,18 @@
 
 use axum::body::Bytes;
 use axum::extract::{Query, Request, State};
-use axum::http::header::{CONTENT_TYPE, HOST, ORIGIN};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::header::{CONTENT_TYPE, HOST, ORIGIN, RETRY_AFTER};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::Next;
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::time::Instant;
 
 use crate::config::{Limits, ProviderConfig, ProviderKind};
 use crate::error::LlmError;
+use crate::limit::Bucket;
 use crate::provider::{AudioInput, ChatRequest};
 use crate::LlmState;
 
@@ -40,6 +42,35 @@ pub(crate) async fn guard(
         return Err(StatusCode::UNAUTHORIZED);
     }
     Ok(next.run(request).await)
+}
+
+/// Local rate limit of the assistant routes (H12): the webview holds the token that spends the
+/// provider quota, so a loop must not be able to drain it. Runs after [`guard`], so an
+/// unauthorised request never consumes the person's pace.
+pub(crate) async fn limited(
+    State(state): State<LlmState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let Some(bucket) = Bucket::for_path(request.uri().path()) else {
+        return next.run(request).await;
+    };
+    match state.rate_limit().check(bucket, Instant::now()) {
+        Ok(()) => next.run(request).await,
+        Err(wait) => {
+            let seconds = wait.as_secs().clamp(1, 60);
+            let body = Json(json!({
+                "error": format!(
+                    "Demasiadas solicitudes seguidas al asistente. Espera {seconds} s y vuelve a intentarlo."
+                )
+            }));
+            let mut response = (StatusCode::TOO_MANY_REQUESTS, body).into_response();
+            response
+                .headers_mut()
+                .insert(RETRY_AFTER, HeaderValue::from(seconds));
+            response
+        }
+    }
 }
 
 /// Rejects a `Host` that is not the local machine (L4.4).

@@ -32,6 +32,11 @@ pub fn agent_session(
     })
 }
 
+/// Loopback ports the desktop app may own for its agent service, in order. They are fixed and
+/// few so the window's Content Security Policy can name them exactly (H9, P2 of #68); 8787 stays
+/// the default for a standalone `agentd`, so the two never fight over a port.
+pub const AGENTD_BINDS: [&str; 3] = ["127.0.0.1:8790", "127.0.0.1:8791", "127.0.0.1:8792"];
+
 pub fn start(app: &tauri::App) {
     let result = tauri::async_runtime::block_on(start_service(app));
     app.manage(DesktopAgents(result));
@@ -51,15 +56,25 @@ async fn start_service(app: &tauri::App) -> Result<(String, LocalIssuer), String
     if config.rules_dir.is_none() {
         config.rules_dir = super::rules_directory(app).ok();
     }
-    // Each app instance owns its service; a standalone process can still use port 8787.
+    // Each app instance owns its service on one of the fixed ports the CSP allows; a standalone
+    // process can still use port 8787.
     local::address(&config.bind).map_err(|_| "Los agentes deben escuchar en 127.0.0.1.")?;
-    config.bind = "127.0.0.1:0".into();
-    let (listener, router, issuer) =
-        local::prepare(config, &directory, &secret)
-            .await
-            .map_err(|_| {
-                "No se pudo iniciar el servicio de agentes. Revisa agentd.local.toml y agentd.env."
-            })?;
+    let mut prepared = None;
+    for bind in AGENTD_BINDS {
+        let mut attempt = config.clone();
+        attempt.bind = bind.into();
+        match local::prepare(attempt, &directory, &secret).await {
+            Ok(parts) => {
+                prepared = Some(parts);
+                break;
+            }
+            Err(_) => continue,
+        }
+    }
+    let (listener, router, issuer) = prepared.ok_or_else(|| {
+        "No se pudo iniciar el servicio de agentes. Revisa agentd.local.toml y agentd.env."
+            .to_string()
+    })?;
     let address = listener
         .local_addr()
         .map_err(|_| "No se pudo abrir el puerto de agentes.")?;

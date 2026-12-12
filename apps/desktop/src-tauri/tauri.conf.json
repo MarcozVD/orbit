@@ -26,7 +26,8 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:8765 http://127.0.0.1:8790 http://127.0.0.1:8791 http://127.0.0.1:8792; media-src 'self' blob:",
+      "devCsp": "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:8765 http://127.0.0.1:8790 http://127.0.0.1:8791 http://127.0.0.1:8792 ws://localhost:1420; media-src 'self' blob:"
     }
   },
   "bundle": {
