@@ -87,6 +87,7 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
     api: options.api,
     artifacts,
     now,
+    prompt: options.prompt,
     ...(options.workflowStore ? { workflows: options.workflowStore } : {}),
   };
   const startedAt = now();

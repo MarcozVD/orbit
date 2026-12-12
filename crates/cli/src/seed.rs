@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use chrono::{Duration, FixedOffset, Utc};
 use orbit_core::{
-    Actor, ActorKind, DeadlineRequest, DeadlineUnit, Item, ItemKind, ItemPriority, ItemSource,
-    ItemStatus, Project, ProjectStatus,
+    Actor, ActorKind, DeadlineRequest, DeadlineResult, DeadlineUnit, Item, ItemKind, ItemPriority,
+    ItemSource, ItemStatus, Project, ProjectStatus,
 };
 use store::Store;
 
@@ -296,25 +296,55 @@ pub async fn seed(store: &Store, rules_dir: &Path) -> Result<()> {
     }
 
     let item = store.item("item:auto-perez").await?;
-    if item.calculation_id.is_none() && item.kind == ItemKind::Deadline {
+    if item.kind == ItemKind::Deadline {
+        // H100: the saved calculation must not expire while the sample data waits for the demo.
+        // Pick the start date whose CGP art. 318 result lands closest to tomorrow (the notice the
+        // script narrates), searching the previous three weeks so holidays and weekends still find
+        // a business-day answer.
         let calendar = rules::Calendar::load(rules_dir)?;
-        let request = DeadlineRequest {
-            start_date: "2026-12-04".parse()?,
-            amount: Some(3),
-            unit: Some(DeadlineUnit::BusinessDays),
-            calendar: Some("co-judicial".into()),
-            rule_id: Some("reposicion".into()),
-        };
-        let result = rules::compute(request.clone(), &calendar)?;
-        let actor = Actor {
-            kind: ActorKind::Rule,
-            id: "rule:co-judicial".into(),
-            name: "Motor de vencimientos".into(),
-            simulated: false,
-        };
-        store
-            .save_calculation(&item.id, request, result, &actor)
-            .await?;
+        let target = today + Duration::days(1);
+        let mut best: Option<(i64, DeadlineRequest, DeadlineResult)> = None;
+        for back in 0..=21 {
+            let Some(start) = today.checked_sub_signed(Duration::days(back)) else {
+                continue;
+            };
+            let request = DeadlineRequest {
+                start_date: start,
+                amount: Some(3),
+                unit: Some(DeadlineUnit::BusinessDays),
+                calendar: Some("co-judicial".into()),
+                rule_id: Some("reposicion".into()),
+            };
+            let Ok(result) = rules::compute(request.clone(), &calendar) else {
+                continue;
+            };
+            // The narrated notice is «mañana vence»: never pick a deadline that is already due.
+            if result.due_date < target {
+                continue;
+            }
+            let distance = (result.due_date - target).num_days();
+            if best
+                .as_ref()
+                .is_none_or(|(closest, _, _)| distance < *closest)
+            {
+                best = Some((distance, request, result));
+            }
+        }
+        if let Some((_, request, result)) = best {
+            let stale = item.calculation_id.is_none()
+                || item.due_date.as_deref() != Some(result.due_date.to_string().as_str());
+            if stale {
+                let actor = Actor {
+                    kind: ActorKind::Rule,
+                    id: "rule:co-judicial".into(),
+                    name: "Motor de vencimientos".into(),
+                    simulated: false,
+                };
+                store
+                    .save_calculation(&item.id, request, result, &actor)
+                    .await?;
+            }
+        }
     }
     Ok(())
 }
@@ -459,5 +489,38 @@ mod tests {
         assert_eq!(controls["items"].as_array().unwrap().len(), 1);
         task.abort();
         let _ = task.await;
+    }
+
+    #[tokio::test]
+    async fn the_saved_deadline_stays_relative_to_the_demo_day() {
+        // H100: the Pérez calculation must not be pinned to a December date. The seed picks the
+        // start date that puts the CGP art. 318 answer on tomorrow (or the nearest business day).
+        let store = Store::memory().await.unwrap();
+        let rules = repo_root().join("rules");
+        seed(&store, &rules).await.unwrap();
+
+        let item = store.item("item:auto-perez").await.unwrap();
+        assert!(item.calculation_id.is_some(), "the seed saves the calculation");
+        let due: chrono::NaiveDate = item
+            .due_date
+            .as_deref()
+            .expect("a computed deadline has a due date")
+            .parse()
+            .unwrap();
+        let bogota = FixedOffset::west_opt(5 * 3600).unwrap();
+        let today = Utc::now().with_timezone(&bogota).date_naive();
+        let tomorrow = today + Duration::days(1);
+        let lead = (due - tomorrow).num_days();
+        // Never in the past, and never further than a long weekend/holiday jump from tomorrow.
+        assert!(
+            (0..=4).contains(&lead),
+            "due {due} sits {lead} days from tomorrow; it must be the next business day"
+        );
+
+        // Seeding again on the same day keeps one calculation (idempotent, no drift).
+        seed(&store, &rules).await.unwrap();
+        let again = store.item("item:auto-perez").await.unwrap();
+        assert_eq!(again.calculation_id, item.calculation_id);
+        assert_eq!(again.due_date, item.due_date);
     }
 }

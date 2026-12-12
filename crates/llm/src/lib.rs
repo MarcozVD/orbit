@@ -27,6 +27,7 @@ mod error;
 mod provider;
 mod routes;
 pub mod secrets;
+mod transcription;
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};

@@ -85,6 +85,8 @@ async fn command_demo(args: &[String]) -> Result<()> {
         let exit = pnpm(&["--filter", "desktop", "tauri", "dev"])
             .env("ORBIT_DB_PATH", database)
             .env("ORBIT_BRIDGE_DIR", team_dir)
+            // H72: the same demo hook reaches an installed build started with this variable.
+            .env("ORBIT_DEMO", "1")
             .current_dir(&root)
             .status()
             .await

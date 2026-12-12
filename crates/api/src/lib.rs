@@ -157,7 +157,9 @@ impl Server {
                 get(routes::quiet_hours).put(routes::save_quiet_hours),
             )
             .route("/ws", get(routes::websocket));
-        let router = if demo || cfg!(debug_assertions) {
+        // Demo-only hook (H72): `orbit demo` sets ORBIT_DEMO=1, so an installed release build can
+        // trigger the scripted notice at the recording without opening the route to everyone.
+        let router = if demo_hooks(demo, std::env::var_os("ORBIT_DEMO").as_deref()) {
             router.route("/api/notices/tick", post(routes::tick_notices))
         } else {
             router
@@ -213,6 +215,35 @@ pub fn configured_port() -> Result<u16, StartError> {
         Ok(port) => port.parse().map_err(|_| StartError::InvalidPort),
         Err(std::env::VarError::NotPresent) => Ok(DEFAULT_PORT),
         Err(_) => Err(StartError::InvalidPort),
+    }
+}
+
+/// Whether the demo-only routes (`POST /api/notices/tick`, H72) are mounted.
+///
+/// The explicit flag and debug builds always get them; `ORBIT_DEMO=1` lets an installed release
+/// build trigger the scripted notice at the recording. Anything else (a normal installed app)
+/// keeps the route absent, as the release-mode test expects.
+pub fn demo_hooks(demo_flag: bool, demo_env: Option<&std::ffi::OsStr>) -> bool {
+    demo_flag
+        || cfg!(debug_assertions)
+        || demo_env.is_some_and(|value| !value.is_empty() && value != "0")
+}
+
+#[cfg(test)]
+mod demo_hooks_tests {
+    use super::demo_hooks;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn the_env_flag_only_enables_the_demo_route_when_set() {
+        let debug = cfg!(debug_assertions);
+        assert!(demo_hooks(false, Some(OsStr::new("1"))));
+        assert!(demo_hooks(true, None));
+        // A zero or empty value does not turn the hook on; debug builds have it anyway.
+        assert_eq!(demo_hooks(false, Some(OsStr::new("0"))), debug);
+        assert_eq!(demo_hooks(false, Some(OsStr::new(""))), debug);
+        // Without the variable, only the explicit flag or a debug build opens it.
+        assert_eq!(demo_hooks(false, None), debug);
     }
 }
 

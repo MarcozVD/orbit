@@ -466,29 +466,32 @@ impl LlmProvider for GroqProvider {
                 audio.mime.clone()
             };
 
+            let groq = self.base_url == DEFAULT_GROQ_BASE_URL;
             let mut attempt = 0;
             let response = loop {
+                let form = Form::new()
+                    .part(
+                        "file",
+                        Part::bytes(audio.bytes.clone())
+                            .file_name(audio.filename.clone())
+                            .mime_str(&mime)
+                            .map_err(|_| {
+                                LlmError::BadRequest("Tipo de audio no soportado.".into())
+                            })?,
+                    )
+                    .text("model", self.transcribe_model.clone())
+                    .text("language", audio.language.clone());
+                let form = if groq {
+                    form.text("response_format", "verbose_json")
+                        .text("temperature", "0")
+                } else {
+                    form.text("response_format", "json")
+                };
                 let response = self
                     .http
                     .post(format!("{}/audio/transcriptions", self.base_url))
                     .bearer_auth(&self.api_key)
-                    .multipart(
-                        Form::new()
-                            .part(
-                                "file",
-                                Part::bytes(audio.bytes.clone())
-                                    .file_name(audio.filename.clone())
-                                    .mime_str(&mime)
-                                    .map_err(|_| {
-                                        LlmError::BadRequest(
-                                            "Tipo de audio no soportado.".to_string(),
-                                        )
-                                    })?,
-                            )
-                            .text("model", self.transcribe_model.clone())
-                            .text("language", audio.language.clone())
-                            .text("response_format", "json"),
-                    )
+                    .multipart(form)
                     .send()
                     .await
                     .map_err(|_| LlmError::Http)?;
@@ -532,10 +535,7 @@ impl LlmProvider for GroqProvider {
                 .json::<Value>()
                 .await
                 .map_err(|_| LlmError::BadResponse)?;
-            body.get("text")
-                .and_then(Value::as_str)
-                .map(str::to_string)
-                .ok_or(LlmError::BadResponse)
+            crate::transcription::transcript(&body).ok_or(LlmError::BadResponse)
         })
     }
 

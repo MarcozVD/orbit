@@ -216,6 +216,7 @@ export const itemEnvelopeSchema = z.object({
   item: z.object({
     id: z.string().min(1),
     title: z.string(),
+    space_id: z.string().min(1).optional(),
     due_date: z.string().nullable().optional(),
     project_id: z.string().nullable().optional(),
   }),
@@ -229,6 +230,7 @@ export const itemsResponseSchema = z.object({
       title: z.string(),
       kind: z.string(),
       status: z.string(),
+      space_id: z.string().min(1).optional(),
       due_date: z.string().nullable().optional(),
       starts_at: z.string().nullable().optional(),
       ends_at: z.string().nullable().optional(),
