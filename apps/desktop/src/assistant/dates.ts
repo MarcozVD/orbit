@@ -5,6 +5,9 @@
  * demo it turned «el viernes» from Thursday into Sunday and «el lunes» into Wednesday. Here the
  * weekday words are resolved in local time (today counts as the next occurrence, D-T47) and a
  * model date that sits within a few days of the resolved weekday is snapped to it.
+ *
+ * HUECO: this reads Spanish weekday words only; a request with a date in another language or an
+ * idiom like «en quince días» keeps the model's date. The demo phrases are Spanish weekdays.
  */
 
 const WEEKDAYS: Record<string, number> = {

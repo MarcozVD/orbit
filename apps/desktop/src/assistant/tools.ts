@@ -156,6 +156,8 @@ const createItem: AssistantTool = {
     // H97: the same pendiente must not be created twice when the model repeats the call with a
     // slightly different date. What this run already wrote wins; then a persisted item with the
     // same title and space within three days counts as the same commitment.
+    // HUECO: the match is exact after normalizing case and spaces, so two genuinely different
+    // commitments with the same title in the same space merge. Acceptable for the demo data.
     const already = context.artifacts.createdItems?.find(
       (item) =>
         normalizeText(item.title) === normalizeText(args.title) && item.space_id === args.space_id,
