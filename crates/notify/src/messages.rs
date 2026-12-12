@@ -38,6 +38,7 @@ pub(super) fn deadline(
         message,
         [
             ("item_id", json!(item.id)),
+            ("space_id", json!(item.space_id)),
             ("title", json!(item.title)),
             ("due_date", json!(due)),
             ("calculation_id", json!(item.calculation_id)),
