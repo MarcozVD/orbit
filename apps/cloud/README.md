@@ -26,6 +26,7 @@ vercel deploy --prod
 | `ORBIT_SERVICE_KEY` | Clave del servicio que reserva y liquida uso. |
 | `ORBIT_OPERATOR_KEY` | Clave del operador que asigna planes manualmente. |
 | `CRON_SECRET` | Clave que Vercel envía al ejecutar la limpieza diaria. |
+| `ORBIT_AGENT_JWT_PRIVATE_KEY` | PEM privado RSA de al menos 2048 bits. Variable secreta obligatoria. La API devuelve 503 si falta o es inválida. |
 | `STRIPE_TEST_SECRET_KEY` | Opcional. Vacía activa modo manual. Con Stripe, solo claves de prueba. |
 | `STRIPE_TEST_WEBHOOK_SECRET` | Secreto de firma del endpoint Stripe de prueba. |
 | `STRIPE_TEST_PRO_PRICE_ID` | Precio recurrente de prueba para Pro. |
@@ -49,6 +50,7 @@ Tipos de petición y respuesta en [contrato TypeScript](src/contract.ts), export
 | `POST /v1/auth/recover` | Envía `loginId`, `recoveryCode` y la nueva `password`. Devuelve un código nuevo y revoca todas las sesiones anteriores. |
 | `POST /v1/auth/logout` | Revoca el token actual. |
 | `GET /v1/entitlements` | Plan efectivo y transición próxima. Con `?teamId=…` aplica derechos del propietario a ese contexto y devuelve rol, estado y `canUseIncludedModel`. |
+| `POST /v1/agent-token` | Canjea una sesión de cuenta por `{ token, expiresAt }` para `agentd`. Acepta un cuerpo JSON opcional con `{ teamId? }`. |
 | `GET /v1/teams` / `POST /v1/teams` | Lista equipos propios y asignados, o crea uno con `name`. |
 | `GET /v1/teams/{teamId}` | Equipo, rol, miembros, asientos y estado. |
 | `POST /v1/teams/{teamId}/invitations` | Invita con `accountId` y `role`. Comparte el token con su destinatario por un canal privado. |
@@ -66,6 +68,26 @@ La contraseña se deriva con scrypt y sal aleatoria. Guarda el `loginId` y el c�
 Equipos tiene cinco asientos, incluido el propietario, y permite un equipo por cuenta propietaria. Roles JSON `owner`, `admin`, `member`, `viewer`. Propietario y admin auditan. El administrador gestiona miembros y lectores. El propietario también gestiona administradores y conserva su rol. Una invitación dura 72 horas y ocupa un asiento al aceptarse. Tras degradar, el equipo queda archivado para lectura y permite revocar invitaciones, quitar miembros o salir.
 
 Un gestor puede comprobar si es invitable un UUID de cuenta que ya conoce. En el equipo circula el `accountId` compartible. El `loginId` privado se entrega al registrar y no aparece en equipos ni auditoría.
+
+### Token para `agentd`
+
+1. La app inicia sesión en Cloud y conserva el bearer de sesión en el llavero. Solicita `POST /v1/agent-token` con ese bearer y, si el usuario trabaja en un equipo, envía `{ "teamId": "…" }`.
+2. Cloud emite un JWT RS256 de diez minutos con `iss=orbit`, `aud=agentd`, `sub` igual al `accountId` opaco, `plan` efectivo, `iat`, `exp` y un `jti` nuevo. Incluye `teamId` solo al autorizar el contexto de equipo. El encabezado lleva un `kid` derivado del SHA-256 de la clave pública SPKI.
+3. La app mantiene el JWT en memoria y lo envía como `Authorization: Bearer <JWT>` a `/v1/chat` o `/v1/run` de `agentd` por HTTPS. Renueva al vencer `expiresAt`. Cerrar sesión impide renovar. Los JWT emitidos siguen siendo válidos hasta su vencimiento más la tolerancia de reloj de `agentd` (30 segundos).
+
+Pro y Equipos pueden pedir un token personal. Propietarios, administradores y miembros pueden pedir un token con plan `team` para un equipo activo. Cloud autoriza ese contexto y `agentd` aplica sus cupos por `sub`. El emisor devuelve `403 model_unavailable` para Gratis sin contexto de equipo, `403 forbidden` para lectores y `403 team_required` para miembros de un equipo archivado. Conserva el `404 not_found` de las rutas de equipo cuando falta el equipo o la membresía y devuelve `401 unauthorized` para una sesión ausente, vencida o revocada. La ruta comparte el límite sensible de 15 solicitudes por minuto y red.
+
+Genera un par por entorno con `node apps/cloud/scripts/generate-agent-keys.mjs`. El script crea `private.pem` y `public.pem` en un directorio nuevo bajo tu carpeta de usuario e imprime solo el directorio. Carga el contenido de `private.pem`, con sus saltos de línea, como `ORBIT_AGENT_JWT_PRIVATE_KEY` en Vercel. Guarda la copia privada en tu gestor de secretos. Copia `public.pem` al servidor de `agentd` y configura:
+
+```toml
+[auth]
+alg = "RS256"
+issuer = "orbit"
+audience = "agentd"
+public_key_file = "/etc/orbit/jwt-public.pem"
+```
+
+Esta versión de `agentd` carga una sola clave pública al arrancar. Para rotar, coordina el cambio de la variable en Cloud, el archivo público y el reinicio de `agentd` en una ventana de mantenimiento. La app deberá solicitar un token firmado con la clave nueva si `agentd` rechaza el anterior. `kid` identifica la clave del emisor.
 
 ### Medición del modelo
 
@@ -94,5 +116,14 @@ bash scripts/check.sh
 ```
 
 La suite aplica las mismas migraciones y consultas sobre SQLite en memoria. Para correr los mismos casos en PostgreSQL, prepara una base local con TLS llamada `orbit_cloud_test` y configura `ORBIT_TEST_DATABASE_URL`. Cada caso crea su propio esquema temporal. Las pruebas Stripe usan eventos firmados y un transporte sintético. El smoke test de Stripe real requiere una cuenta y claves de prueba.
+
+Para probar el contrato contra el verificador de `agentd`, ejecuta desde la raíz:
+
+```bash
+cargo build --locked -p agentd
+ORBIT_TEST_AGENTD_BIN="$(pwd)/target/debug/agentd" pnpm --filter @orbit/cloud test:agentd-contract
+```
+
+En Windows usa la ruta absoluta a `agentd.exe` en `ORBIT_TEST_AGENTD_BIN`. La prueba arranca el binario en loopback, firma con un par efímero y cubre aceptación, caducidad, vida máxima y algoritmo. No requiere claves de proveedor.
 
 Vercel ejecuta la limpieza a diario mediante `GET /v1/internal/prune` con el bearer `CRON_SECRET`. Para correr la misma limpieza manualmente, usa `pnpm --filter @orbit/cloud run prune` con el rol de aplicación. Elimina sesiones e invitaciones vencidas, rate limits con más de un día y recibos, contadores y deduplicación Stripe con más de 35 días. Conserva las cuentas, equipos y su auditoría.

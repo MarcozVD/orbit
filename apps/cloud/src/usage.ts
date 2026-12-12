@@ -62,12 +62,16 @@ async function addUsage(tx: Query, scope: Scope, id: string, day: string, tokens
   if (!updated) throw quotaExceeded(day, scope);
 }
 
-export async function reserveUsage(tx: Query, accountId: string, input: ReservationRequest, now: Date) {
-  const { rights, team } = await rightsFor(tx, accountId, now, input.teamId);
+export async function includedModelRights(tx: Query, accountId: string, now: Date, teamId?: string) {
+  const { rights, team } = await rightsFor(tx, accountId, now, teamId);
   if (team?.role === 'viewer') throw new ApiError(403, 'forbidden');
   if (team && !rights.features.sharedSpaces) throw new ApiError(403, 'team_required');
   if (!rights.features.modelIncluded) throw new ApiError(403, 'model_unavailable');
+  return { rights, team };
+}
 
+export async function reserveUsage(tx: Query, accountId: string, input: ReservationRequest, now: Date) {
+  const { rights } = await includedModelRights(tx, accountId, now, input.teamId);
   const teamId = input.teamId ?? null;
   const prior = await receipt(tx, accountId, input.requestId);
   if (prior) {

@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { accounts } from './accounts.ts';
+import type { AgentTokenSigner } from './agent-token.ts';
 import type { BillingProvider } from './billing-provider.ts';
 import type { ErrorCode } from './errors.ts';
 import type { entitlementsFor, plans } from './plans.ts';
@@ -34,6 +35,7 @@ export interface ApiV1 {
   'POST /v1/auth/login': Endpoint<Awaited<ReturnType<Auth['login']>>, z.input<typeof schemas.credentialsInput>>;
   'POST /v1/auth/recover': Endpoint<Awaited<ReturnType<Auth['recover']>>, z.input<typeof schemas.recoveryInput>>;
   'POST /v1/auth/logout': Endpoint<void>;
+  'POST /v1/agent-token': Endpoint<ReturnType<AgentTokenSigner>, z.input<typeof schemas.agentTokenInput> | undefined>;
   'GET /v1/entitlements': Endpoint<EntitlementsResponse, never, z.input<typeof schemas.entitlementsQuery>>;
   'GET /v1/teams': Endpoint<{ teams: Awaited<ReturnType<typeof listTeams>> }>;
   'POST /v1/teams': Endpoint<Awaited<ReturnType<typeof createTeam>>, z.input<typeof schemas.createTeamInput>>;

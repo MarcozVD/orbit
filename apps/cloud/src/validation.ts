@@ -16,6 +16,7 @@ export const createTeamInput = z.strictObject({ name: teamName });
 export const inviteInput = z.strictObject({ accountId: uuid, role: assignableRole });
 export const acceptInput = z.strictObject({ token: opaqueToken });
 export const changeRoleInput = z.strictObject({ role: assignableRole });
+export const agentTokenInput = z.strictObject({ teamId: uuid.optional() });
 export const entitlementsQuery = z.strictObject({ teamId: uuid.optional() });
 export const auditQuery = z.strictObject({
   limit: z.string().regex(/^(?:[1-9]|[1-9][0-9]|100)$/).transform(Number).optional(),

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
+import type { AgentTokenSigner } from '../src/agent-token.ts';
 import { createApi } from '../src/api.ts';
 import { manualBilling, type BillingProvider } from '../src/billing-provider.ts';
 import type { ApiV1, ErrorResponse } from '../src/contract.ts';
@@ -10,7 +11,8 @@ export const origin = 'https://orbit.example';
 export const start = '2026-12-11T19:00:00.000Z';
 const password = 'A unique sample password';
 
-export async function fixture(t: TestContext, billing: BillingProvider = manualBilling) {
+export async function fixture(t: TestContext, billing: BillingProvider = manualBilling,
+  signAgentToken: AgentTokenSigner = () => { throw new Error('Missing agent token signer fixture'); }) {
   const storage = await testDatabase();
   t.after(storage.close);
   const { database } = storage;
@@ -19,7 +21,7 @@ export async function fixture(t: TestContext, billing: BillingProvider = manualB
   const cronKey = newSecret();
   let now = new Date(start);
   const api = createApi({
-    db: database, billing, rateKey: newSecret(), operatorKey, serviceKey, cronKey,
+    db: database, billing, rateKey: newSecret(), operatorKey, serviceKey, cronKey, signAgentToken,
     clock: () => now, allowedOrigins: new Set([origin, 'tauri://localhost']), onVercel: true,
   });
   let nextIp = 1;

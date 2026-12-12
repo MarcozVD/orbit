@@ -8,6 +8,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test test/*.test.ts",
+    "test:agentd-contract": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test test/agentd-contract.ts",
     "migrate": "node --disable-warning=ExperimentalWarning --experimental-strip-types src/migrate.ts",
     "prune": "node --disable-warning=ExperimentalWarning --experimental-strip-types src/prune.ts"
   },

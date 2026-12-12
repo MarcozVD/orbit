@@ -1,3 +1,4 @@
+import { createAgentTokenSigner } from './agent-token.ts';
 import { createApi } from './api.ts';
 import { manualBilling, stripeBilling } from './billing-provider.ts';
 import { secretPattern } from './crypto.ts';
@@ -50,6 +51,7 @@ export function configuredApi(env: Environment) {
   const keys = secrets(env);
   const origins = allowedOrigins(env);
   const billing = billingProvider(env);
+  const signAgentToken = createAgentTokenSigner(env.ORBIT_AGENT_JWT_PRIVATE_KEY ?? '');
   const { database } = postgres(env.DATABASE_URL ?? '');
-  return createApi({ db: database, billing, allowedOrigins: origins, ...keys, onVercel: env.VERCEL === '1' });
+  return createApi({ db: database, billing, allowedOrigins: origins, signAgentToken, ...keys, onVercel: env.VERCEL === '1' });
 }

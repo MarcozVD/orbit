@@ -1,4 +1,5 @@
 import { authenticate, accounts, revokeSession } from './accounts.ts';
+import type { AgentTokenSigner } from './agent-token.ts';
 import { changeManualPlan, checkoutIntent, checkoutUrl, reconcileWebhook } from './billing.ts';
 import type { BillingProvider } from './billing-provider.ts';
 import { accountPlan } from './account-plans.ts';
@@ -9,7 +10,7 @@ import { bearer, clientNetwork, json, queryParams, rateLimit, readBody, requireK
 import { plans } from './plans.ts';
 import { prune } from './retention.ts';
 import { acceptInvite, changeMember, createTeam, invite, listTeams, revokeInvite, teamAudit, teamRoster } from './teams.ts';
-import { reserveUsage, rightsFor, settleUsage } from './usage.ts';
+import { includedModelRights, reserveUsage, rightsFor, settleUsage } from './usage.ts';
 import * as input from './validation.ts';
 
 export interface Settings {
@@ -20,6 +21,7 @@ export interface Settings {
   serviceKey: string;
   operatorKey: string;
   cronKey: string;
+  signAgentToken: AgentTokenSigner;
   onVercel: boolean;
   clock?: () => Date;
 }
@@ -66,6 +68,13 @@ function accountRoutes(settings: Settings): Route[] {
     { method: 'POST', path: /^\/v1\/auth\/logout$/, async handler(request) {
       await revokeSession(settings.db, bearer(request));
       return noContent;
+    } },
+    { method: 'POST', path: /^\/v1\/agent-token$/, limited: true, async handler(request, _url, now) {
+      const { teamId } = request.body ? await json(request, input.agentTokenInput) : {};
+      return authenticated(settings, request, now, async (tx, accountId) => {
+        const { rights, team } = await includedModelRights(tx, accountId, now, teamId);
+        return ok(settings.signAgentToken(accountId, rights.plan, now, team?.id));
+      });
     } },
     { method: 'GET', path: /^\/v1\/entitlements$/, async handler(request, url, now, _params, rewritten) {
       const query = queryParams(input.entitlementsQuery, url, rewritten);
