@@ -105,7 +105,7 @@ export function AssistantDemo() {
             {f.said}
           </p>
         ) : (
-          <p className="pt-8 text-center text-sm text-muted-foreground">Toca el orbe y cuéntale lo que te llegó.</p>
+          <p className="pt-8 text-center text-sm text-muted-foreground">Cuéntale lo que te llegó.</p>
         )}
         {f.steps.length && !f.reply ? (
           <ul className="space-y-1 text-[13px] text-muted-foreground">

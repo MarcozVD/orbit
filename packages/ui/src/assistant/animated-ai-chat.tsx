@@ -289,7 +289,7 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
               className="border-b border-border p-3"
               orbState={orbState}
               recording={recording}
-              status={recording ? "Escuchando…" : voice?.state === "transcribing" ? "Transcribiendo…" : "Pulsa el orbe para hablar"}
+              status={recording ? "Escuchando…" : voice?.state === "transcribing" ? "Transcribiendo…" : "Listo para ayudarte"}
               partial={partial}
               waiting={waiting}
               onToggle={() => (recording ? voice?.stop() : voice?.start("talk"))}
@@ -338,7 +338,6 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
                 disabled={!voice || voice.state === "transcribing" || talking}
                 aria-pressed={dictating}
                 aria-label={dictating ? "Detener dictado" : "Dictar"}
-                title={dictating ? "Detener dictado (no se envía)" : "Dictar: el texto aparece aquí, tú decides cuándo enviar"}
                 className={cn(
                   "rounded-control p-2 transition-colors",
                   dictating ? "bg-danger-soft text-danger" : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -362,7 +361,6 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
                 disabled={!voice || voice.state === "transcribing" || dictating}
                 aria-pressed={talking}
                 aria-label={talking ? "Terminar conversación" : "Hablar con el asistente"}
-                title={talking ? "Terminar conversación (Esc)" : "Hablar con el asistente"}
                 className={cn(
                   "rounded-control p-2 transition-colors",
                   talking ? "bg-accent-soft text-accent" : "text-muted-foreground hover:bg-muted hover:text-foreground",

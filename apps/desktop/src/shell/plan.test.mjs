@@ -144,3 +144,18 @@ test("each plan lists what it gives, and what does not exist yet is marked", () 
     }
   }
 });
+
+test("first run: the name, then always «¿A qué te dedicas?», even with a seeded profile (T74)", async () => {
+  const { firstRunStep } = await import("./plan.ts");
+  const empty = { name: "", callMe: "" };
+  const named = { name: "Ana", callMe: "" };
+  // Launch without a name and a profile already active (demo seed): name first, then the trade.
+  assert.equal(firstRunStep(true, empty, true), "identity");
+  assert.equal(firstRunStep(true, named, true), "trade");
+  // Not a first run: an active profile goes straight to the board.
+  assert.equal(firstRunStep(false, named, true), null);
+  assert.equal(firstRunStep(false, empty, true), null);
+  // No profile at all still asks.
+  assert.equal(firstRunStep(false, empty, false), "identity");
+  assert.equal(firstRunStep(false, named, false), "trade");
+});

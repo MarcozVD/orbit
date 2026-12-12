@@ -46,16 +46,16 @@ const words = (text: string, share: number) => {
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
 export function frameAt(ms: number): DemoFrame {
-  const base: DemoFrame = { orb: "breathing", status: "Toca el orbe y habla", recording: false, partial: "", said: null, steps: [], reply: "", proposal: false, done: false };
+  const base: DemoFrame = { orb: "breathing", status: "Listo para ayudarte", recording: false, partial: "", said: null, steps: [], reply: "", proposal: false, done: false };
   if (ms < T.listen) return base;
   if (ms < T.sent) {
-    return { ...base, orb: "listening", recording: true, status: "Te escucho · toca el orbe cuando termines", partial: words(SAID, clamp01((ms - T.listen) / (T.sent - T.listen - 400))) };
+    return { ...base, orb: "listening", recording: true, status: "Escuchando…", partial: words(SAID, clamp01((ms - T.listen) / (T.sent - T.listen - 400))) };
   }
   const said = SAID;
   if (ms < T.search) return { ...base, orb: "connecting", status: "Transcribiendo…", said };
   if (ms < T.solve) return { ...base, orb: "searching", status: "Trabajando…", said, steps: STEPS.slice(0, 1) };
   if (ms < T.speak) return { ...base, orb: "solving", status: "Trabajando…", said, steps: STEPS };
   const reply = words(REPLY, clamp01((ms - T.speak) / (T.proposal - T.speak - 300)));
-  if (ms < T.proposal) return { ...base, orb: "composing", status: "Respondiendo en voz alta · toca el orbe para callar", said, steps: STEPS, reply };
+  if (ms < T.proposal) return { ...base, orb: "composing", status: "Respondiendo en voz alta…", said, steps: STEPS, reply };
   return { ...base, orb: "breathing", status: "Espera tu sí para guardar nada", said, steps: STEPS, reply: REPLY, proposal: true, done: ms >= T.end };
 }

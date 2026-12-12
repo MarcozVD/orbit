@@ -98,12 +98,12 @@ function TalkStage({ onWrite, compact }: { onWrite: () => void; compact?: boolea
   const recording = a.voice.state === "recording";
   const transcribing = a.voice.state === "transcribing";
   const status = a.speaking
-    ? "Respondiendo en voz alta · toca el orbe para callar"
+    ? "Respondiendo en voz alta…"
     : recording
-      ? `${assistantText.recording} · toca el orbe cuando termines`
+      ? assistantText.recording
       : transcribing
         ? assistantText.transcribing
-        : a.waiting ?? (a.thinking ? t("assistant.working") : "Toca el orbe y habla");
+        : a.waiting ?? (a.thinking ? t("assistant.working") : "Listo para ayudarte");
   const toggle = () => {
     if (a.speaking) a.cancel();
     else if (recording) a.voice.stop();
@@ -199,9 +199,9 @@ export function AssistantConversation({
   const busyReason = doc.applying
     ? "Espera a que terminen de guardarse los cambios."
     : assistant.thinking
-    ? "Espera a que el asistente termine o pulsa Detener."
+    ? "El asistente está trabajando."
     : assistant.speaking
-      ? "El asistente está hablando; tócalo para callarlo."
+      ? "El asistente está hablando."
       : null;
   const talkActive = assistant.voice.mode === "talk" || assistant.speaking || assistant.active?.source === "talk";
   // Talk mode lives in the side panel (T50 Q23/Q25); the box on Inicio hands it over.
@@ -443,7 +443,6 @@ export function AssistantConversation({
             disabled={voiceBlocked || transcribing}
             aria-pressed={dictating && mine}
             aria-label={dictating && recording ? "Terminar dictado" : "Dictar"}
-            title={dictating && recording ? "Terminar dictado (no se envía)" : "Dictar: el texto aparece aquí y tú decides cuándo enviar"}
           >
             {dictating && recording && mine ? <Square /> : <Mic />}
           </Button>
@@ -454,7 +453,6 @@ export function AssistantConversation({
             onClick={() => startVoice("talk")}
             disabled={voiceBlocked || transcribing || (dictating && recording)}
             aria-label="Hablar con el asistente"
-            title="Hablar: conversación por voz, el asistente te responde"
             data-testid={variant === "panel" ? "assistant-talk-start" : `assistant-talk-start-${variant}`}
           >
             <Sparkles />
