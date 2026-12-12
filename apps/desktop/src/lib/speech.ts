@@ -1,8 +1,9 @@
 import type { AssistantArtifacts } from "../assistant/types.ts";
 
 /** Generate speech from structured results; model text can contain names, notes or credentials. */
-export function spokenReply(outcome: "answered" | "failed", result: AssistantArtifacts): string {
+export function spokenReply(outcome: "answered" | "failed", result: AssistantArtifacts, proposals = 0): string {
   if (outcome === "failed") return "No pude completar la solicitud. Dejé los detalles por escrito.";
+  if (proposals > 0) return `Te propuse ${proposals} ${proposals === 1 ? "acción" : "acciones"}. Puedes revisarlas en la conversación.`;
   const actions = [];
   if (result.itemId) actions.push("registré un elemento");
   if (result.calculation) actions.push("calculé el vencimiento");

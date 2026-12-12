@@ -10,6 +10,8 @@ export interface ConversationTurn {
   prompt: string;
   answer: string;
   outcome: TurnOutcome;
+  /** Document summaries stay visible locally and are not reused by the regular chat model. */
+  document?: true;
 }
 
 const CONVERSATION_KEY = "orbit.assistant.conversation.v1";
@@ -36,6 +38,7 @@ function bounded(turns: readonly ConversationTurn[]): ConversationTurn[] {
     prompt: turn.prompt.slice(0, MAX_TEXT),
     answer: turn.answer.slice(0, MAX_TEXT),
     outcome: turn.outcome,
+    ...(turn.document === true ? { document: true } : {}),
   }));
 }
 
@@ -84,7 +87,7 @@ export function appendTurn(
 /** The full transcript stays visible. Only the active profile's successful turns go to its model. */
 export function conversationContext(turns: readonly ConversationTurn[], profileId: string): ChatMessage[] {
   return turns
-    .filter((turn) => turn.profileId === profileId && turn.outcome === "answered" && turn.answer.trim())
+    .filter((turn) => turn.profileId === profileId && turn.outcome === "answered" && !turn.document && turn.answer.trim())
     .slice(-MAX_CONTEXT_TURNS)
     .flatMap((turn) => [
       { role: "user", content: turn.prompt.slice(0, MAX_CONTEXT_TEXT) },

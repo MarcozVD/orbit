@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::router::Level;
@@ -70,6 +71,52 @@ impl Agent {
             Agent::Planificador => include_str!("../prompts/planificador.md"),
         }
     }
+}
+
+#[derive(Clone, Copy, Serialize)]
+pub struct AgentInfo {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub description: &'static str,
+    pub enabled: bool,
+}
+
+pub fn registry() -> Vec<AgentInfo> {
+    Agent::ALL
+        .into_iter()
+        .map(|agent| {
+            let (label, description) = match agent {
+                Agent::Conversador => ("Conversador", "Entiende el pedido y deriva la lectura."),
+                Agent::Lector => ("Lector", "Extrae partes, hechos, fechas y citas."),
+                Agent::Sintetizador => ("Sintetizador", "Resume y ordena lo importante."),
+                Agent::Clasificador => ("Clasificador", "Identifica tipo, urgencia y destino."),
+                Agent::Planificador => (
+                    "Planificador",
+                    "Propone acciones con las reglas del oficio.",
+                ),
+            };
+            AgentInfo {
+                id: agent.name(),
+                label,
+                description,
+                enabled: true,
+            }
+        })
+        .chain([
+            AgentInfo {
+                id: "redactor",
+                label: "Redactor",
+                description: "Próximamente",
+                enabled: false,
+            },
+            AgentInfo {
+                id: "verificador",
+                label: "Verificador",
+                description: "Próximamente",
+                enabled: false,
+            },
+        ])
+        .collect()
 }
 
 /// The prompt of every agent, with its version.

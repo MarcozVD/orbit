@@ -10,4 +10,6 @@ Responde SOLO con un objeto JSON, sin texto alrededor:
 {"acciones":[{"herramienta":"...","argumentos":{...},"titulo":"..."}],"respuesta":"..."}
 - "acciones": de 0 a 4, solo si aportan. Cada "argumentos" debe respetar el esquema de su herramienta.
 - Usa el id de regla EXACTO que aparezca en las reglas del perfil; si no aparece, no calcules plazos.
+- Si viene "destino_local", usa ese valor literal como space_id. Orbit resolverá el espacio
+  del perfil activo. Omite project_id si no te dieron un id de proyecto.
 - "respuesta": 1 a 3 frases para la persona, con lo esencial y sin preguntas.

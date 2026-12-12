@@ -133,6 +133,8 @@ pub enum RouterError {
     NoModel(&'static str),
     #[error("every model of level {level} failed: {reason}")]
     AllFailed { level: &'static str, reason: String },
+    #[error("model provider rate limit or quota reached")]
+    ProviderQuota,
     #[error("the provider answered something that is not a chat completion")]
     BadResponse,
     #[error(transparent)]
@@ -153,6 +155,9 @@ impl RouterError {
             }
             RouterError::AllFailed { .. } => {
                 "Ningún modelo pudo responder ahora mismo. Inténtalo de nuevo en un momento.".to_string()
+            }
+            RouterError::ProviderQuota => {
+                "El proveedor alcanzó su límite de uso. Inténtalo cuando se renueve su cuota.".to_string()
             }
             RouterError::BadResponse => {
                 "El modelo devolvió una respuesta que no se pudo leer.".to_string()
@@ -330,6 +335,9 @@ impl Router {
                         "principal failed, trying the backup"
                     );
                     last_reason = error.to_string();
+                }
+                Err(LlmError::DailyQuota | LlmError::Upstream(429)) => {
+                    return Err(RouterError::ProviderQuota);
                 }
                 Err(error) => {
                     return Err(RouterError::AllFailed {

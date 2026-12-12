@@ -53,8 +53,12 @@ impl AppState {
         names.dedup();
         let secrets = Secrets::from_env(names)?;
         let verifier = Verifier::from_config(&config.auth)?;
+        Ok(Self::with_credentials(config, verifier, secrets))
+    }
+
+    pub(crate) fn with_credentials(config: Config, verifier: Verifier, secrets: Secrets) -> Self {
         let router = Router::from_config(&config, &secrets);
-        Ok(Self::assemble(config, router, verifier, secrets))
+        Self::assemble(config, router, verifier, secrets)
     }
 
     /// Test seam: the caller brings the router (scripted) and the verifier.

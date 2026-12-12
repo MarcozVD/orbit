@@ -40,6 +40,14 @@ test("an interrupted turn is visible and failed writes retain the session withou
   assert.deepEqual(conversationContext(result.turns, "student"), []);
 });
 
+test("document summaries survive reload without entering ordinary model context", () => {
+  const storage = memory();
+  const turn = { id: "id", profileId: "student", source: "text", prompt: "Lee el documento", answer: "Resumen privado", outcome: "answered", document: true };
+  appendTurn(storage, [], turn);
+  assert.deepEqual(readConversation(storage, "student"), [turn]);
+  assert.deepEqual(conversationContext(readConversation(storage, "student"), "student"), []);
+});
+
 test("speech picks a local Spanish voice and never includes names from results", () => {
   const remote = { localService: false, lang: "es-CO" };
   const local = { localService: true, lang: "es-MX" };
