@@ -1,3 +1,4 @@
+import { REPO_URL } from "../lib/base.ts";
 import { OrbMark } from "../icons.tsx";
 
 const links = [
@@ -25,7 +26,7 @@ export function Header() {
             </a>
           ))}
         </nav>
-        <a href="#descarga" className="btn btn-light !min-h-9 !px-4 text-[14px]">
+        <a href={REPO_URL} target="_blank" rel="noreferrer" className="btn btn-light !min-h-9 !px-4 text-[14px]">
           Conseguir la beta
         </a>
       </div>

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { agents, steps } from "../data.ts";
+import { asset } from "../lib/base.ts";
 import { gsap, MEDIA } from "../lib/motion.ts";
 
 type PlanView = "free" | "pro" | "team";
@@ -17,7 +18,7 @@ const VIEWS: View[] = [
   {
     id: "free",
     label: "Gratis",
-    shot: { src: "/app/inicio-claro.webp", width: 1280, height: 800, alt: "Inicio de Orbit en el perfil Abogado: saludo, caja del asistente, vencimientos de hoy y de la semana, y la gráfica de hechos y vencimientos." },
+    shot: { src: asset("/app/inicio-claro.webp"), width: 1280, height: 800, alt: "Inicio de Orbit en el perfil Abogado: saludo, caja del asistente, vencimientos de hoy y de la semana, y la gráfica de hechos y vencimientos." },
     note: "Todo local, con 2 perfiles de oficio y tu propio modelo de IA.",
     cards: [
       { title: "2 perfiles de oficio", body: "Por ejemplo, Abogado y Estudiante. Cambias entre ellos desde el menú." },
@@ -27,7 +28,7 @@ const VIEWS: View[] = [
   {
     id: "pro",
     label: "Pro",
-    shot: { src: "/app/hoy-oscuro.webp", width: 1280, height: 800, alt: "Vista Hoy de Orbit en modo oscuro: lo que vence esta semana, lo que vence pronto con el botón Ver cálculo y el asistente al lado, que acaba de crear un ítem y reservar un bloque." },
+    shot: { src: asset("/app/hoy-oscuro.webp"), width: 1280, height: 800, alt: "Vista Hoy de Orbit en modo oscuro: lo que vence esta semana, lo que vence pronto con el botón Ver cálculo y el asistente al lado, que acaba de crear un ítem y reservar un bloque." },
     note: "Perfiles ilimitados, avisos avanzados y flujos guardados.",
     cards: [
       { title: "Ver cálculo", body: "Cada vencimiento dice qué días contó, cuáles excluyó (festivos, vacancia) y con qué norma." },
@@ -37,7 +38,7 @@ const VIEWS: View[] = [
   {
     id: "team",
     label: "Equipos",
-    shot: { src: "/app/calendario-oscuro.webp", width: 1280, height: 800, alt: "Calendario de Orbit en modo oscuro: el mes con los días que tienen vencimientos, la agenda del día y lo que vence pronto." },
+    shot: { src: asset("/app/calendario-oscuro.webp"), width: 1280, height: 800, alt: "Calendario de Orbit en modo oscuro: el mes con los días que tienen vencimientos, la agenda del día y lo que vence pronto." },
     note: "Pro para cada persona, con espacios compartidos y roles.",
     cards: [
       { title: "Un calendario para el despacho", body: "Audiencias y vencimientos de todos en el mismo mes.", soon: true },
