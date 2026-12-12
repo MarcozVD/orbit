@@ -197,6 +197,7 @@ export const es = {
   "settings.font": "Tipografía",
   "settings.zoom": "Tamaño de la app",
   "settings.zoom.hint": "Todo crece o se achica junto. 90 % es el tamaño de siempre.",
+  "settings.zoom.browser": "En el navegador, usa Ctrl + y Ctrl − para cambiar el tamaño.",
   "settings.saved": "Apariencia guardada",
   "settings.assistant": "Asistente",
   "settings.assistant.on": "Conectado",

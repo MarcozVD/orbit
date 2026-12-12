@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { ThemeMode } from "../App.tsx";
 import { insideTauri } from "../api/config.ts";
 import { readDesktopPreferences, saveDesktopPreferences, type DesktopFont, type DesktopPreferences } from "../lib/desktop-preferences.ts";
-import { ACCENTS, DEFAULT_ZOOM, accentHex, FONTS, ZOOMS, applyAppearance, readZoom, saveZoom } from "../shell/appearance.ts";
+import { ACCENTS, accentHex, FONTS, ZOOMS, applyAppearance, applyZoom, readZoom, saveZoom } from "../shell/appearance.ts";
 import { Button, ContactCard, Input, Label, PricingSection, cn, useToast, type PricingPlan } from "@orbit/ui";
 import { BookOpen, Briefcase, CalendarDays, ExternalLink, HardDrive, Infinity as InfinityIcon, KeyRound, Layers, Minus, Plus, Scale, ScrollText, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { LANDING_URL } from "../config.ts";
@@ -34,9 +34,9 @@ function Card({ title, children, wide = false, hint }: { title: string; children
   );
 }
 
-function Segmented<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; style?: React.CSSProperties }[]; onChange: (value: T) => void }) {
+function Segmented<T extends string | number>({ label, value, options, onChange, disabled = false }: { label: string; value: T; options: { value: T; label: string; style?: React.CSSProperties }[]; onChange: (value: T) => void; disabled?: boolean }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+    <div role="radiogroup" aria-label={label} aria-disabled={disabled || undefined} className={cn("flex flex-wrap gap-1.5", disabled && "pointer-events-none opacity-50")}>
       {options.map((o) => (
         <button
           key={String(o.value)}
@@ -65,14 +65,15 @@ function AppearanceSettings({ themeMode, onSetTheme }: { themeMode: ThemeMode; o
   const toast = useToast();
   const [prefs, setPrefs] = useState<DesktopPreferences>(() => readDesktopPreferences(window.localStorage));
   const [zoom, setZoom] = useState(() => readZoom());
-  const native = insideTauri() ? DEFAULT_ZOOM : 1;
+  const native = insideTauri();
   const update = (next: DesktopPreferences, nextZoom = zoom) => {
     try {
       const saved = saveDesktopPreferences(window.localStorage, next);
       const z = saveZoom(nextZoom);
       setPrefs(saved);
       setZoom(z);
-      applyAppearance(saved, z, native);
+      applyAppearance(saved);
+      if (z !== zoom) void applyZoom(z);
     } catch (error) {
       toast(error instanceof Error ? error.message : t("toast.failed"), "error");
     }
@@ -127,8 +128,8 @@ function AppearanceSettings({ themeMode, onSetTheme }: { themeMode: ThemeMode; o
         </div>
         <div className="space-y-2">
           <p className="text-[13px] font-medium">{t("settings.zoom")}</p>
-          <Segmented label={t("settings.zoom")} value={zoom} onChange={(z: number) => update(prefs, z)} options={ZOOMS.map((z) => ({ value: z, label: `${Math.round(z * 100)} %` }))} />
-          <p className="text-xs text-muted-foreground">{t("settings.zoom.hint")}</p>
+          <Segmented label={t("settings.zoom")} disabled={!native} value={zoom} onChange={(z: number) => update(prefs, z)} options={ZOOMS.map((z) => ({ value: z, label: `${Math.round(z * 100)} %` }))} />
+          <p className="text-xs text-muted-foreground">{native ? t("settings.zoom.hint") : t("settings.zoom.browser")}</p>
         </div>
       </div>
     </Card>

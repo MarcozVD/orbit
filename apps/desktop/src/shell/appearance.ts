@@ -59,15 +59,41 @@ export function saveZoom(value: number, storage: Pick<Storage, "setItem"> | unde
   return zoom;
 }
 
+/** A Tauri command and its arguments; `null` when there is nothing to ask the window. */
+export type WindowCall = { cmd: "set_app_zoom"; args: { factor: number } } | { cmd: "set_app_background"; args: { dark: boolean } } | null;
+
 /**
- * CSS zoom over what the window already has: inside Tauri the WebView starts at 90 % (T49), so the
- * page only adds the difference; in the browser it applies the whole factor.
+ * "Tamaño de la app" is the WebView's native zoom (T57). CSS `zoom` on `<html>` used to scale the page
+ * without resizing its viewport, so at 100 %+ the edges were cut and at 80 % the bottom bar floated.
+ * The browser preview keeps its own zoom (Ctrl + / Ctrl −).
  */
-export function cssZoom(zoom: number, nativeZoom: number): number {
-  return Math.round((zoom / nativeZoom) * 1000) / 1000;
+export function zoomCall(zoom: number, inTauri: boolean): WindowCall {
+  if (!inTauri) return null;
+  return { cmd: "set_app_zoom", args: { factor: ZOOMS.includes(zoom) ? zoom : DEFAULT_ZOOM } };
 }
 
-export function applyAppearance(prefs: DesktopPreferences, zoom: number, nativeZoom: number, root: HTMLElement = document.documentElement): void {
+/** The window background follows the theme so resizing never flashes a pale band (T57). */
+export function backgroundCall(dark: boolean, inTauri: boolean): WindowCall {
+  return inTauri ? { cmd: "set_app_background", args: { dark } } : null;
+}
+
+async function callWindow(call: WindowCall): Promise<void> {
+  if (!call) return;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke(call.cmd, call.args);
+  } catch (error) {
+    console.warn(`orbit: ${call.cmd} failed`, error);
+  }
+}
+
+const inTauri = (): boolean => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+export const applyZoom = (zoom: number): Promise<void> => callWindow(zoomCall(zoom, inTauri()));
+export const syncWindowBackground = (dark: boolean): Promise<void> => callWindow(backgroundCall(dark, inTauri()));
+
+/** Accent and typeface on `<html>`. The zoom is never CSS (see `zoomCall`). */
+export function applyAppearance(prefs: DesktopPreferences, root: HTMLElement = document.documentElement): void {
   if (prefs.accent) {
     root.dataset.accent = "custom";
     root.style.setProperty("--accent-user", prefs.accent);
@@ -77,7 +103,5 @@ export function applyAppearance(prefs: DesktopPreferences, zoom: number, nativeZ
   }
   if (prefs.font === "geist") delete root.dataset.font;
   else root.dataset.font = prefs.font;
-  const factor = cssZoom(zoom, nativeZoom);
-  if (factor === 1) root.style.removeProperty("zoom");
-  else root.style.setProperty("zoom", String(factor));
+  root.style.removeProperty("zoom");
 }
