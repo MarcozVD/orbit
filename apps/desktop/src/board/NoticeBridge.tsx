@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { t } from "../i18n.ts";
 import { noticeFor, type NoticeText } from "../notify/mapping.ts";
-import { focusWindow, shouldNotifyDesktop, showDesktopNotice, windowState } from "../notify/desktop.ts";
+import { openDesktopNotice, shouldNotifyDesktop, showDesktopNotice, windowState } from "../notify/desktop.ts";
 import { notify, useNoticePosition } from "../notify/notify.tsx";
 import { addPendingNotice, resetPendingNotices, resetWorkflowOffers } from "../notify/pending.ts";
 import { inActiveScope, noticeSpaceId } from "../notify/profileScope.ts";
@@ -87,11 +87,7 @@ async function maybeDesktop(event: OrbitEvent, open: Open, canShow: () => boolea
     title,
     body,
     canShow,
-    onOpen: () => {
-      if (!canShow()) return;
-      void focusWindow();
-      openTarget(target, open);
-    },
+    onOpen: () => void openDesktopNotice(() => openTarget(target, open), canShow),
   });
 }
 
@@ -149,11 +145,7 @@ export function NoticeBridge({ boardRef, navigate, section, profileId, activeSpa
           title: notice.title,
           body: notice.body,
           canShow,
-          onOpen: () => {
-            if (!canShow()) return;
-            void focusWindow();
-            openTarget(notice.target, open);
-          },
+          onOpen: () => void openDesktopNotice(() => openTarget(notice.target, open), canShow),
         });
       }
     }, 30_000);
