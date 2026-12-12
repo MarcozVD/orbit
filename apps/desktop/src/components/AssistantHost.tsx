@@ -1,15 +1,30 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AnimatedAIChat, AssistantLauncher, type OrbState } from "@orbit/ui";
+import { type OrbState } from "@orbit/ui";
 import { createClient, ASSISTANT_CONFIG_EVENT, type AssistantStatus } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
-import { OrbitApiClient, OrbitChatProvider, useAssistantRun, useVoiceInput } from "../assistant/index.ts";
+import { OrbitApiClient, OrbitChatProvider } from "../assistant/index.ts";
 import type { VoiceMode } from "../assistant/index.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
+import type { ConversationTurn, TurnSource } from "../lib/conversation.ts";
+import { useAssistantConversation } from "../lib/use-assistant-conversation.ts";
+
+export interface LiveTurn {
+  id: string;
+  prompt: string;
+  source: TurnSource;
+}
 
 interface AssistantView {
   thinking: boolean;
   unavailable?: string;
+  /** Sends a typed turn. Kept for callers that only need to ask (Flujos). */
   onSubmit?: (text: string) => void;
+  /** Sends a turn; resolves false when the assistant cannot take it now (busy, speaking, listening). */
+  submit?: (text: string, source?: TurnSource) => Promise<boolean>;
+  /** Finished turns of the conversation, per profile and persisted on this device (T49/T50 Q22). */
+  turns: ConversationTurn[];
+  /** The turn in progress, if any. Its steps and answer are the fields below. */
+  active: LiveTurn | null;
   steps: { id: string; label: string; status: "running" | "ok" | "error" }[];
   answer: string;
   error: string | null;
@@ -19,12 +34,20 @@ interface AssistantView {
   notice?: string;
   /** Which Thinking Orb animation matches the current state (T41). */
   orbState: OrbState;
+  /** The assistant is reading its reply aloud (talk mode, T50 Q25). */
+  speaking: boolean;
+  speechError: string | null;
+  persistenceError: boolean;
+  /** Stops everything: microphone, voice playback and the run in progress. */
+  cancel: () => void;
+  clearHistory: () => boolean;
   /** Voice is two buttons: dictate into the composer, or talk to the assistant (T41). */
   voice: {
     state: "idle" | "recording" | "transcribing";
     level: number;
     error: string | null;
     partial: string;
+    /** Only dictation transcripts reach the composers; talk turns are sent by the host. */
     transcript: { text: string; nonce: number; mode: VoiceMode } | null;
     mode: VoiceMode | null;
     start: (mode: VoiceMode) => void;
@@ -33,13 +56,21 @@ interface AssistantView {
   };
 }
 
+const noop = () => undefined;
 const IDLE: AssistantView = {
   thinking: false,
+  turns: [],
+  active: null,
   steps: [],
   answer: "",
   error: null,
   waiting: null,
   orbState: "breathing",
+  speaking: false,
+  speechError: null,
+  persistenceError: false,
+  cancel: noop,
+  clearHistory: () => false,
   voice: {
     state: "idle",
     level: 0,
@@ -47,9 +78,9 @@ const IDLE: AssistantView = {
     partial: "",
     transcript: null,
     mode: null,
-    start: () => undefined,
-    stop: () => undefined,
-    cancel: () => undefined,
+    start: noop,
+    stop: noop,
+    cancel: noop,
   },
 };
 const Ctx = createContext<AssistantView>(IDLE);
@@ -60,7 +91,9 @@ function orbStateFor(
   steps: { status: "running" | "ok" | "error" }[],
   waiting: string | null,
   voice: { mode: VoiceMode | null; state: "idle" | "recording" | "transcribing" },
+  speaking: boolean,
 ): OrbState {
+  if (speaking) return "composing";
   if (voice.mode === "talk" && voice.state === "recording") return "listening";
   if (voice.state === "transcribing") return "searching";
   if (waiting) return "searching";
@@ -74,9 +107,13 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
   const { reload, profile, spaces, projects } = useOrbit();
   const [status, setStatus] = useState<AssistantStatus | null>(null);
   const connected = status === null ? null : status.connected;
-  const run = useAssistantRun({
+  const voiceEnabled = connected !== false && status?.transcribes !== false;
+  // One owner for the run, the per-profile history, dictation, talk turns and playback (T49).
+  const convo = useAssistantConversation({
     provider,
     api,
+    transcriber: api,
+    voiceEnabled,
     profileId: profile?.id,
     profileKind: profile?.kind,
     ruleIds: profile?.rule_ids,
@@ -95,8 +132,7 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
         }
       : {}),
   });
-  const voiceEnabled = connected !== false && status?.transcribes !== false;
-  const voice = useVoiceInput({ transcriber: api, enabled: voiceEnabled });
+  const { voice } = convo;
 
   // Is there a model, and can it use tools? Asked on mount, after a failed run (the key may have
   // been set meanwhile) and when Configuración saves a new provider (T43).
@@ -113,24 +149,27 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
       alive = false;
       window.removeEventListener(ASSISTANT_CONFIG_EVENT, load);
     };
-  }, [run.error]);
+  }, [convo.error]);
 
   // The assistant may have created or changed things: refresh the views when a run ends, even
   // when the model fails after successful actions (T36: the blocks must show up).
-  const okSteps = run.steps.filter((step) => step.status === "ok").length;
+  const okSteps = convo.steps.filter((step) => step.status === "ok").length;
   useEffect(() => {
-    if (run.status === "done" || (run.status === "error" && okSteps > 0)) void reload();
-  }, [run.status, okSteps, reload]);
+    if (convo.status === "done" || (convo.status === "error" && okSteps > 0)) void reload();
+  }, [convo.status, okSteps, reload]);
 
   const view = useMemo<AssistantView>(
     () => ({
-      thinking: run.status === "running",
+      thinking: convo.status === "running",
       unavailable: connected === false ? "Asistente sin conectar · configúralo en Configuración" : undefined,
-      onSubmit: (text) => void run.run(text),
-      steps: run.steps.map((s) => ({ id: s.id, label: s.label, status: s.status })),
-      answer: run.answer,
-      error: run.error,
-      waiting: run.waiting,
+      onSubmit: (text) => void convo.submit(text),
+      submit: convo.submit,
+      turns: convo.turns,
+      active: convo.active ? { id: convo.active.id, prompt: convo.active.prompt, source: convo.active.source } : null,
+      steps: convo.steps.map((s) => ({ id: s.id, label: s.label, status: s.status })),
+      answer: convo.answer,
+      error: convo.error,
+      waiting: convo.waiting,
       notice:
         status?.connected && (status.tool_calls === false || status.transcribes === false)
           ? [
@@ -144,7 +183,12 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
               .filter(Boolean)
               .join(" ")
           : undefined,
-      orbState: orbStateFor(run.status, run.steps, run.waiting, { mode: voice.mode, state: voice.state }),
+      orbState: orbStateFor(convo.status, convo.steps, convo.waiting, { mode: voice.mode, state: voice.state }, convo.speaking),
+      speaking: convo.speaking,
+      speechError: convo.speechError,
+      persistenceError: convo.persistenceError,
+      cancel: convo.cancel,
+      clearHistory: convo.clearHistory,
       voice: {
         state: voice.state,
         level: voice.level,
@@ -153,31 +197,18 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
         transcript: voice.transcript,
         mode: voice.mode,
         start: voice.start,
-        stop: voice.stop,
+        stop: () => void voice.stop(),
         cancel: voice.cancel,
       },
     }),
-    [
-      run,
-      connected,
-      status,
-      voice.state,
-      voice.level,
-      voice.error,
-      voice.partial,
-      voice.transcript,
-      voice.mode,
-      voice.start,
-      voice.stop,
-      voice.cancel,
-    ],
+    [convo, connected, status, voice],
   );
   return <Ctx.Provider value={view}>{children}</Ctx.Provider>;
 }
 
 /**
- * One assistant for the whole app: the floating orb and the Chat module share this run (T5's
- * `useAssistantRun`), so a question asked in one place shows its answer in the other.
+ * One assistant for the whole app: the side panel and the box on Inicio share this conversation
+ * (T49's `useAssistantConversation`), so a question asked in one place shows its answer in the other.
  */
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const [deps, setDeps] = useState<{ api: OrbitApiClient; provider: OrbitChatProvider } | null>(null);
@@ -201,62 +232,10 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The floating orb that opens the chat as a layer. */
-export function AssistantOrb({ dark }: { dark: boolean }) {
-  return <AssistantLauncher dark={dark} {...useContext(Ctx)} />;
-}
-
-/** The chat as a box of a board. */
-export function ChatModule() {
-  return <AnimatedAIChat embedded {...useContext(Ctx)} />;
-}
+/** Any view can ask the shell to open the assistant panel. */
+export const ASSISTANT_OPEN_EVENT = "orbit:assistant-open";
 
 /** Read the shared assistant from any view (Inicio, T34). */
 export function useAssistant(): AssistantView {
   return useContext(Ctx);
-}
-
-/**
- * The minimized timeline (T34): the last steps next to the orb, in plain language, while the
- * assistant works after leaving Inicio. No ids, tool names or payloads reach the screen.
- */
-export function AssistantActivity() {
-  const { thinking, steps, waiting } = useContext(Ctx);
-  if (!thinking && steps.length === 0) return null;
-  const latest = steps.slice(-3);
-  return (
-    <div
-      aria-live="polite"
-      className="fixed bottom-24 right-5 z-[1900] w-[19rem] rounded-card border border-border bg-card p-3 text-foreground"
-    >
-      <p className="label-mono mb-2 flex items-center gap-2 text-muted-foreground">
-        <span
-          className={thinking ? "size-1.5 animate-pulse rounded-full bg-brand" : "size-1.5 rounded-full bg-ok"}
-          aria-hidden
-        />
-        {waiting ? "Un momento" : thinking ? "Trabajando" : "Listo"}
-      </p>
-      {waiting ? (
-        <p className="text-[13px] leading-snug text-muted-foreground">{waiting}</p>
-      ) : (
-        <ol className="space-y-1.5 text-[13px] leading-snug">
-          {latest.map((step) => (
-            <li key={step.id} className="flex items-start gap-2">
-              <span
-                className={
-                  step.status === "error"
-                    ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-danger"
-                    : step.status === "ok"
-                      ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-ok"
-                      : "mt-1.5 size-1.5 shrink-0 animate-pulse rounded-full bg-brand"
-                }
-                aria-hidden
-              />
-              <span>{step.label}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  );
 }

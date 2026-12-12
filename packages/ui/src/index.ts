@@ -32,16 +32,23 @@ export { ScrollArea } from "./ui/scroll-area";
 export { Popover, PopoverTrigger, PopoverContent } from "./ui/popover";
 export { Label } from "./ui/label";
 export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "./ui/table";
-export { ToastProvider, useToast } from "./components/toast";
+export { ToastProvider, useToast, offerToast } from "./components/toast";
 // Orbit's own pieces (kept): shell, Today, assistant, 21st.dev components.
 export { GetStartedButton } from "./components/get-started-button";
-export { AppShell } from "./shell/AppShell";
-export { SidebarNav, type NavItemData, type NavGroupData, type NavFooterCard, type WorkspaceData, type WorkspaceOption } from "./shell/sidebar-nav";
 export { DayPlan } from "./today/DayPlan";
 export { DeadlineCard, type DeadlineCardProps } from "./today/DeadlineCard";
 export { DeadlineExplanation } from "./today/DeadlineExplanation";
 export { AgendaList } from "./today/AgendaList";
-export { AssistantLauncher, type AssistantLauncherProps } from "./assistant/AssistantLauncher";
 export { AnimatedAIChat, type AnimatedAIChatProps, type ChatVoice, type VoiceButtonMode } from "./assistant/animated-ai-chat";
 export { AssistantTalkPanel, type AssistantTalkPanelProps } from "./assistant/AssistantTalkPanel";
-export type { OrbState } from "thinking-orbs";
+export { ThinkingOrb, type OrbState } from "thinking-orbs";
+export {
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel,
+  SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuAction, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem,
+  SidebarMenuSkeleton, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarProvider, SidebarRail,
+  SidebarSeparator, SidebarTrigger, useSidebar,
+} from "./ui/sidebar";
+export { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent, type ChartConfig } from "./ui/chart";
+export { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
+export { ContactCard, type ContactCardProps, type ContactInfoProps } from "./components/contact-card";
+export { PricingSection, type PricingPlan } from "./components/pricing-section";

@@ -62,7 +62,7 @@ function OfferCard({ offer }: { offer: WorkflowOffer }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          className="rounded-control bg-brand px-3 py-1.5 text-xs font-medium text-brand-foreground disabled:opacity-50"
+          className="inline-flex h-7 cursor-pointer items-center rounded-control bg-brand px-3 text-xs font-medium text-brand-foreground relief transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           onClick={() => void execute()}
           disabled={busy}
           data-testid="workflow-execute"
@@ -71,7 +71,7 @@ function OfferCard({ offer }: { offer: WorkflowOffer }) {
         </button>
         <button
           type="button"
-          className="rounded-control border border-border px-3 py-1.5 text-xs"
+          className="inline-flex h-7 cursor-pointer items-center rounded-control border border-border bg-surface px-3 text-xs relief transition-colors hover:bg-muted"
           onClick={() => removeWorkflowOffer(offer.id)}
           disabled={busy}
         >

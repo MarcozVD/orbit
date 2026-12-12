@@ -43,14 +43,17 @@ const PAIRS = [
   ["ok", "ok-soft"],
 ];
 
-test("the Sky palette has the agreed anchors", () => {
-  assert.equal(light.background, "#f4f5f8");
-  assert.equal(light.surface, "#ffffff");
-  assert.equal(light.brand, "#2a5ce6");
-  assert.equal(dark.background, "#141416");
-  assert.equal(dark.surface, "#1c1c1f");
-  assert.equal(dark.brand, "#5b83eb");
-  assert.equal(light["sky-via"], "#8eaaf0");
+test("the Mono palette has the agreed anchors (T42 Q1/Q15)", () => {
+  assert.equal(light["mono-0"], "#f2f2f2");
+  assert.equal(light["mono-1"], "#8a8a8a");
+  assert.equal(light["mono-2"], "#262626");
+  assert.equal(light["mono-3"], "#060606");
+  assert.equal(light.surface, "#f2f2f2");
+  assert.equal(light.foreground, "#060606");
+  assert.equal(dark.background, "#060606");
+  assert.equal(dark.foreground, "#f2f2f2");
+  assert.equal(dark.border, "#262626");
+  assert.equal(dark["muted-foreground"], "#8a8a8a");
 });
 
 for (const [name, palette] of [["light", light], ["dark", dark]]) {
@@ -79,7 +82,8 @@ test("no loose hex colours outside the token file", () => {
     for (const file of walk(root)) {
       if (!/\.(tsx?|css)$/.test(file) || file.endsWith("styles.css") || file.endsWith(".test.mjs")) continue;
       const text = readFileSync(file, "utf8");
-      if (/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![0-9a-fA-F])/.test(text.replace(/&#\d+;|href="#|\/\/.*$/gm, ""))) offenders.push(file.slice(file.indexOf("orbit-wt") + 9));
+      // Attribute selectors such as `[stroke='#ccc']` (shadcn Chart) match a library's default, they paint nothing.
+      if (/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![0-9a-fA-F])/.test(text.replace(/&#\d+;|href="#|\/\/.*$|\[(?:stroke|fill)='#[0-9a-fA-F]{3,6}'\]/gm, ""))) offenders.push(file.slice(file.indexOf("orbit-wt") + 9));
     }
   }
   assert.deepEqual(offenders, []);

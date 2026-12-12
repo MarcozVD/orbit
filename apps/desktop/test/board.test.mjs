@@ -22,13 +22,15 @@ test("every view has its tabs: one theme each, a space or project has board, lis
   assert.deepEqual(tabsFor("calendar").map((t) => t.id), ["agenda", "month"]);
   assert.deepEqual(tabsFor("inbox").map((t) => t.id), ["inbox"]);
   assert.deepEqual(tabsFor("agents").map((t) => t.id), ["agents"]);
-  assert.deepEqual(tabsFor("space:s1").map((t) => t.id), ["board", "list", "due"]);
-  assert.deepEqual(tabsFor("project:p1").map((t) => t.id), ["board", "list", "due"]);
+  // T50 Q28: Tabla and Cronograma join Tablero and Lista.
+  assert.deepEqual(tabsFor("space:s1").map((t) => t.id), ["board", "list", "table", "timeline", "due"]);
+  assert.deepEqual(tabsFor("project:p1").map((t) => t.id), ["board", "list", "table", "timeline", "due"]);
   assert.deepEqual(tabsFor("settings"), []);
 });
 
+// T50 Q26 (reverts T42 Q20): the Chat block left Hoy; Detail takes its place.
 test("default modules: a few per view, never the theme itself", () => {
-  assert.deepEqual(mods(defaultViewModules("today")), ["agenda", "chat"]);
+  assert.deepEqual(mods(defaultViewModules("today")), ["agenda", "detail"]);
   assert.deepEqual(mods(defaultViewModules("calendar")), ["due"]);
   assert.deepEqual(mods(defaultViewModules("inbox")), ["detail"]);
   assert.deepEqual(mods(defaultViewModules("space:s")), ["detail"]);
@@ -45,7 +47,8 @@ test("each module has a slot and a preset size; wide ones take the strip", () =>
   }
   assert.equal(slotOf("matrix"), "bottom");
   assert.equal(slotOf("week"), "bottom");
-  assert.equal(slotOf("chat"), "side");
+  assert.equal(slotOf("semaphore"), "bottom", "T50 Q26: the semaphore goes under the plan of the day");
+  assert.equal(ADDABLE.includes("chat"), false, "T50: the chat lives in the assistant panel only");
   assert.ok(ADDABLE.every((k) => CATALOG.includes(k) && MODULE_TITLES[k]));
 });
 
@@ -61,19 +64,19 @@ test("adding places the module in its slot with its preset size, with a unique i
 });
 
 test("resize, move among the slot and remove", () => {
-  let list = addViewModule(addViewModule([], { module: "due" }), { module: "chat" });
+  let list = addViewModule(addViewModule([], { module: "due" }), { module: "projects" });
   list = addViewModule(list, { module: "week" });
   assert.equal(resizeViewModule(list, "due", "L")[0].size, "L");
-  assert.deepEqual(moveViewModule(list, "chat", "up").map((m) => m.id), ["chat", "due", "week"]);
-  assert.deepEqual(moveViewModule(list, "due", "up").map((m) => m.id), ["due", "chat", "week"], "first stays first");
-  assert.deepEqual(moveViewModule(list, "week", "down").map((m) => m.id), ["due", "chat", "week"], "only one in its slot");
-  assert.deepEqual(removeViewModule(list, "chat").map((m) => m.id), ["due", "week"]);
+  assert.deepEqual(moveViewModule(list, "projects", "up").map((m) => m.id), ["projects", "due", "week"]);
+  assert.deepEqual(moveViewModule(list, "due", "up").map((m) => m.id), ["due", "projects", "week"], "first stays first");
+  assert.deepEqual(moveViewModule(list, "week", "down").map((m) => m.id), ["due", "projects", "week"], "only one in its slot");
+  assert.deepEqual(removeViewModule(list, "projects").map((m) => m.id), ["due", "week"]);
 });
 
 test("coming back to a view finds the added modules again", () => {
   const store = fakeStore();
-  saveViewModules(store, "p", "calendar", addViewModule(defaultViewModules("calendar"), { module: "chat" }));
-  assert.deepEqual(mods(loadViewModules(store, "p", "calendar")), ["due", "chat"]);
+  saveViewModules(store, "p", "calendar", addViewModule(defaultViewModules("calendar"), { module: "projects" }));
+  assert.deepEqual(mods(loadViewModules(store, "p", "calendar")), ["due", "projects"]);
   resetViewModules(store, "p", "calendar");
   assert.equal(loadViewModules(store, "p", "calendar"), null);
 });
@@ -89,9 +92,20 @@ test("an old free board is converted once: theme modules go, the extras stay wit
   ] };
   store.setItem(legacyKey("p", "space:s"), JSON.stringify(legacy));
   const migrated = loadViewModules(store, "p", "space:s");
-  assert.deepEqual(migrated.map((m) => [m.id, m.params.module]), [["due", "due"], ["chat", "chat"]]);
+  // The old Chat box becomes the Detail block (T50 Q26).
+  assert.deepEqual(migrated.map((m) => [m.id, m.params.module]), [["due", "due"], ["detail", "detail"]]);
   assert.equal(migrated[0].params.spaceId, "s");
   assert.equal(migrateLegacyBoxes("today", "no"), null);
+});
+
+test("a saved Hoy that still has the Chat block gets Detail in its place, never twice", () => {
+  const store = fakeStore();
+  const chat = { id: "chat", size: "L", params: { module: "chat" } };
+  const agenda = { id: "agenda", size: "M", params: { module: "agenda" } };
+  saveViewModules(store, "p", "today", [agenda, chat]);
+  assert.deepEqual(mods(loadViewModules(store, "p", "today")), ["agenda", "detail"]);
+  saveViewModules(store, "p", "today", [agenda, chat, { id: "detail", size: "L", params: { module: "detail" } }]);
+  assert.deepEqual(mods(loadViewModules(store, "p", "today")), ["agenda", "detail"]);
 });
 
 test("corrupt or foreign saved data never breaks the start: the defaults are used", () => {

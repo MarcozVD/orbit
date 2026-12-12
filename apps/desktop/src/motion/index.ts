@@ -97,10 +97,17 @@ export function arrive(el: HTMLElement): void {
   gsap.fromTo(el, { autoAlpha: 0, y: 10, scale: 0.97 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.42, ease: MOTION.ease.out, clearProps: "opacity,visibility,transform" });
 }
 
-/** Light/dark switch: colours cross-fade for a moment (the class is on `<html>` and only changes colours). */
-export function fadeTheme(): void {
-  if (reducedMotion()) return;
-  const root = document.documentElement;
-  root.classList.add("theme-fading");
-  window.setTimeout(() => root.classList.remove("theme-fading"), 320);
+/**
+ * Light/dark switch (T50, item 13). The old per-element colour transition left the relief shadows
+ * snapping while borders and surfaces faded, so every control showed a hard black rim for a moment.
+ * Now the whole screen cross-fades as one picture (View Transitions, supported by WebView2); where
+ * that is missing, or with reduced motion, the theme changes at once.
+ */
+export function switchTheme(apply: () => void): void {
+  const doc = document as Document & { startViewTransition?: (update: () => void) => unknown };
+  if (reducedMotion() || typeof doc.startViewTransition !== "function") {
+    apply();
+    return;
+  }
+  doc.startViewTransition(apply);
 }

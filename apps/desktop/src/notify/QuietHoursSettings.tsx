@@ -45,7 +45,7 @@ export function QuietHoursSettings() {
   }
 
   return (
-    <section className="rounded-card border border-border bg-surface p-4">
+    <section className="panel p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="label-mono">{t("settings.notifications")}</h2>
         <Button

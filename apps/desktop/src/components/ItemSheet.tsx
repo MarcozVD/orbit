@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { Calculation, Item, ItemKind, ItemPriority, ItemStatus } from "@orbit/shared";
 import { Button, DeadlineExplanation, Input, Select, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Textarea, useToast } from "@orbit/ui";
-import { Calculator } from "lucide-react";
+import { Calculator, Trash2 } from "lucide-react";
+import { ApiError } from "../api/client.ts";
+import { nudgeManual } from "../shell/nudge.ts";
 import type { CreateItem } from "../api/types.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t, tDynamic } from "../i18n.ts";
@@ -42,11 +44,20 @@ export interface ItemFormProps {
   defaults?: { spaceId?: string | null; projectId?: string | null };
   /** Called after a successful save, or on cancel. */
   onDone: () => void;
+  /**
+   * Inline forms (the Detail block of a view) must not grab the focus: focusing the title scrolled
+   * the page down to the form and the person lost the place they were reading (T50 Q26).
+   */
+  inline?: boolean;
 }
 
+/** The API's own words when it gave a reason; the generic line otherwise. */
+const failure = (error: unknown) => (error instanceof ApiError && error.status > 0 && error.message ? error.message : t("toast.failed"));
+
 /** The item's form: used inline by the Detail module and inside the "new item" dialog. */
-export function ItemForm({ item, defaults, onDone }: ItemFormProps) {
-  const { spaces, projects, profile, createItem, updateItem, loadCalculation } = useOrbit();
+export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormProps) {
+  const { spaces, projects, profile, createItem, updateItem, deleteItem, loadCalculation } = useOrbit();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const toast = useToast();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -115,6 +126,7 @@ export function ItemForm({ item, defaults, onDone }: ItemFormProps) {
       if (item) {
         await updateItem(item.id, fields);
         toast(t("toast.saved"));
+        nudgeManual("edit");
       } else {
         const input: CreateItem = {
           ...fields,
@@ -128,10 +140,26 @@ export function ItemForm({ item, defaults, onDone }: ItemFormProps) {
         };
         await createItem(input);
         toast(t("toast.created"));
+        nudgeManual("create");
       }
       onDone();
-    } catch {
-      toast(t("toast.failed"), "error");
+    } catch (error) {
+      toast(failure(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!item) return;
+    setBusy(true);
+    try {
+      await deleteItem(item.id);
+      toast(t("toast.deleted"));
+      onDone();
+    } catch (error) {
+      toast(failure(error), "error");
+      setConfirmDelete(false);
     } finally {
       setBusy(false);
     }
@@ -140,14 +168,14 @@ export function ItemForm({ item, defaults, onDone }: ItemFormProps) {
   return (
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <Field label={t("item.title")}>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={problem ? true : undefined} autoFocus />
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={problem ? true : undefined} autoFocus={!inline} />
           </Field>
           {problem ? (
             <p role="alert" className="-mt-2 text-sm text-danger">
               {problem}
             </p>
           ) : null}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @5xl:grid-cols-6">
             <Field label={t("item.kind")}>
               <Select value={kind} onChange={(e) => setKind(e.target.value as ItemKind)}>
                 {KINDS.map((k) => (
@@ -238,7 +266,24 @@ export function ItemForm({ item, defaults, onDone }: ItemFormProps) {
             </div>
           ) : null}
 
-          <div className="flex justify-end gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            {item ? (
+              confirmDelete ? (
+                <span className="mr-auto flex items-center gap-2 text-xs text-muted-foreground" role="group" aria-label={t("item.deleteConfirm")}>
+                  {t("item.deleteConfirm")}
+                  <Button type="button" variant="destructive" size="sm" onClick={() => void remove()} disabled={busy} data-testid="item-delete-confirm">
+                    {t("action.delete")}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
+                    {t("action.cancel")}
+                  </Button>
+                </span>
+              ) : (
+                <Button type="button" variant="ghost" className="mr-auto text-muted-foreground hover:text-danger" onClick={() => setConfirmDelete(true)} data-testid="item-delete">
+                  <Trash2 /> {t("action.delete")}
+                </Button>
+              )
+            ) : null}
             <Button type="button" variant="ghost" onClick={onDone}>
               {t("action.cancel")}
             </Button>

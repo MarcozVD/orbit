@@ -90,17 +90,29 @@ export function WorkflowEditor({ initial, onSave, onCancel }: {
         <span>{t("workflows.name")}</span>
         <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} required />
       </label>
-      <label className="block space-y-1 text-sm">
-        <span>{t("workflows.trigger")}</span>
-        <Input value={trigger} onChange={(event) => setTrigger(event.target.value)} maxLength={200} placeholder={name || t("workflows.optional")} />
-      </label>
+      <ol className="relative space-y-3 before:absolute before:bottom-4 before:left-[13px] before:top-4 before:w-px before:bg-border" aria-label={t("workflows.steps")}>
+      <li className="relative flex gap-3">
+        <span className="relative z-10 mt-2 flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-[11px] text-muted-foreground relief" aria-hidden>
+          ●
+        </span>
+        <label className="block flex-1 space-y-1 rounded-card border border-border bg-surface-2 p-3 text-sm relief">
+          <span className="text-[13px] font-medium">{t("workflows.when")}</span>
+          <Input value={trigger} onChange={(event) => setTrigger(event.target.value)} maxLength={200} placeholder={name || t("workflows.optional")} aria-label={t("workflows.trigger")} />
+          <span className="block text-xs text-muted-foreground">{t("workflows.trigger")}</span>
+        </label>
+      </li>
       {steps.map((step, index) => {
         const tool = tools.find((entry) => entry.name === step.tool);
         const fields = tool?.parameters.properties as Record<string, Field> | undefined;
         const required = tool?.parameters.required as string[] | undefined;
         return (
-          <fieldset key={step.rowId} className="space-y-2 rounded-card border border-border p-3">
-            <legend className="px-1 text-sm font-medium">Paso {index + 1}</legend>
+          <li key={step.rowId} className="relative flex gap-3" data-reveal>
+          <span className="relative z-10 mt-2 flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-[12px] font-medium tabular-nums relief" aria-hidden>
+            {index + 1}
+          </span>
+          <fieldset className="min-w-0 flex-1 space-y-2 rounded-card border border-border bg-surface-2 p-3 relief">
+            <legend className="sr-only">Paso {index + 1}</legend>
+            <p className="text-[13px] font-medium">{t("workflows.then")}</p>
             <div className="flex items-center gap-2">
               <Select aria-label={`Acción del paso ${index + 1}`} value={step.tool} onChange={(event) => update(step.rowId, (row) => ({ ...row, tool: event.target.value, args: {} }))}>
                 {tools.map((option) => <option key={option.name} value={option.name}>{stepName(option.name)}</option>)}
@@ -137,8 +149,10 @@ export function WorkflowEditor({ initial, onSave, onCancel }: {
               );
             })}
           </fieldset>
+          </li>
         );
       })}
+      </ol>
       <Button type="button" variant="outline" disabled={steps.length >= 12} onClick={() => setSteps((rows) => [...rows, makeRow("schedule_reminder")])}><Plus />{t("workflows.addStep")}</Button>
       {error && <p role="alert" className="break-words text-sm text-danger">{error}</p>}
       <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-surface py-2">

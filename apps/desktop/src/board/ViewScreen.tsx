@@ -15,6 +15,7 @@ import {
   SIZE_LABEL,
   addViewModule,
   defaultViewModules,
+  suggestedTab,
   loadViewModules,
   modulesInSlot,
   moveViewModule,
@@ -29,11 +30,13 @@ import {
   type ViewModule,
 } from "./view-layout.ts";
 import { CalendarAgenda } from "../views/CalendarAgenda.tsx";
-import { CalendarView } from "../views/CalendarView.tsx";
+import { CalendarMonth } from "../views/CalendarMonth.tsx";
 import { InboxView } from "../views/InboxView.tsx";
 import { KanbanView } from "../views/KanbanView.tsx";
 import { ListView } from "../views/ListView.tsx";
 import { SummaryScreen } from "../views/SummaryScreen.tsx";
+import { TableView } from "../views/TableView.tsx";
+import { TimelineView } from "../views/TimelineView.tsx";
 
 /** Module title with the profile's own words (proceso, materia…) and the space or project it is scoped to. */
 export function titleFor(params: PanelParams, spaces: Space[], projects: Project[], profile: Profile | null): string {
@@ -104,6 +107,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
   const profileId = profile?.id ?? "";
   const tradeProfile = profile ? { id: profile.id, kind: profile.kind } : null;
   const tabs = useMemo(() => tabsFor(section), [section]);
+  const suggested = suggestedTab(profile?.id);
   const [tab, setTabState] = useState<TabId>(() => lastTab.get(`${profileId}:${section}`) ?? tabs[0]?.id ?? "summary");
   const setTab = (id: TabId) => {
     lastTab.set(`${profileId}:${section}`, id);
@@ -186,7 +190,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
           <h2 className="min-w-0 truncate text-sm font-semibold">{title}</h2>
           <ModuleMenu title={title} size={m.size} canUp={at > 0} canDown={at < group.length - 1} onSize={(s) => update((p) => resizeViewModule(p, m.id, s))} onMove={(d) => update((p) => moveViewModule(p, m.id, d))} onRemove={() => update((p) => removeViewModule(p, m.id))} />
         </header>
-        <div className="orbit-panel orbit-scroll min-h-0 flex-1 p-3" data-module={m.params.module}>
+        <div className="orbit-panel orbit-scroll min-h-0 flex-1 p-3 @container" data-module={m.params.module}>
           <ModuleBody params={m.params} />
         </div>
       </section>
@@ -198,17 +202,19 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
       {tab === "summary" ? <SummaryScreen /> : null}
       {tab === "inbox" ? <InboxView onOpenItem={openItem} /> : null}
       {tab === "agenda" ? <CalendarAgenda /> : null}
-      {tab === "month" ? <CalendarView onOpenItem={openItem} /> : null}
+      {tab === "month" ? <CalendarMonth onOpenDay={() => setTab("agenda")} /> : null}
       {tab === "agents" ? <AgentsModule questionId={focusQuestionId} /> : null}
       {tab === "board" ? <KanbanView spaceId={scope.spaceId ?? null} projectId={scope.projectId ?? null} onOpenItem={openItem} /> : null}
       {tab === "list" ? <ListView projectId={scope.projectId ?? null} spaceId={scope.spaceId ?? null} onClearProject={() => undefined} onOpenItem={openItem} /> : null}
+      {tab === "table" ? <TableView spaceId={scope.spaceId ?? null} projectId={scope.projectId ?? null} onOpenItem={openItem} /> : null}
+      {tab === "timeline" ? <TimelineView spaceId={scope.spaceId ?? null} projectId={scope.projectId ?? null} onOpenItem={openItem} /> : null}
       {tab === "due" ? <DueModule spaceId={scope.spaceId} projectId={scope.projectId} /> : null}
     </div>
   );
 
   return (
     <BoardContext.Provider value={context}>
-      <div className="orbit-scroll h-full px-6 pb-6" data-testid="view-screen">
+      <div className="orbit-scroll h-full px-6 pb-6 pt-5" data-testid="view-screen">
         <div className="flex items-center gap-2 pb-4">
           {tabs.length > 1 ? (
             <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
@@ -216,6 +222,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
                 {tabs.map((x) => (
                   <TabsTrigger key={x.id} value={x.id}>
                     {x.label}
+                    {x.id === suggested ? <span className="ml-1 rounded-field border border-border px-1 text-[10px] font-normal text-muted-foreground">sugerida</span> : null}
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -229,14 +236,18 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
             ) : null}
           </div>
         </div>
-        <div className={`grid items-start gap-4 ${side.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
+        {/* The side column only when there is room for it (T50): with the assistant panel open the view
+            narrows, so Detail and the other side blocks go under the main content, full width. */}
+        <div className="@container">
+        <div className={`grid items-start gap-4 ${side.length > 0 ? "@min-[1100px]:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
           <div className="flex min-w-0 flex-col gap-4">
-            <section className="min-h-[420px]" aria-label="Contenido" data-reveal>
+            <section className="min-h-[260px]" aria-label="Contenido" data-reveal>
               {main}
             </section>
             {bottom.map(renderModule)}
           </div>
-          {side.length > 0 ? <aside className="flex flex-col gap-4">{side.map(renderModule)}</aside> : null}
+          {side.length > 0 ? <aside className="flex min-w-0 flex-col gap-4">{side.map(renderModule)}</aside> : null}
+        </div>
         </div>
       </div>
       <ItemSheet open={sheet.open} onOpenChange={(open) => setSheet((s) => ({ ...s, open }))} item={null} defaults={sheet.defaults} />
@@ -259,6 +270,8 @@ function themeParams(section: SectionKey, tab: TabId, scope: { spaceId?: string;
     case "board":
       return [{ module: "kanban", ...scope }];
     case "list":
+    case "table":
+    case "timeline":
       return [{ module: "list", ...scope }];
     case "due":
       return [{ module: "due", ...scope }];

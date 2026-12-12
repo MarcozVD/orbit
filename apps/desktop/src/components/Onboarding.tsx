@@ -33,7 +33,7 @@ export function Onboarding({ profiles, onChoose }: { profiles: Profile[]; onChoo
                 <button
                   type="button"
                   onClick={() => onChoose(p.id)}
-                  className="flex h-full w-full cursor-pointer flex-col items-start gap-1 rounded-card border border-border bg-surface p-4 text-left hover:border-brand hover:bg-brand-soft"
+                  className="flex h-full w-full cursor-pointer flex-col items-start gap-1 rounded-card border border-border bg-surface-2 p-4 text-left relief transition-[border-color,box-shadow,background-color] hover:border-foreground/30 hover:bg-surface-2"
                 >
                   <span className="text-[15px] font-semibold">{p.name}</span>
                   <span className="text-xs text-muted-foreground">
