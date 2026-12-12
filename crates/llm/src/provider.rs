@@ -196,6 +196,8 @@ pub struct ChatRequest {
     pub tools: Option<Value>,
     /// Sampling temperature; the route defaults it to a low value for tool calling.
     pub temperature: Option<f64>,
+    /// Optional output cap sent by budgeted OpenAI-compatible callers.
+    pub max_tokens: Option<u64>,
 }
 
 /// One audio clip to transcribe.
@@ -328,6 +330,25 @@ pub(crate) fn rate_limit_headers(response: &reqwest::Response) -> Value {
     }
 }
 
+const MAX_BUDGETED_RESPONSE_BYTES: usize = 1_048_576;
+
+async fn read_budgeted_response(mut response: reqwest::Response) -> Result<Vec<u8>, LlmError> {
+    if response
+        .content_length()
+        .is_some_and(|len| len > MAX_BUDGETED_RESPONSE_BYTES as u64)
+    {
+        return Err(LlmError::BadResponse);
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| LlmError::Http)? {
+        if chunk.len() > MAX_BUDGETED_RESPONSE_BYTES - body.len() {
+            return Err(LlmError::BadResponse);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
 impl LlmProvider for GroqProvider {
     fn chat<'a>(&'a self, request: ChatRequest) -> BoxFuture<'a, Result<Value, LlmError>> {
         Box::pin(async move {
@@ -349,6 +370,9 @@ impl LlmProvider for GroqProvider {
                     "tool_choice": "auto",
                     "temperature": request.temperature.unwrap_or(0.2),
                 });
+                if let Some(max_tokens) = request.max_tokens {
+                    payload["max_tokens"] = json!(max_tokens);
+                }
                 if let Some(tools) = &request.tools {
                     payload["tools"] = tools.clone();
                 }
@@ -375,7 +399,12 @@ impl LlmProvider for GroqProvider {
                         // Groq's free plan is also capped per day (TPD, T47). The body explains
                         // which quota ran out; retrying a day quota is pointless.
                         let wait = retry_delay_ms(&response, attempt);
-                        let body = response.text().await.unwrap_or_default();
+                        let body = if request.max_tokens.is_some() {
+                            String::from_utf8_lossy(&read_budgeted_response(response).await?)
+                                .into_owned()
+                        } else {
+                            response.text().await.unwrap_or_default()
+                        };
                         if is_daily_quota(&body) {
                             return Err(LlmError::DailyQuota);
                         }
@@ -397,10 +426,15 @@ impl LlmProvider for GroqProvider {
                 let status = response.status();
                 if status.is_success() {
                     let rate_limit = rate_limit_headers(&response);
-                    let mut body = response
-                        .json::<Value>()
-                        .await
-                        .map_err(|_| LlmError::BadResponse)?;
+                    let mut body = if request.max_tokens.is_some() {
+                        serde_json::from_slice(&read_budgeted_response(response).await?)
+                            .map_err(|_| LlmError::BadResponse)?
+                    } else {
+                        response
+                            .json::<Value>()
+                            .await
+                            .map_err(|_| LlmError::BadResponse)?
+                    };
                     if !rate_limit.is_null() {
                         body["orbit_rate_limit"] = rate_limit;
                     }
@@ -615,6 +649,35 @@ mod tests {
         ));
     }
 
+    #[tokio::test]
+    async fn budgeted_chat_sends_max_tokens_and_rejects_an_oversized_response() {
+        use axum::routing::post;
+        use axum::{Json, Router};
+
+        let app = Router::new().route(
+            "/v1/chat/completions",
+            post(|Json(payload): Json<Value>| async move {
+                assert_eq!(payload["max_tokens"], 123);
+                "x".repeat(MAX_BUDGETED_RESPONSE_BYTES + 1)
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("http://{}/v1", listener.local_addr().unwrap());
+        let server = tokio::spawn(async { axum::serve(listener, app).await.unwrap() });
+        let provider =
+            GroqProvider::new("fixture-key", endpoint, "model", DEFAULT_TRANSCRIBE_MODEL).unwrap();
+        let result = provider
+            .chat(ChatRequest {
+                messages: json!([{ "role": "user", "content": "hola" }]),
+                tools: None,
+                temperature: None,
+                max_tokens: Some(123),
+            })
+            .await;
+        assert!(matches!(result, Err(LlmError::BadResponse)));
+        server.abort();
+    }
+
     /// A provider that points at a redirector must not follow it: the redirect target never sees
     /// the request, and the 3xx comes back as an error.
     #[tokio::test]
@@ -667,6 +730,7 @@ mod tests {
                 messages: json!([{ "role": "user", "content": "hola" }]),
                 tools: None,
                 temperature: Some(0.0),
+                max_tokens: None,
             })
             .await
             .expect_err("a redirect must be an error");

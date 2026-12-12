@@ -2,7 +2,7 @@
 //! server only accepts that token (D77, D78). Asymmetric RS256 with the public key on the server
 //! is the recommended setup; HS256 stays for a local smoke test and is refused unless configured.
 //!
-//! What is verified: signature, expiry (`exp`), issuer/audience when configured, and the plan
+//! What is verified: signature, expiry (`exp`), issuer/audience, and the plan
 //! claim. Nothing about the token is logged.
 
 use jsonwebtoken::errors::ErrorKind;
@@ -110,7 +110,12 @@ impl Verifier {
     pub fn from_config(auth: &Auth) -> Result<Self, AuthError> {
         let algorithm = match auth.alg.to_ascii_uppercase().as_str() {
             "RS256" => Algorithm::RS256,
-            "HS256" => Algorithm::HS256,
+            "HS256" if auth.allow_hs256_dev => Algorithm::HS256,
+            "HS256" => {
+                return Err(AuthError::Config(
+                    "HS256 requires auth.allow_hs256_dev".into(),
+                ))
+            }
             other => {
                 return Err(AuthError::Config(format!(
                     "alg {other} is not accepted; use RS256 (recommended) or HS256"
@@ -145,36 +150,37 @@ impl Verifier {
             }
             _ => unreachable!("only two algorithms are accepted"),
         };
-        let mut validation = Validation::new(algorithm);
-        validation.leeway = 30;
-        validation.validate_exp = true;
-        validation.set_required_spec_claims(&["exp", "sub"]);
-        if let Some(issuer) = &auth.issuer {
-            validation.set_issuer(&[issuer]);
-        }
-        if let Some(audience) = &auth.audience {
-            validation.set_audience(&[audience]);
-        }
+        let issuer = auth
+            .issuer
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| AuthError::Config("auth.issuer is required".into()))?;
+        let audience = auth
+            .audience
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| AuthError::Config("auth.audience is required".into()))?;
         Ok(Self {
             key,
-            validation,
+            validation: Self::validation(algorithm, issuer, audience),
             algorithm,
         })
     }
 
-    /// For tests and for a local smoke run with HS256.
-    pub fn hs256(secret: &[u8], issuer: Option<&str>, audience: Option<&str>) -> Self {
-        let mut validation = Validation::new(Algorithm::HS256);
+    fn validation(algorithm: Algorithm, issuer: &str, audience: &str) -> Validation {
+        let mut validation = Validation::new(algorithm);
         validation.leeway = 30;
-        if let Some(issuer) = issuer {
-            validation.set_issuer(&[issuer]);
-        }
-        if let Some(audience) = audience {
-            validation.set_audience(&[audience]);
-        }
+        validation.set_required_spec_claims(&["exp", "sub", "iss", "aud"]);
+        validation.set_issuer(&[issuer]);
+        validation.set_audience(&[audience]);
+        validation
+    }
+
+    #[cfg(test)]
+    pub(crate) fn hs256(secret: &[u8], issuer: &str, audience: &str) -> Self {
         Self {
             key: DecodingKey::from_secret(secret),
-            validation,
+            validation: Self::validation(Algorithm::HS256, issuer, audience),
             algorithm: Algorithm::HS256,
         }
     }
@@ -200,7 +206,10 @@ impl Verifier {
         // A session token is short-lived (5–10 minutes at the issuer). One that claims a longer
         // life is refused even with a valid signature: it would outlive a revoked session.
         let issued_at = data.claims.iat.ok_or(AuthError::InvalidClaims)?;
-        if data.claims.exp <= issued_at || data.claims.exp - issued_at > MAX_LIFETIME_SECONDS {
+        if issued_at > chrono::Utc::now().timestamp() + self.validation.leeway as i64 {
+            return Err(AuthError::InvalidClaims);
+        }
+        if !(1..=MAX_LIFETIME_SECONDS).contains(&data.claims.exp.saturating_sub(issued_at)) {
             return Err(AuthError::LifetimeTooLong);
         }
         Ok(Principal {
@@ -238,9 +247,9 @@ mod tests {
             sub: sub.to_string(),
             plan: plan.to_string(),
             exp,
-            iat: Some(exp - 300),
-            iss: None,
-            aud: None,
+            iat: Some(now().min(exp - 1)),
+            iss: Some("orbit".into()),
+            aud: Some(serde_json::json!("agentd")),
             jti: None,
         }
     }
@@ -260,7 +269,7 @@ mod tests {
 
     #[test]
     fn a_valid_token_returns_the_principal_and_its_plan() {
-        let verifier = Verifier::hs256(SECRET, None, None);
+        let verifier = Verifier::hs256(SECRET, "orbit", "agentd");
         let token = sign(&claims("user-1", "Pro", now() + 600), SECRET);
         let principal = verifier.verify(&token).expect("valid");
         assert_eq!(principal.sub, "user-1");
@@ -269,7 +278,7 @@ mod tests {
 
     #[test]
     fn an_expired_token_is_refused() {
-        let verifier = Verifier::hs256(SECRET, None, None);
+        let verifier = Verifier::hs256(SECRET, "orbit", "agentd");
         let token = sign(&claims("user-1", "free", now() - 60), SECRET);
         assert_eq!(
             verifier.verify(&token).expect_err("expired"),
@@ -279,7 +288,7 @@ mod tests {
 
     #[test]
     fn a_tampered_or_foreign_signature_is_refused() {
-        let verifier = Verifier::hs256(SECRET, None, None);
+        let verifier = Verifier::hs256(SECRET, "orbit", "agentd");
         let mut token = sign(&claims("user-1", "team", now() + 600), SECRET);
         token.push('x');
         assert!(verifier.verify(&token).is_err());
@@ -295,7 +304,7 @@ mod tests {
 
     #[test]
     fn another_algorithm_is_refused_even_with_the_same_secret() {
-        let verifier = Verifier::hs256(SECRET, None, None);
+        let verifier = Verifier::hs256(SECRET, "orbit", "agentd");
         let token = encode(
             &Header::new(Algorithm::HS512),
             &claims("user-1", "free", now() + 600),
@@ -315,7 +324,7 @@ mod tests {
             sub: String,
             exp: i64,
         }
-        let verifier = Verifier::hs256(SECRET, None, None);
+        let verifier = Verifier::hs256(SECRET, "orbit", "agentd");
         let token = encode(
             &Header::new(Algorithm::HS256),
             &NoPlan {
@@ -329,12 +338,25 @@ mod tests {
     }
 
     #[test]
-    fn issuer_and_audience_are_checked_when_configured() {
-        let verifier = Verifier::hs256(SECRET, Some("orbit"), Some("agentd"));
+    fn issuer_and_audience_are_required_and_checked() {
+        let verifier = Verifier::hs256(SECRET, "orbit", "agentd");
         let mut good = claims("user-1", "free", now() + 600);
         good.iss = Some("orbit".into());
         good.aud = Some(serde_json::json!("agentd"));
         assert!(verifier.verify(&sign(&good, SECRET)).is_ok());
+
+        let mut absent = good.clone();
+        absent.iss = None;
+        assert_eq!(
+            verifier.verify(&sign(&absent, SECRET)).unwrap_err(),
+            AuthError::InvalidClaims
+        );
+        absent.iss.clone_from(&good.iss);
+        absent.aud = None;
+        assert_eq!(
+            verifier.verify(&sign(&absent, SECRET)).unwrap_err(),
+            AuthError::InvalidClaims
+        );
 
         let mut wrong_issuer = good.clone();
         wrong_issuer.iss = Some("someone-else".into());
@@ -356,13 +378,32 @@ mod tests {
     }
 
     #[test]
+    fn issued_at_and_one_hour_lifetime_are_required() {
+        let verifier = Verifier::hs256(SECRET, "orbit", "agentd");
+        let mut token = claims("user-1", "free", now() + MAX_LIFETIME_SECONDS);
+        token.iat = Some(token.exp - MAX_LIFETIME_SECONDS);
+        assert!(verifier.verify(&sign(&token, SECRET)).is_ok());
+        token.exp += 1;
+        assert_eq!(
+            verifier.verify(&sign(&token, SECRET)).unwrap_err(),
+            AuthError::LifetimeTooLong
+        );
+        token.iat = None;
+        assert_eq!(
+            verifier.verify(&sign(&token, SECRET)).unwrap_err(),
+            AuthError::InvalidClaims
+        );
+    }
+
+    #[test]
     fn a_short_hs256_secret_is_a_configuration_error() {
         let auth = Auth {
             alg: "HS256".into(),
             public_key_file: None,
             hs256_secret_env: Some("AGENTD_TEST_SHORT_SECRET".into()),
-            issuer: None,
-            audience: None,
+            allow_hs256_dev: true,
+            issuer: Some("orbit".into()),
+            audience: Some("agentd".into()),
         };
         // SAFETY: tests run in one process and this variable is only read here.
         std::env::set_var("AGENTD_TEST_SHORT_SECRET", "short");

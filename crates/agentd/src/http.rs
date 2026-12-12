@@ -1,11 +1,12 @@
 //! HTTP surface of `agentd`: `POST /v1/run` (SSE), `POST /v1/chat`, `GET /healthz` and
 //! `GET /metrics`.
 //!
-//! Every route except `/healthz` needs a signed token from Vercel (layer 4). The body is capped at
+//! Model routes require a Vercel token. Metrics require a separate token. The body is capped at
 //! 1 MiB. Errors go out as `{ "error": "<frase honesta en español>" }` with the right status; no
 //! provider body and no key ever reach the caller.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{DefaultBodyLimit, FromRequestParts, State};
@@ -17,11 +18,13 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{json, Value};
 use tokio::sync::mpsc;
-use tokio_stream::wrappers::UnboundedReceiverStream;
+use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt;
+use tower_http::timeout::TimeoutLayer;
 
 use crate::auth::{AuthError, Principal};
-use crate::orchestrator::{self, ChatRequest, Event, RunRequest};
+use crate::limits::LimitError;
+use crate::orchestrator::{self, ChainError, ChatRequest, Event, RunRequest};
 use crate::state::AppState;
 
 /// A verified token, ready to use in a handler.
@@ -74,6 +77,16 @@ fn error_response(status: u16, message: &str) -> Response {
     response
 }
 
+fn chain_error_response(error: ChainError) -> Response {
+    let mut response = error_response(error.status(), &error.message());
+    if matches!(error, ChainError::Limit(LimitError::Busy)) {
+        response
+            .headers_mut()
+            .insert(header::RETRY_AFTER, header::HeaderValue::from_static("1"));
+    }
+    response
+}
+
 fn body_error(rejection: JsonRejection) -> Response {
     error_response(
         400,
@@ -86,17 +99,26 @@ fn body_error(rejection: JsonRejection) -> Response {
 
 /// The four routes.
 pub fn router(state: Arc<AppState>) -> Router {
+    let timeout = Duration::from_secs(state.config.guards.total_timeout_seconds);
     Router::new()
         .route("/healthz", get(healthz))
         .route("/metrics", get(metrics))
         .route("/v1/run", post(run))
         .route("/v1/chat", post(chat))
         .layer(DefaultBodyLimit::max(1_048_576))
+        // This bounds reading the request and generating headers. SSE has its own deadline.
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::GATEWAY_TIMEOUT,
+            timeout,
+        ))
         .with_state(state)
 }
 
-/// Nothing secret: which levels have a model, prompt versions, today's spend.
-async fn healthz(State(state): State<Arc<AppState>>) -> Json<Value> {
+async fn healthz() -> Json<Value> {
+    Json(json!({"status": "ok"}))
+}
+
+fn diagnostics(state: &AppState) -> Value {
     let levels = state.router.status();
     let ready = levels.iter().all(|level| level.ready);
     let prompts: Vec<Value> = state
@@ -112,8 +134,7 @@ async fn healthz(State(state): State<Arc<AppState>>) -> Json<Value> {
         .filter(|level| !level.ready)
         .map(|level| level.level)
         .collect();
-    Json(json!({
-        "status": "ok",
+    json!({
         "ready": ready,
         "missing_levels": missing,
         "models": levels,
@@ -123,7 +144,7 @@ async fn healthz(State(state): State<Arc<AppState>>) -> Json<Value> {
             "spent_today_usd": state.quotas.spent_today(),
         },
         "cache_entries": state.cache.len(),
-    }))
+    })
 }
 
 /// Counters for `apps/cloud`, guarded by its own token so the agent token cannot read them.
@@ -132,7 +153,7 @@ async fn metrics(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Resp
         return error_response(404, "Las métricas no están configuradas en este servidor.");
     };
     let expected = match std::env::var(env_name) {
-        Ok(value) if !value.is_empty() => value,
+        Ok(value) if value.trim().chars().count() >= 32 => value,
         _ => return error_response(503, "Las métricas no están disponibles ahora mismo."),
     };
     let provided = headers
@@ -144,9 +165,12 @@ async fn metrics(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Resp
     }
     Json(json!({
         "metrics": state.recorder.metrics().snapshot(),
+        "diagnostics": diagnostics(&state),
         "today": {
             "spent_usd": state.quotas.spent_today(),
             "cap_usd": state.quotas.global_cap_usd(),
+            "tokens": state.quotas.global_tokens_today(),
+            "cap_tokens": state.quotas.global_tokens_cap(),
         },
     }))
     .into_response()
@@ -169,22 +193,22 @@ async fn run(
     };
     // Plan and input are checked before the stream opens: a wrong plan or an oversized document
     // gets a plain 4xx, not a 200 with an error event.
-    if let Err(error) = orchestrator::check_run(&state, &principal, &request) {
-        return error_response(error.status(), &error.message());
-    }
-    let (sender, receiver) = mpsc::unbounded_channel::<Event>();
+    let admission = match orchestrator::check_run(&state, &principal, &request) {
+        Ok(admission) => admission,
+        Err(error) => return chain_error_response(error),
+    };
+    let (sender, receiver) = mpsc::channel::<Event>(orchestrator::RUN_EVENT_CAPACITY);
     tokio::spawn(async move {
         // The final or error event is sent by `run_chain`; dropping the sender ends the stream.
-        let _ = orchestrator::run_chain(state, principal, request, sender).await;
+        let _ = orchestrator::run_chain(state, principal, request, sender, admission).await;
     });
-    let stream = UnboundedReceiverStream::new(receiver).map(|event| {
-        match SseEvent::default().json_data(event) {
+    let stream =
+        ReceiverStream::new(receiver).map(|event| match SseEvent::default().json_data(event) {
             Ok(event) => Ok::<_, std::convert::Infallible>(event),
             Err(_) => Ok(SseEvent::default().event("error").data(
                 "{\"type\":\"error\",\"message\":\"No se pudo enviar el evento.\",\"status\":500}",
             )),
-        }
-    });
+        });
     Sse::new(stream)
         .keep_alive(KeepAlive::new().interval(std::time::Duration::from_secs(15)))
         .into_response()
@@ -202,7 +226,7 @@ async fn chat(
     };
     match orchestrator::run_chat(state, principal, request).await {
         Ok(outcome) => Json(outcome).into_response(),
-        Err(error) => error_response(error.status(), &error.message()),
+        Err(error) => chain_error_response(error),
     }
 }
 
@@ -217,11 +241,14 @@ mod tests {
     use axum::http::Request;
     use http_body_util::BodyExt;
     use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
+    use llm::{BoxFuture, LlmError, LlmProvider};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::sync::Notify;
     use tower::ServiceExt;
 
     const SECRET: &[u8] = b"a-test-secret-with-at-least-32-bytes!";
 
-    fn state(provider: Arc<ScriptedProvider>, config: Config) -> Arc<AppState> {
+    fn state(provider: Arc<dyn LlmProvider>, config: Config) -> Arc<AppState> {
         let router = ModelRouter::from_slots([
             (
                 Level::Fast,
@@ -243,7 +270,7 @@ mod tests {
         Arc::new(AppState::from_parts(
             config,
             router,
-            Verifier::hs256(SECRET, None, None),
+            Verifier::hs256(SECRET, "orbit", "agentd"),
         ))
     }
 
@@ -252,6 +279,9 @@ mod tests {
             "sub": "user-1",
             "plan": plan,
             "exp": chrono::Utc::now().timestamp() + 600,
+            "iat": chrono::Utc::now().timestamp(),
+            "iss": "orbit",
+            "aud": "agentd",
         });
         encode(
             &Header::new(Algorithm::HS256),
@@ -285,6 +315,43 @@ mod tests {
         (status, headers, String::from_utf8_lossy(&bytes).to_string())
     }
 
+    #[derive(Default)]
+    struct PendingProvider {
+        started: Notify,
+        dropped: Notify,
+    }
+
+    struct DropSignal<'a>(&'a Notify);
+
+    impl Drop for DropSignal<'_> {
+        fn drop(&mut self) {
+            self.0.notify_one();
+        }
+    }
+
+    impl LlmProvider for PendingProvider {
+        fn chat(&self, request: llm::ChatRequest) -> BoxFuture<'_, Result<Value, LlmError>> {
+            Box::pin(async move {
+                assert_eq!(request.max_tokens, Some(1_500));
+                let _signal = DropSignal(&self.dropped);
+                self.started.notify_one();
+                std::future::pending().await
+            })
+        }
+
+        fn transcribe(&self, _: llm::AudioInput) -> BoxFuture<'_, Result<String, LlmError>> {
+            Box::pin(async { unreachable!() })
+        }
+
+        fn probe(&self) -> BoxFuture<'_, Result<(), LlmError>> {
+            Box::pin(async { unreachable!() })
+        }
+
+        fn has_key(&self) -> bool {
+            true
+        }
+    }
+
     fn chain_answers() -> Vec<Result<Value, llm::LlmError>> {
         vec![
             Ok(answer("{\"hechos\":[],\"fechas\":[],\"citas\":[]}")),
@@ -299,7 +366,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn healthz_says_which_levels_are_ready_without_revealing_keys() {
+    async fn public_healthz_only_reports_liveness() {
         let app = router(state(ScriptedProvider::new(vec![]), Config::default()));
         let response = app
             .oneshot(
@@ -318,8 +385,7 @@ mod tests {
             .expect("body")
             .to_bytes();
         let text = String::from_utf8_lossy(&body);
-        assert!(text.contains("\"ready\":true"), "{text}");
-        assert!(!text.to_ascii_lowercase().contains("api_key"));
+        assert_eq!(text, r#"{"status":"ok"}"#);
     }
 
     #[tokio::test]
@@ -393,13 +459,123 @@ mod tests {
         assert!(body.contains("\"type\":\"final\""));
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn sse_deadline_cancels_the_provider_and_reports_504() {
+        let provider = Arc::new(PendingProvider::default());
+        let mut config = Config::default();
+        config.guards.total_timeout_seconds = 1;
+        config.guards.concurrency_per_account = 1;
+        let state = state(provider.clone(), config);
+        let (status, _, body) = send(
+            router(state.clone()),
+            post(
+                "/v1/run",
+                json!({"profile":"abogado","text":"hola"}),
+                Some(&token("free")),
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(body.contains(r#""status":504"#), "{body}");
+        assert!(
+            tokio::time::timeout(Duration::ZERO, provider.dropped.notified())
+                .await
+                .is_ok()
+        );
+        assert!(state.quotas.used_today("user-1") > 0);
+        assert!(state.concurrency.admit("user-1").is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn chat_timeout_bounds_the_model_and_a_stalled_request_body() {
+        let provider = Arc::new(PendingProvider::default());
+        let mut config = Config::default();
+        config.guards.total_timeout_seconds = 1;
+        let app = router(state(provider.clone(), config));
+        let (status, _, _) = send(
+            app.clone(),
+            post(
+                "/v1/chat",
+                json!({"profile":"abogado","message":"hola"}),
+                Some(&token("free")),
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::GATEWAY_TIMEOUT);
+        assert!(
+            tokio::time::timeout(Duration::ZERO, provider.dropped.notified())
+                .await
+                .is_ok()
+        );
+
+        let mut request = post("/v1/chat", json!({}), Some(&token("free")));
+        *request.body_mut() =
+            Body::from_stream(tokio_stream::pending::<Result<String, std::io::Error>>());
+        let (status, _, _) = send(app, request).await;
+        assert_eq!(status, StatusCode::GATEWAY_TIMEOUT);
+    }
+
+    #[tokio::test]
+    async fn sse_socket_disconnect_drops_the_provider_and_frees_admission() {
+        let provider = Arc::new(PendingProvider::default());
+        let mut config = Config::default();
+        config.guards.concurrency_per_account = 1;
+        config.guards.concurrency_global = 1;
+        let state = state(provider.clone(), config);
+        let app = router(state.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut socket = tokio::net::TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let server = tokio::spawn(async { axum::serve(listener, app).await.unwrap() });
+
+        let request = r#"{"profile":"abogado","text":"hola"}"#;
+        socket.write_all(format!(
+            "POST /v1/run HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+            token("free"), request.len(), request,
+        ).as_bytes()).await.unwrap();
+        let mut bytes = [0; 4096];
+        let read = tokio::time::timeout(Duration::from_secs(5), socket.read(&mut bytes))
+            .await
+            .expect("SSE response")
+            .unwrap();
+        assert!(bytes[..read].starts_with(b"HTTP/1.1 200"));
+        tokio::time::timeout(Duration::from_secs(5), provider.started.notified())
+            .await
+            .expect("provider started");
+
+        let app = router(state.clone());
+        let (status, headers, _) = send(
+            app,
+            post(
+                "/v1/chat",
+                json!({"profile":"abogado","message":"hola"}),
+                Some(&token("free")),
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(headers[header::RETRY_AFTER], "1");
+
+        drop(socket);
+        tokio::time::timeout(Duration::from_secs(5), provider.dropped.notified())
+            .await
+            .expect("disconnect cancels the provider");
+        assert!(state.concurrency.admit("user-1").is_ok());
+        assert!(state.quotas.used_today("user-1") > 0);
+        server.abort();
+    }
+
     #[tokio::test]
     async fn metrics_need_their_own_token() {
         let config = Config {
             metrics_token_env: Some("AGENTD_TEST_METRICS_TOKEN".into()),
             ..Config::default()
         };
-        std::env::set_var("AGENTD_TEST_METRICS_TOKEN", "metrics-secret");
+        std::env::set_var(
+            "AGENTD_TEST_METRICS_TOKEN",
+            "test-metrics-token-at-least-32-chars",
+        );
         let app = router(state(ScriptedProvider::new(vec![]), config));
         let response = app
             .clone()
@@ -417,7 +593,7 @@ mod tests {
             .oneshot(
                 Request::builder()
                     .uri("/metrics")
-                    .header("x-metrics-token", "metrics-secret")
+                    .header("x-metrics-token", "test-metrics-token-at-least-32-chars")
                     .body(Body::empty())
                     .expect("request"),
             )
@@ -425,6 +601,28 @@ mod tests {
             .expect("response");
         assert_eq!(response.status(), StatusCode::OK);
         std::env::remove_var("AGENTD_TEST_METRICS_TOKEN");
+    }
+
+    #[tokio::test]
+    async fn a_short_metrics_token_disables_metrics() {
+        let config = Config {
+            metrics_token_env: Some("AGENTD_TEST_SHORT_METRICS_TOKEN".into()),
+            ..Config::default()
+        };
+        std::env::set_var("AGENTD_TEST_SHORT_METRICS_TOKEN", "short-token");
+        let app = router(state(ScriptedProvider::new(vec![]), config));
+        let (status, _, body) = send(
+            app,
+            Request::builder()
+                .uri("/metrics")
+                .header("x-metrics-token", "short-token")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        std::env::remove_var("AGENTD_TEST_SHORT_METRICS_TOKEN");
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert!(!body.contains("diagnostics"));
     }
 
     #[tokio::test]

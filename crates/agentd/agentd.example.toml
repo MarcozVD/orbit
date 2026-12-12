@@ -3,11 +3,12 @@
 # Copy to `agentd.toml` on the server and adjust. Keys NEVER go in this file: each model names
 # the environment variable that holds its key (`key_env`). See `.env.example`.
 
+# Bare-metal default. Compose sets AGENTD_BIND to 0.0.0.0 inside the container only.
 bind = "127.0.0.1:8787"
 prompts_dir = "prompts"
 rules_dir = "rules"
 records_file = "/var/lib/agentd/records.jsonl"
-# Env var whose value must match the `X-Metrics-Token` header of GET /metrics.
+# Env var (at least 32 characters) whose value must match the `X-Metrics-Token` header of GET /metrics.
 metrics_token_env = "AGENTD_METRICS_TOKEN"
 
 [auth]
@@ -48,8 +49,10 @@ request_output_tokens = 8_000
 seats_included = 1
 
 [global]
-# Estimated spend of every account; when reached, everything stops until tomorrow (UTC).
-day_spend_cap_usd = 5.0
+# Shared UTC-day budget even when provider prices are unavailable. Tune for the VPS.
+day_tokens_cap = 2_000_000
+# Optional USD cap. Set both prices per million tokens for every target before enabling it.
+day_spend_cap_usd = 0.0
 
 [guards]
 max_input_chars = 12_000
@@ -57,6 +60,9 @@ max_documents = 3
 # Hard cap of model calls in one request, retries included.
 max_steps = 8
 max_answer_tokens = 1_500
+total_timeout_seconds = 180
+concurrency_per_account = 2
+concurrency_global = 16
 
 [cache]
 ttl_seconds = 600

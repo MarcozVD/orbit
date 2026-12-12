@@ -31,7 +31,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let config = Config::load(&path)?;
-    let bind = config.bind.clone();
+    // Compose publishes the port on host loopback and overrides the bind inside the container.
+    let bind = std::env::var("AGENTD_BIND").unwrap_or_else(|_| config.bind.clone());
     let state = AppState::build(config)?;
     let ready = state.router.status();
     for level in &ready {

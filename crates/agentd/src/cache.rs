@@ -1,7 +1,7 @@
 //! Layer 6: cache of agent answers by fingerprint. Short-lived, bounded, and it stores **only the
 //! answer**, never the input text (D80).
 //!
-//! The fingerprint is a SHA-256 of: agent, prompt version, profile and the exact step input. Two
+//! The fingerprint is a SHA-256 of: account, agent, prompt version, profile and the exact step input. Two
 //! runs of the same case hit the cache; a prompt change or a different document misses it.
 
 use std::collections::HashMap;
@@ -38,8 +38,16 @@ impl Cache {
     }
 
     /// Builds the fingerprint. Only the **hash** of the content leaves this function.
-    pub fn fingerprint(agent: &str, prompt_version: &str, content: &str, extra: &str) -> String {
+    pub fn fingerprint(
+        account: &str,
+        agent: &str,
+        prompt_version: &str,
+        content: &str,
+        extra: &str,
+    ) -> String {
         let mut hasher = Sha256::new();
+        hasher.update(account.len().to_le_bytes());
+        hasher.update(account.as_bytes());
         hasher.update(agent.as_bytes());
         hasher.update([0]);
         hasher.update(prompt_version.as_bytes());
@@ -120,7 +128,7 @@ mod tests {
     use serde_json::json;
 
     fn key(content: &str) -> String {
-        Cache::fingerprint("lector", "v1", content, "perfil=abogado")
+        Cache::fingerprint("account", "lector", "v1", content, "perfil=abogado")
     }
 
     #[test]
@@ -135,14 +143,20 @@ mod tests {
     fn changing_the_agent_or_the_prompt_version_misses() {
         let cache = Cache::new(60, 16);
         cache.put(
-            Cache::fingerprint("lector", "v1", "texto", ""),
+            Cache::fingerprint("account", "lector", "v1", "texto", ""),
             json!({ "hechos": [] }),
         );
         assert!(cache
-            .get(&Cache::fingerprint("sintetizador", "v1", "texto", ""))
+            .get(&Cache::fingerprint(
+                "account",
+                "sintetizador",
+                "v1",
+                "texto",
+                ""
+            ))
             .is_none());
         assert!(cache
-            .get(&Cache::fingerprint("lector", "v2", "texto", ""))
+            .get(&Cache::fingerprint("account", "lector", "v2", "texto", ""))
             .is_none());
     }
 

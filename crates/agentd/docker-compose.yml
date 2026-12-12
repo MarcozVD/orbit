@@ -9,15 +9,26 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      AGENTD_BIND: "0.0.0.0:8787"
     ports:
       - "127.0.0.1:8787:8787"
     read_only: true
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "2", "http://127.0.0.1:8787/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     tmpfs:
-      - /tmp
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
     volumes:
       - ./agentd.toml:/etc/agentd/agentd.toml:ro
       - ./prompts:/etc/agentd/prompts:ro

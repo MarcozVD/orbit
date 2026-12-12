@@ -169,6 +169,7 @@ pub(crate) async fn chat(
         messages: messages.clone(),
         tools,
         temperature,
+        max_tokens: None,
     };
 
     let response = state.provider().chat(request).await?;
@@ -296,6 +297,7 @@ pub(crate) async fn test(State(state): State<LlmState>) -> Result<Json<Value>, L
             messages: json!([{ "role": "user", "content": "Responde exactamente: ok" }]),
             tools: Some(tools),
             temperature: Some(0.0),
+            max_tokens: None,
         })
         .await;
     // HUECO: tool support is inferred from the probe's status (400/422 = no tools). A provider

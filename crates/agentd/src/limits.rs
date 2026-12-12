@@ -99,6 +99,7 @@ pub struct Quotas {
 pub struct Reservation {
     account: String,
     tokens: u64,
+    cost_usd: f64,
     day: String,
 }
 
@@ -127,13 +128,14 @@ impl Quotas {
         plan_name: &str,
         plan: &Plan,
         estimate: u64,
+        estimated_cost_usd: f64,
     ) -> Result<Reservation, LimitError> {
         let mut state = self.lock();
         let today = today();
         reset_if_new_day(&mut state, &today);
 
         if self.global.day_spend_cap_usd > 0.0
-            && state.spend_usd >= self.global.day_spend_cap_usd
+            && state.spend_usd + estimated_cost_usd > self.global.day_spend_cap_usd
         {
             return Err(LimitError::GlobalCap {
                 cap: self.global.day_spend_cap_usd,
@@ -169,9 +171,12 @@ impl Quotas {
             .tokens = used.saturating_add(estimate);
         state.global_tokens = state.global_tokens.saturating_add(estimate);
 
+        state.spend_usd += estimated_cost_usd;
+
         Ok(Reservation {
             account: account.to_string(),
             tokens: estimate,
+            cost_usd: estimated_cost_usd,
             day: today,
         })
     }
@@ -185,7 +190,7 @@ impl Quotas {
             reset_if_new_day(&mut state, &today);
             return;
         }
-        state.spend_usd += cost_usd.max(0.0);
+        state.spend_usd = (state.spend_usd - reservation.cost_usd).max(0.0) + cost_usd;
         if used >= reservation.tokens {
             let extra = used - reservation.tokens;
             if let Some(account) = state.accounts.get_mut(&reservation.account) {
@@ -203,26 +208,20 @@ impl Quotas {
 
     /// Gives the estimate back when the call never happened (model unreachable, guard stop).
     pub fn cancel(&self, reservation: Reservation) {
-        let mut state = self.lock();
-        let today = today();
-        if reservation.day != today {
-            reset_if_new_day(&mut state, &today);
-            return;
-        }
-        if let Some(account) = state.accounts.get_mut(&reservation.account) {
-            account.tokens = account.tokens.saturating_sub(reservation.tokens);
-        }
-        state.global_tokens = state.global_tokens.saturating_sub(reservation.tokens);
+        self.settle(reservation, 0, 0.0);
     }
 
     /// Tokens used today by one account (isolation is by `sub`).
     pub fn used_today(&self, account: &str) -> u64 {
-        let state = self.lock();
+        let mut state = self.lock();
+        reset_if_new_day(&mut state, &today());
         state.accounts.get(account).map(|a| a.tokens).unwrap_or(0)
     }
 
     pub fn global_tokens_today(&self) -> u64 {
-        self.lock().global_tokens
+        let mut state = self.lock();
+        reset_if_new_day(&mut state, &today());
+        state.global_tokens
     }
 
     pub fn global_tokens_cap(&self) -> u64 {
@@ -230,7 +229,9 @@ impl Quotas {
     }
 
     pub fn spent_today(&self) -> f64 {
-        self.lock().spend_usd
+        let mut state = self.lock();
+        reset_if_new_day(&mut state, &today());
+        state.spend_usd
     }
 
     pub fn global_cap_usd(&self) -> f64 {
@@ -273,7 +274,7 @@ impl Concurrency {
     }
 
     /// Takes one global slot and one slot of the account, or refuses with [`LimitError::Busy`].
-    pub fn admit(self: &Arc<Self>, account: &str) -> Result<Admission, LimitError> {
+    pub fn admit(&self, account: &str) -> Result<Admission, LimitError> {
         let global = self
             .global
             .clone()
@@ -289,13 +290,10 @@ impl Concurrency {
             let limit = self.per_account_limit as usize;
             accounts.retain(|_, semaphore| semaphore.available_permits() < limit);
         }
-        let semaphore = accounts
+        let slot = accounts
             .entry(account.to_string())
             .or_insert_with(|| Arc::new(Semaphore::new(self.per_account_limit as usize)))
-            .clone();
-        drop(accounts);
-
-        let slot = semaphore
+            .clone()
             .try_acquire_owned()
             .map_err(|_| LimitError::Busy)?;
         Ok(Admission {
@@ -338,40 +336,57 @@ mod tests {
     fn the_free_plan_stops_at_its_daily_quota() {
         let quotas = quotas();
         let free = quotas.plan("free").expect("free");
-        quotas.settle(quotas.reserve("u1", "free", &free, 39_000).expect("reserve"), 39_000, 0.0);
-        assert!(quotas.reserve("u1", "free", &free, 500).is_ok());
+        quotas.settle(
+            quotas
+                .reserve("u1", "free", &free, 39_000, 0.0)
+                .expect("reserve"),
+            39_000,
+            0.0,
+        );
+        assert!(quotas.reserve("u1", "free", &free, 500, 0.0).is_ok());
         let error = quotas
-            .reserve("u1", "free", &free, 1_500)
+            .reserve("u1", "free", &free, 1_500, 0.0)
             .expect_err("limit");
         assert!(matches!(error, LimitError::DayTokens { limit: 40_000, .. }));
     }
 
     #[test]
     fn two_parallel_requests_cannot_both_pass_with_used_zero() {
-        let quotas = Quotas::new(
-            Limits::default(),
-            GlobalCap {
-                day_tokens_cap: 2_000_000,
-                day_spend_cap_usd: 0.0,
-            },
-        );
+        let quotas = quotas();
         let free = quotas.plan("free").expect("free");
-        // Each one estimates 30 000 tokens: the second must see the first reservation.
-        assert!(quotas.reserve("u1", "free", &free, 30_000).is_ok());
-        let error = quotas.reserve("u1", "free", &free, 30_000).expect_err("race");
-        assert!(matches!(
-            error,
-            LimitError::DayTokens { used: 30_000, .. }
-        ));
+        let barrier = std::sync::Barrier::new(2);
+        let reserve = || {
+            barrier.wait();
+            quotas.reserve("u1", "free", &free, 30_000, 0.0)
+        };
+        let (first, second) = std::thread::scope(|scope| {
+            let first = scope.spawn(reserve);
+            let second = reserve();
+            (first.join().expect("reserve"), second)
+        });
+        assert_eq!(usize::from(first.is_ok()) + usize::from(second.is_ok()), 1);
+        assert_eq!(quotas.used_today("u1"), 30_000);
     }
 
     #[test]
     fn settling_refunds_or_charges_the_difference() {
         let quotas = quotas();
         let free = quotas.plan("free").expect("free");
-        quotas.settle(quotas.reserve("u1", "free", &free, 1_000).expect("reserve"), 400, 0.0);
+        quotas.settle(
+            quotas
+                .reserve("u1", "free", &free, 1_000, 0.0)
+                .expect("reserve"),
+            400,
+            0.0,
+        );
         assert_eq!(quotas.used_today("u1"), 400, "unused estimate is refunded");
-        quotas.settle(quotas.reserve("u1", "free", &free, 1_000).expect("reserve"), 1_800, 0.0);
+        quotas.settle(
+            quotas
+                .reserve("u1", "free", &free, 1_000, 0.0)
+                .expect("reserve"),
+            1_800,
+            0.0,
+        );
         assert_eq!(quotas.used_today("u1"), 2_200, "extra usage is charged");
     }
 
@@ -379,7 +394,9 @@ mod tests {
     fn cancelling_gives_the_estimate_back() {
         let quotas = quotas();
         let free = quotas.plan("free").expect("free");
-        let reservation = quotas.reserve("u1", "free", &free, 5_000).expect("reserve");
+        let reservation = quotas
+            .reserve("u1", "free", &free, 5_000, 0.0)
+            .expect("reserve");
         assert_eq!(quotas.used_today("u1"), 5_000);
         quotas.cancel(reservation);
         assert_eq!(quotas.used_today("u1"), 0);
@@ -389,10 +406,16 @@ mod tests {
     fn accounts_do_not_share_their_quota() {
         let quotas = quotas();
         let free = quotas.plan("free").expect("free");
-        quotas.settle(quotas.reserve("account-a", "free", &free, 40_000).expect("a"), 40_000, 0.0);
-        assert!(quotas.reserve("account-a", "free", &free, 1).is_err());
+        quotas.settle(
+            quotas
+                .reserve("account-a", "free", &free, 40_000, 0.0)
+                .expect("a"),
+            40_000,
+            0.0,
+        );
+        assert!(quotas.reserve("account-a", "free", &free, 1, 0.0).is_err());
         assert!(
-            quotas.reserve("account-b", "free", &free, 1).is_ok(),
+            quotas.reserve("account-b", "free", &free, 1, 0.0).is_ok(),
             "a second account keeps its own day"
         );
         assert_eq!(quotas.used_today("account-b"), 1);
@@ -408,8 +431,14 @@ mod tests {
             },
         );
         let pro = quotas.plan("pro").expect("pro");
-        quotas.settle(quotas.reserve("a", "pro", &pro, 9_500).expect("a"), 9_500, 0.0);
-        let error = quotas.reserve("b", "pro", &pro, 1_000).expect_err("cap");
+        quotas.settle(
+            quotas.reserve("a", "pro", &pro, 9_500, 0.0).expect("a"),
+            9_500,
+            0.0,
+        );
+        let error = quotas
+            .reserve("b", "pro", &pro, 1_000, 0.0)
+            .expect_err("cap");
         assert!(matches!(
             error,
             LimitError::GlobalTokens { cap: 10_000, .. }
@@ -418,11 +447,32 @@ mod tests {
     }
 
     #[test]
+    fn the_dollar_cap_counts_reservations_before_dispatch() {
+        let quotas = capped(0.10);
+        let free = quotas.plan("free").unwrap();
+        let first = quotas
+            .reserve("user-1", "free", &free, 1_000, 0.06)
+            .unwrap();
+        assert!(matches!(
+            quotas.reserve("user-2", "free", &free, 1_000, 0.06),
+            Err(LimitError::GlobalCap { .. })
+        ));
+        quotas.settle(first, 500, 0.03);
+        assert!(quotas.reserve("user-2", "free", &free, 1_000, 0.06).is_ok());
+    }
+
+    #[test]
     fn the_dollar_cap_stops_every_account_when_prices_are_paid() {
         let quotas = capped(0.10);
         let pro = quotas.plan("pro").expect("pro");
-        quotas.settle(quotas.reserve("someone", "pro", &pro, 100).expect("a"), 100, 0.11);
-        let error = quotas.reserve("someone-else", "pro", &pro, 1).expect_err("cap");
+        quotas.settle(
+            quotas.reserve("someone", "pro", &pro, 100, 0.0).expect("a"),
+            100,
+            0.11,
+        );
+        let error = quotas
+            .reserve("someone-else", "pro", &pro, 1, 0.0)
+            .expect_err("cap");
         assert!(matches!(error, LimitError::GlobalCap { .. }));
     }
 
@@ -447,7 +497,10 @@ mod tests {
         let first = limit.admit("u1").expect("first");
         let second = limit.admit("u1").expect("second");
         assert_eq!(limit.admit("u1").expect_err("third").status(), 429);
-        assert!(limit.admit("u2").is_ok(), "another account has its own slots");
+        assert!(
+            limit.admit("u2").is_ok(),
+            "another account has its own slots"
+        );
         drop(first);
         drop(second);
         assert!(limit.admit("u1").is_ok(), "slots come back");

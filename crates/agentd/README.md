@@ -26,19 +26,53 @@ cargo test -p agentd
 # 2. Configuración y tokens
 cp crates/agentd/agentd.example.toml crates/agentd/agentd.toml
 cp crates/agentd/.env.example crates/agentd/.env
-# edita agentd.toml: bind, rutas, auth; pon las claves en .env
-
-# 3. Arranca
 cd crates/agentd
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private.pem
+openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem
+# Cambia public_key_file a "jwt-public.pem" y comenta records_file para el humo local.
+# Exporta las variables de modelo al proceso si vas a hacer llamadas reales.
 cargo run -p agentd -- --config agentd.toml
 ```
 
-Con Docker (contexto = raíz del repo, porque el crate reutiliza `crates/llm`):
+## Verificación T53 en Linux
+
+Desde la raíz del repo, construye con `Cargo.lock` y las imágenes base fijadas por digest.
 
 ```bash
+docker build -f crates/agentd/Dockerfile -t orbit-agentd:local .
 cd crates/agentd
-docker compose up --build -d
-docker compose logs -f
+cp agentd.example.toml agentd.toml
+cp .env.example .env
+# Coloca jwt-public.pem con la clave pública del emisor. Debe ser legible por UID 10001.
+# Puedes dejar vacías las variables de proveedor para comprobar el arranque.
+docker compose config --quiet
+docker compose up -d --no-build --wait
+docker compose ps
+test "$(curl -fsS http://127.0.0.1:8787/healthz)" = '{"status":"ok"}'
+docker inspect --format '{{.HostConfig.ReadonlyRootfs}} {{json .HostConfig.CapDrop}} {{json .HostConfig.SecurityOpt}}' "$(docker compose ps -q agentd)"
+docker compose exec -T agentd ldd /usr/local/bin/agentd
+```
+
+Compose enlaza `0.0.0.0:8787` dentro del contenedor y publica el puerto en el loopback del host.
+El volumen de registros debe admitir escritura por UID 10001. Las variables de modelo vacías
+cuentan como ausentes. Un nivel sin proveedor responde 503 al intentar usarlo.
+
+### TLS y límite por IP
+
+Ejecuta Caddy en el host, con `AGENTD_DOMAIN` en el entorno del servicio. El DNS del dominio debe
+apuntar al host y Caddy debe recibir tráfico en 80 y 443 para emitir el certificado. El ejemplo
+limita a 30 peticiones por minuto por IP de conexión directa. Si hay otro proxy delante de Caddy,
+revisa el origen de la IP antes de habilitar el límite en producción.
+
+Desde `crates/agentd`, con `xcaddy` disponible:
+
+```bash
+xcaddy build v2.11.9 --with github.com/mholt/caddy-ratelimit@5625512f24f6f59d6f64fb3aafe5eecff0b286db
+./caddy list-modules | grep -Fx http.handlers.rate_limit
+AGENTD_DOMAIN=agentd.example.com ./caddy validate --config Caddyfile.example --adapter caddyfile
+# En T53, configura el dominio real en el servicio Caddy y usa Caddyfile.example como base.
+test "$(curl -fsS "https://$AGENTD_DOMAIN/healthz")" = '{"status":"ok"}'
+test "$(curl -sS -o /dev/null -w '%{http_code}' "https://$AGENTD_DOMAIN/metrics")" = 404
 ```
 
 ## Contrato del JWT (para `apps/cloud`)
@@ -58,8 +92,9 @@ El servidor solo acepta el token firmado que emite Vercel. Debe cumplir:
 ```
 
 - Firma **RS256** con la clave privada del emisor; el servidor tiene la pública
-  (`auth.public_key_file`). HS256 existe solo para prueba local (secreto ≥ 32 bytes por variable).
-- `exp` obligatorio (margen de 30 s). `iss`/`aud` se comprueban si están configurados.
+  (`auth.public_key_file`). Para pruebas locales, HS256 requiere `auth.allow_hs256_dev = true`
+  y un secreto de 32 bytes o más en `auth.hs256_secret_env`.
+- `iss`, `aud`, `iat` y `exp` son obligatorios. Vigencia máxima de 1 h con margen de reloj de 30 s.
 - `plan` desconocido → **403**. Sin token o firma inválida → **401**. Claim faltante → **401**.
 - Las cuotas se cuentan por `sub`: dos cuentas no comparten cupo.
 
@@ -93,7 +128,9 @@ data: {"type":"final","request_id":"...","result":{"acciones":[...],"respuesta":
 ```
 
 En fallo el último evento es `{"type":"error","message":"...","status":429}`. Un plan o un cuerpo
-inválidos, o un documento demasiado grande, se rechazan **antes** de abrir el stream (4xx normal).
+inválidos, un documento demasiado grande o un límite de concurrencia se rechazan antes de abrir
+el stream. Si la cadena supera su plazo de 180 s (configurable), termina con un evento de error 504.
+Cerrar la conexión cancela el trabajo local y libera los permisos de concurrencia.
 
 ### `POST /v1/chat` — Conversador
 
@@ -105,13 +142,13 @@ Devuelve `{ "reply": "...", "tokens_in": n, "tokens_out": n, "cached": false }`.
 
 ### `GET /healthz`
 
-Sin token. `{ "status":"ok", "ready":true, "missing_levels":[], "models":[...], "prompts":[...],
-"limits":{...}, "cache_entries":0 }`. Nunca muestra claves; sí los nombres de variables que faltan.
+Público, devuelve exactamente `{"status":"ok"}` como confirmación de que el proceso responde.
 
 ### `GET /metrics`
 
-Requiere `X-Metrics-Token: <valor de metrics_token_env>`. Contadores por agente y por modelo,
-tokens, costo estimado, latencia y errores. Sin contenido de documentos.
+Disponible desde loopback. Requiere `X-Metrics-Token` con el valor de `metrics_token_env`, de
+al menos 32 caracteres. Incluye contadores por agente y modelo, diagnósticos de proveedores y
+prompts, y presupuesto del día. Los registros y las métricas omiten el contenido del documento.
 
 ## Herramientas que el Planificador puede proponer
 
@@ -124,20 +161,27 @@ inválida falla el paso y el orquestador reintenta **una** vez.
 - Claves solo por variable de entorno; el `agentd.toml` lleva **nombres** (`key_env`), no valores, y
   rechaza campos desconocidos (un `key = "sk-..."` no pasa).
 - URL de proveedor solo `https://` (validación de configuración + SSRF de `crates/llm`).
-- Guardias: máscara de cédulas/cuentas/correos, documento entre delimitadores que no se pueden
-  cerrar desde dentro, topes de tamaño y de pasos, salida JSON validada.
-- Caché guarda solo respuestas, con TTL y límite; los registros no llevan texto.
+- Guardias: enmascarado heurístico de algunos formatos de cédula y cuenta, además de correos.
+  Puede dejar pasar nombres, teléfonos, direcciones y números sin los prefijos esperados. La
+  salida de cada paso sigue el contrato JSON y puede pasar al siguiente. El documento se
+  delimita como dato. Hay topes de tamaño y de cantidad de pasos.
+- La caché usa la huella de la cuenta y la entrada. Guarda la respuesta del agente (que puede
+  incluir extractos) por un máximo de 600 s con la configuración de ejemplo, sin guardar el
+  texto de entrada como tal.
 - Contenedor: usuario sin privilegios, `read_only`, `cap_drop: ALL`, publica solo en loopback.
 - El servidor nunca modifica datos de la persona: propone acciones.
 
-## Qué falta (HUECO conocidos, T52)
+### Presupuesto
 
-- `crates/llm` no reenvía `max_tokens`; el tope de salida por petición se comprueba después de la
-  respuesta y se corta con un error honesto. Falta un campo en `ChatRequest` (área de builder-núcleo,
-  ESCALA abierta).
-- **Precios de los modelos a 0.0:** no hay tarifa por proveedor, así que `cost_usd` siempre sale 0 y
-  el **tope global de gasto no corta** todavía. Se rellena en `agentd.toml`
-  (`input_cost_per_mtok` / `output_cost_per_mtok`) o con una tabla de precios.
+El presupuesto global diario de tokens se comprueba con cada llamada, incluso al cambiar al
+proveedor de respaldo. La cuota de la cuenta y el presupuesto global se reservan en la misma
+operación. El servidor envía `max_tokens` y corta cuerpos de proveedor mayores a 1 MiB. Ajusta
+la reserva con el uso que informa el proveedor. Si la llamada pudo facturarse y el uso queda
+sin confirmar, conserva la estimación. Activar el tope opcional en USD requiere precios
+positivos de entrada y salida en todos los modelos.
+
+## Pendientes de T52
+
 - **Cuotas en memoria:** reiniciar `agentd` perdona el día. Falta persistirlas (SQLite o la reserva de
   `apps/cloud`).
 - **Equipos:** el token solo lleva la cuenta, no los asientos, así que 400 000 tokens/día es por
@@ -149,4 +193,4 @@ inválida falla el paso y el orquestador reintenta **una** vez.
   de configuración con la misma validación (claves solo por nombre de variable).
 - RAG: solo el documento de la petición y `rules/<perfil>.json`; no hay índice persistente.
 - La app aún no consume este servicio (otra rama); el contrato SSE de arriba es el acordado.
-- No se ha construido la imagen Docker en este equipo (sin Docker en el sandbox de la tarea).
+- El build y el humo de Docker con Caddy quedan para T53. P2 se repite antes de desplegar.

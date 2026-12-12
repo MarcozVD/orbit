@@ -8,7 +8,7 @@ use crate::agents::PromptBook;
 use crate::auth::{AuthError, Verifier};
 use crate::cache::Cache;
 use crate::config::Config;
-use crate::limits::Quotas;
+use crate::limits::{Concurrency, Quotas};
 use crate::observability::Recorder;
 use crate::router::Router;
 use crate::secrets::{SecretError, Secrets};
@@ -30,6 +30,7 @@ pub struct AppState {
     pub router: Router,
     pub verifier: Verifier,
     pub quotas: Quotas,
+    pub concurrency: Concurrency,
     pub cache: Cache,
     pub recorder: Recorder,
     pub prompts: PromptBook,
@@ -62,7 +63,11 @@ impl AppState {
     }
 
     fn assemble(config: Config, router: Router, verifier: Verifier, secrets: Secrets) -> Self {
-        let quotas = Quotas::new(config.limits.clone(), config.global.day_spend_cap_usd);
+        let quotas = Quotas::new(config.limits.clone(), config.global.clone());
+        let concurrency = Concurrency::new(
+            config.guards.concurrency_per_account,
+            config.guards.concurrency_global,
+        );
         let cache = Cache::new(config.cache.ttl_seconds, config.cache.max_entries);
         let recorder = Recorder::new(config.records_file.clone());
         let prompts = PromptBook::load(&config.prompts_dir);
@@ -71,6 +76,7 @@ impl AppState {
             router,
             verifier,
             quotas,
+            concurrency,
             cache,
             recorder,
             prompts,

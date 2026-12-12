@@ -17,13 +17,14 @@ tracing = { workspace = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 tokio = { workspace = true, features = ["net", "signal"] }
 tokio-stream = "0.1"
+tower-http = { version = "0.6", features = ["timeout"] }
 jsonwebtoken = "9"
 sha2 = "0.10"
 subtle = "2"
 llm = { path = "../llm" }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["net", "signal", "rt-multi-thread", "macros"] }
+tokio = { workspace = true, features = ["io-util", "test-util"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 

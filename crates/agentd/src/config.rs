@@ -528,12 +528,12 @@ impl Config {
                 "guards.max_input_chars and guards.max_steps must be positive".into(),
             ));
         }
-        if self.guards.total_timeout_seconds == 0
+        if !(1..=180).contains(&self.guards.total_timeout_seconds)
             || self.guards.concurrency_per_account == 0
             || self.guards.concurrency_global == 0
         {
             return Err(ConfigError::Invalid(
-                "guards.total_timeout_seconds and the concurrency limits must be positive".into(),
+                "guards.total_timeout_seconds must be between 1 and 180 and the concurrency limits must be positive".into(),
             ));
         }
         Ok(())

@@ -43,42 +43,38 @@ pub enum SecretError {
     /// The configuration named something that is not an environment variable.
     #[error("{0} is not an environment variable name")]
     InvalidName(String),
-    /// The variable exists but is empty; an empty key is the same as no key.
-    #[error("{0} is empty")]
-    Empty(String),
 }
 
 impl Secrets {
     /// Reads exactly the named variables from the process environment. Missing variables are not
     /// an error here: the router decides whether a level can run without that target.
     pub fn from_env(names: impl IntoIterator<Item = String>) -> Result<Self, SecretError> {
+        Self::from_lookup(names, |name| std::env::var(name).ok())
+    }
+
+    fn from_lookup(
+        names: impl IntoIterator<Item = String>,
+        mut lookup: impl FnMut(&str) -> Option<String>,
+    ) -> Result<Self, SecretError> {
         let mut values = BTreeMap::new();
         for name in names {
             if !is_env_name(&name) {
                 return Err(SecretError::InvalidName(name));
             }
-            if let Ok(value) = std::env::var(&name) {
-                let value = value.trim().to_string();
-                if value.is_empty() {
-                    return Err(SecretError::Empty(name));
+            if let Some(value) = lookup(&name) {
+                let value = value.trim();
+                if !value.is_empty() {
+                    values.insert(name, value.to_owned());
                 }
-                values.insert(name, value);
             }
         }
         Ok(Self { values })
     }
 
     /// For tests and for a supervisor that injects keys from a secret manager.
-    pub fn from_map(values: BTreeMap<String, String>) -> Result<Self, SecretError> {
-        for (name, value) in &values {
-            if !is_env_name(name) {
-                return Err(SecretError::InvalidName(name.clone()));
-            }
-            if value.trim().is_empty() {
-                return Err(SecretError::Empty(name.clone()));
-            }
-        }
-        Ok(Self { values })
+    pub fn from_map(mut values: BTreeMap<String, String>) -> Result<Self, SecretError> {
+        let names: Vec<_> = values.keys().cloned().collect();
+        Self::from_lookup(names, |name| values.remove(name))
     }
 
     /// The key for a variable name, if it was loaded.
@@ -128,12 +124,12 @@ mod tests {
 
     #[test]
     fn an_empty_key_counts_as_missing() {
-        let error = Secrets::from_map(BTreeMap::from([(
+        let secrets = Secrets::from_map(BTreeMap::from([(
             "GROQ_API_KEY".to_string(),
             "   ".to_string(),
         )]))
-        .expect_err("empty");
-        assert_eq!(error, SecretError::Empty("GROQ_API_KEY".to_string()));
+        .expect("empty keys are optional");
+        assert_eq!(secrets.get("GROQ_API_KEY"), None);
     }
 
     #[test]

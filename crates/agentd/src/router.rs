@@ -13,7 +13,9 @@ use std::sync::Arc;
 use llm::{ChatRequest, GroqProvider, LlmError, LlmProvider};
 use serde_json::Value;
 
-use crate::config::{Config, Target};
+use crate::auth::Principal;
+use crate::config::{Config, Plan, Target};
+use crate::limits::{LimitError, Quotas};
 use crate::secrets::Secrets;
 
 /// The four model levels of D81.
@@ -75,6 +77,11 @@ impl Slot {
         }
     }
 
+    fn cost(&self, input: u64, output: u64) -> f64 {
+        (input as f64 / 1_000_000.0) * self.input_cost_per_mtok
+            + (output as f64 / 1_000_000.0) * self.output_cost_per_mtok
+    }
+
     fn from_target(target: &Target, key: String) -> Result<Self, LlmError> {
         // The transcription model is a required argument of the shared client and unused here:
         // `agentd` only chats. Passing the chat model keeps the call honest.
@@ -128,14 +135,19 @@ pub enum RouterError {
     AllFailed { level: &'static str, reason: String },
     #[error("the provider answered something that is not a chat completion")]
     BadResponse,
+    #[error(transparent)]
+    Limit(#[from] LimitError),
     #[error("the answer has {used} tokens and the limit is {limit}")]
     TooLong { used: u64, limit: u64 },
+    #[error("the request exhausted its {0}-token output budget")]
+    OutputBudget(u64),
 }
 
 impl RouterError {
     /// Honest Spanish text for the caller. Never the provider body.
     pub fn message(&self) -> String {
         match self {
+            RouterError::Limit(error) => error.message(),
             RouterError::NoModel(_) => {
                 "El servicio no tiene un modelo configurado para este paso. Avisa a quien administra el servidor.".to_string()
             }
@@ -148,8 +160,17 @@ impl RouterError {
             RouterError::TooLong { limit, .. } => format!(
                 "La respuesta del modelo superó el máximo de {limit} tokens de tu plan. Prueba con un texto más corto."
             ),
+            RouterError::OutputBudget(limit) => format!(
+                "La petición agotó el máximo de {limit} tokens de salida de tu plan. Prueba con un texto más corto."
+            ),
         }
     }
+}
+
+pub(crate) struct Budget<'a> {
+    pub quotas: &'a Quotas,
+    pub principal: &'a Principal,
+    pub plan: &'a Plan,
 }
 
 /// The four levels of the server.
@@ -227,12 +248,13 @@ impl Router {
 
     /// Calls a level. The principal goes first; only an error that a retry cannot fix moves to the
     /// backup (D81, T47). The answer says which model actually replied.
-    pub async fn complete(
+    pub(crate) async fn complete(
         &self,
         level: Level,
         messages: Value,
         tools: Option<Value>,
         max_output_tokens: u64,
+        budget: Budget<'_>,
     ) -> Result<Answer, RouterError> {
         let router = self
             .levels
@@ -241,36 +263,56 @@ impl Router {
         if router.slots.is_empty() {
             return Err(RouterError::NoModel(level.as_str()));
         }
-        let prompt_chars: usize = messages
-            .as_array()
-            .map(|items| {
-                items
-                    .iter()
-                    .map(|message| {
-                        message
-                            .get("content")
-                            .and_then(Value::as_str)
-                            .map(str::len)
-                            .unwrap_or(0)
-                    })
-                    .sum()
-            })
-            .unwrap_or(0);
+        // Serialized bytes plus headroom for the provider's chat framing. Avoid a chars/4
+        // estimate: punctuation, non-Latin input, and tool schemas can tokenize much more densely.
+        let input_estimate = (messages.to_string().len() as u64)
+            .saturating_add(
+                tools
+                    .as_ref()
+                    .map_or(0, |tools| tools.to_string().len() as u64),
+            )
+            .saturating_add(256);
+        let estimate = input_estimate.saturating_add(max_output_tokens);
 
         let mut last_reason = String::from("sin respuesta");
         let total = router.slots.len();
         for (index, slot) in router.slots.iter().enumerate() {
+            let reservation = budget.quotas.reserve(
+                &budget.principal.sub,
+                &budget.principal.plan,
+                budget.plan,
+                estimate,
+                slot.cost(input_estimate, max_output_tokens),
+            )?;
             let request = ChatRequest {
                 messages: messages.clone(),
                 tools: tools.clone(),
                 temperature: Some(self.temperature),
+                max_tokens: Some(max_output_tokens),
             };
-            match slot.provider.chat(request).await {
+            let result = slot.provider.chat(request).await;
+            match &result {
                 Ok(value) => {
-                    let answer = read_answer(&value, slot, prompt_chars, index + 1)?;
-                    // HUECO: `crates/llm`'s `ChatRequest` has no `max_tokens`, so the per-request
-                    // output cap is checked *after* the call (the prompt also asks for it). A
-                    // rejected answer still costs tokens; the fix belongs in `crates/llm`.
+                    if let Some((input, output)) = reported_usage(value) {
+                        budget.quotas.settle(
+                            reservation,
+                            input.saturating_add(output),
+                            slot.cost(input, output),
+                        );
+                    }
+                }
+                Err(
+                    LlmError::DailyQuota | LlmError::MissingKey | LlmError::Upstream(400..=499),
+                ) => {
+                    budget.quotas.cancel(reservation);
+                }
+                // The provider can bill even if the client disconnects, times out, or loses
+                // the response. Keep the estimate whenever usage is unknown.
+                Err(_) => {}
+            }
+            match result {
+                Ok(value) => {
+                    let answer = read_answer(&value, slot, input_estimate, index + 1)?;
                     if answer.tokens_out > max_output_tokens {
                         return Err(RouterError::TooLong {
                             used: answer.tokens_out,
@@ -315,10 +357,18 @@ fn worth_falling_back(error: &LlmError) -> bool {
     }
 }
 
+fn reported_usage(value: &Value) -> Option<(u64, u64)> {
+    let usage = value.get("usage")?;
+    Some((
+        usage.get("prompt_tokens")?.as_u64()?,
+        usage.get("completion_tokens")?.as_u64()?,
+    ))
+}
+
 fn read_answer(
     value: &Value,
     slot: &Slot,
-    prompt_chars: usize,
+    input_estimate: u64,
     attempts: usize,
 ) -> Result<Answer, RouterError> {
     let message = value
@@ -340,17 +390,15 @@ fn read_answer(
     if text.trim().is_empty() && tool_calls.is_empty() {
         return Err(RouterError::BadResponse);
     }
-    let usage = value.get("usage");
-    let tokens_in = usage
-        .and_then(|usage| usage.get("prompt_tokens"))
-        .and_then(Value::as_u64)
-        .unwrap_or((prompt_chars as u64) / 4);
-    let tokens_out = usage
-        .and_then(|usage| usage.get("completion_tokens"))
-        .and_then(Value::as_u64)
-        .unwrap_or_else(|| (text.chars().count() as u64) / 4);
-    let cost_usd = (tokens_in as f64 / 1_000_000.0) * slot.input_cost_per_mtok
-        + (tokens_out as f64 / 1_000_000.0) * slot.output_cost_per_mtok;
+    let (tokens_in, tokens_out) = reported_usage(value).unwrap_or_else(|| {
+        let output_bytes = text.len()
+            + tool_calls
+                .iter()
+                .map(|call| call.to_string().len())
+                .sum::<usize>();
+        (input_estimate, (output_bytes as u64).div_ceil(4))
+    });
+    let cost_usd = slot.cost(tokens_in, tokens_out);
     Ok(Answer {
         text,
         tool_calls,
@@ -470,6 +518,34 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    async fn complete(
+        router: &Router,
+        level: Level,
+        messages: Value,
+    ) -> Result<Answer, RouterError> {
+        let config = Config::default();
+        let quotas = Quotas::new(config.limits, config.global);
+        let principal = Principal {
+            sub: "fixture".into(),
+            plan: "free".into(),
+            expires_at: i64::MAX,
+        };
+        let plan = quotas.plan(&principal.plan).unwrap();
+        router
+            .complete(
+                level,
+                messages,
+                None,
+                4_000,
+                Budget {
+                    quotas: &quotas,
+                    principal: &principal,
+                    plan: &plan,
+                },
+            )
+            .await
+    }
+
     #[test]
     fn the_principal_answers_when_it_can() {
         let principal = ScriptedProvider::new(vec![Ok(answer("{\"a\":1}"))]);
@@ -483,11 +559,10 @@ mod tests {
         )]);
         let runtime = tokio::runtime::Runtime::new().expect("runtime");
         let result = runtime
-            .block_on(router.complete(
+            .block_on(complete(
+                &router,
                 Level::Strong,
                 json!([{ "role": "user", "content": "hola" }]),
-                None,
-                4_000,
             ))
             .expect("answer");
         assert_eq!(result.model, "deepseek-v4.1-flash-1017");
@@ -509,12 +584,53 @@ mod tests {
         )]);
         let runtime = tokio::runtime::Runtime::new().expect("runtime");
         let result = runtime
-            .block_on(router.complete(Level::Strong, json!([]), None, 4_000))
+            .block_on(complete(&router, Level::Strong, json!([])))
             .expect("backup");
         assert_eq!(result.provider, "tokenharbor");
         assert_eq!(result.attempts, 2);
         assert_eq!(principal.calls(), 1);
         assert_eq!(backup.calls(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_backup_needs_its_own_reservation_after_an_ambiguous_failure() {
+        let primary = ScriptedProvider::new(vec![Err(LlmError::Http)]);
+        let backup = ScriptedProvider::new(vec![Ok(answer("{}"))]);
+        let router = Router::from_slots([(
+            Level::Fast,
+            vec![
+                Slot::new(primary.clone(), "primary", "test-model"),
+                Slot::new(backup.clone(), "backup", "test-model"),
+            ],
+        )]);
+        let mut config = Config::default();
+        config.global.day_tokens_cap = 1_500;
+        let quotas = Quotas::new(config.limits, config.global);
+        let principal = Principal {
+            sub: "fixture".into(),
+            plan: "free".into(),
+            expires_at: i64::MAX,
+        };
+        let plan = quotas.plan(&principal.plan).unwrap();
+        let result = router
+            .complete(
+                Level::Fast,
+                json!([]),
+                None,
+                1_000,
+                Budget {
+                    quotas: &quotas,
+                    principal: &principal,
+                    plan: &plan,
+                },
+            )
+            .await;
+        assert!(matches!(
+            result,
+            Err(RouterError::Limit(LimitError::GlobalTokens { .. }))
+        ));
+        assert_eq!(primary.calls(), 1);
+        assert_eq!(backup.calls(), 0);
     }
 
     #[test]
@@ -529,7 +645,7 @@ mod tests {
             ],
         )]);
         let runtime = tokio::runtime::Runtime::new().expect("runtime");
-        let result = runtime.block_on(router.complete(Level::Fast, json!([]), None, 4_000));
+        let result = runtime.block_on(complete(&router, Level::Fast, json!([])));
         assert!(result.is_err());
         assert_eq!(
             backup.calls(),
@@ -544,7 +660,7 @@ mod tests {
         assert!(!router.is_ready(Level::Fast));
         let runtime = tokio::runtime::Runtime::new().expect("runtime");
         let error = runtime
-            .block_on(router.complete(Level::Fast, json!([]), None, 4_000))
+            .block_on(complete(&router, Level::Fast, json!([])))
             .expect_err("no model");
         assert!(matches!(error, RouterError::NoModel("fast")));
         assert!(error.message().contains("modelo"));
