@@ -1,13 +1,16 @@
 /**
- * Deterministic date resolution for the assistant (T58/H97).
+ * Deterministic date resolution for the assistant (T58/H97, T66).
  *
  * The model is allowed to choose tools and write Spanish, but not to do the arithmetic: on the
- * demo it turned «el viernes» from Thursday into Sunday and «el lunes» into Wednesday. Here the
- * weekday words are resolved in local time (today counts as the next occurrence, D-T47) and a
- * model date that sits within a few days of the resolved weekday is snapped to it.
+ * demo it turned «el viernes» from Thursday into Sunday and «el lunes» into Wednesday, and on
+ * Saturday 12 December it answered Saturday 19 for «el lunes». Here the weekday words and the
+ * relative ones («hoy», «mañana», «pasado mañana», «la próxima semana») are resolved in local
+ * time (today counts as the next occurrence, D-T47), and a model date that names the same day,
+ * or that lands on a different day than the phrase says, is snapped to it.
  *
- * HUECO: this reads Spanish weekday words only; a request with a date in another language or an
- * idiom like «en quince días» keeps the model's date. The demo phrases are Spanish weekdays.
+ * HUECO: this reads Spanish weekdays and the relative words below only; a date in another
+ * language or an idiom like «en quince días» keeps the model's date. The demo phrases are
+ * Spanish and covered by the tests.
  */
 
 const WEEKDAYS: Record<string, number> = {
@@ -42,6 +45,27 @@ export function isoDay(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+const addDays = (date: Date, days: number): Date =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+
+/** The Monday that starts the next calendar week; on a Monday it is the following one. */
+function nextWeekMonday(today: Date): Date {
+  const ahead = (1 - today.getDay() + 7) % 7 || 7;
+  return addDays(today, ahead);
+}
+
+export type RelativeKind = "weekday" | "today" | "tomorrow" | "day_after" | "next_week";
+
+export interface DateCandidate {
+  /** `YYYY-MM-DD` in local time. */
+  date: string;
+  /** The phrase around the day, used to match it to a commitment. */
+  context: string;
+  kind: RelativeKind;
+  /** 0 = Sunday … 6 = Saturday; only when the phrase says a weekday. */
+  weekday?: number;
+}
+
 export interface WeekdayDate {
   /** 0 = Sunday … 6 = Saturday. */
   weekday: number;
@@ -59,23 +83,56 @@ function segments(phrase: string): string[] {
     .filter(Boolean);
 }
 
+/** True when «mañana» is the next day and not «la mañana» (the morning). */
+function namesTomorrow(normalized: string): boolean {
+  const withoutAfter = normalized.replace(/\bpasado\s+manana\b/g, " ");
+  const withoutMorning = withoutAfter.replace(
+    /\b(?:la|esta|esa|una|de\s+la|por\s+la|en\s+la)\s+manana\b/g,
+    " ",
+  );
+  return /\bmanana\b/.test(withoutMorning);
+}
+
 /**
- * Every weekday word in `phrase` with its next local date from `today`. Duplicates (the same
- * weekday twice) collapse to one entry so a repetition never creates two candidates.
+ * Every day `phrase` names, with its next local date from `today`: weekdays (today included),
+ * «hoy», «mañana», «pasado mañana» and «la próxima semana» (its Monday). Duplicates collapse to
+ * the first phrase that named that date.
  */
-export function weekdayDates(phrase: string, today: Date): WeekdayDate[] {
-  const found = new Map<number, WeekdayDate>();
+export function relativeDates(phrase: string, today: Date): DateCandidate[] {
+  const found = new Map<string, DateCandidate>();
+  const add = (kind: RelativeKind, date: Date, context: string, weekday?: number) => {
+    const day = isoDay(date);
+    if (found.has(day)) return;
+    found.set(day, { date: day, context, kind, ...(weekday === undefined ? {} : { weekday }) });
+  };
+
   for (const context of segments(phrase)) {
-    const words = normalize(context).split(/\s+/);
-    for (const word of words) {
+    const normalized = normalize(context);
+    for (const word of normalized.split(/\s+/)) {
       const weekday = WEEKDAYS[word];
-      if (weekday === undefined || found.has(weekday)) continue;
+      if (weekday === undefined) continue;
       const ahead = (weekday - today.getDay() + 7) % 7;
-      const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + ahead);
-      found.set(weekday, { weekday, date: isoDay(date), context });
+      add("weekday", addDays(today, ahead), context, weekday);
+    }
+    if (/\bpasado\s+manana\b/.test(normalized)) add("day_after", addDays(today, 2), context);
+    if (namesTomorrow(normalized)) add("tomorrow", addDays(today, 1), context);
+    if (/\bhoy\b/.test(normalized)) add("today", today, context);
+    if (/\b(?:la\s+|esta\s+|la\s+proxima\s+)?(?:proxima|siguiente)\s+semana\b|\bsemana\s+que\s+viene\b/.test(normalized)) {
+      add("next_week", nextWeekMonday(today), context);
     }
   }
   return [...found.values()];
+}
+
+/** Every weekday word in `phrase` with its next local date; kept for the callers that want only those. */
+export function weekdayDates(phrase: string, today: Date): WeekdayDate[] {
+  return relativeDates(phrase, today)
+    .filter((candidate) => candidate.kind === "weekday")
+    .map((candidate) => ({
+      weekday: candidate.weekday as number,
+      date: candidate.date,
+      context: candidate.context,
+    }));
 }
 
 function words(value: string): string[] {
@@ -96,10 +153,8 @@ function parse(day: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** Maximum drift (in days) that still counts as the model meaning the same weekday. */
-const SNAP_DAYS = 3;
-/** Same weekday is strong evidence: allow a whole week or two of drift. */
-const SAME_WEEKDAY_DAYS = 14;
+/** How far a model date may sit from the day the phrase names and still be corrected. */
+const NAMED_DAY_DAYS = 14;
 
 const MONTHS = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -114,40 +169,38 @@ function mentionsExplicitDate(phrase: string, dueDate: string): boolean {
   if (!date) return false;
   const day = date.getDate();
   const month = MONTHS[date.getMonth()];
-  return new RegExp(`\\b${day}\\s+de\\s+${month}\\b`, "u").test(normalized);
+  if (new RegExp(`\\b${day}\\s+de\\s+${month}\\b`, "u").test(normalized)) return true;
+  // «el 19», «hasta el 19»: a written day wins over a weekday elsewhere in the phrase.
+  return new RegExp(`\\b(?:el|del|para\\s+el|hasta\\s+el)\\s+${day}\\b`, "u").test(normalized);
 }
 
 /**
  * Returns the date the phrase really means for `title`, or the model's own `dueDate` when the
- * phrase names no weekday, shares no words with the title, or the model is far from it. Never
- * invents a date the person did not say.
+ * phrase names no day, shares no words with the title, spells an explicit date, or the model is
+ * more than two weeks away. Never invents a day the person did not say.
  */
 export function snapDueDate(title: string, dueDate: string, phrase: string, today: Date): string {
-  const candidates = weekdayDates(phrase, today);
+  const candidates = relativeDates(phrase, today);
   if (candidates.length === 0) return dueDate;
   if (mentionsExplicitDate(phrase, dueDate)) return dueDate;
 
   const given = parse(dueDate);
+  if (!given) return dueDate;
   const scored = candidates.map((candidate) => ({
     candidate,
     score: overlap(title, candidate.context),
-    drift: given
-      ? Math.abs(
-          (candidateDate(candidate.date).getTime() - given.getTime()) / (24 * 60 * 60 * 1000),
-        )
-      : Number.POSITIVE_INFINITY,
-    sameWeekday: given ? candidateDate(candidate.date).getDay() === given.getDay() : false,
+    drift: Math.abs((candidateDate(candidate.date).getTime() - given.getTime()) / (24 * 60 * 60 * 1000)),
   }));
-  // Prefer the phrase that shares words with the title; a lone weekday needs no match.
+  // Prefer the phrase that shares words with the title; a lone day needs no match.
   const best = scored.reduce((left, right) => {
     if (right.score !== left.score) return right.score > left.score ? right : left;
     return right.drift < left.drift ? right : left;
   });
   const meaningful = best.score > 0 || candidates.length === 1;
   if (!meaningful) return dueDate;
-  // The model is on the right weekday but a week (or two) off: «el lunes» means the next one.
-  const limit = best.sameWeekday ? SAME_WEEKDAY_DAYS : SNAP_DAYS;
-  if (best.drift > limit) return dueDate;
+  // The model is on the right day (or two weeks off) or on the wrong one: the phrase wins.
+  // A date beyond that horizon is left alone instead of guessing which week was meant.
+  if (best.drift > NAMED_DAY_DAYS) return dueDate;
   return best.candidate.date;
 }
 
