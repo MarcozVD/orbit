@@ -5,8 +5,8 @@
  * browser build (and its tests) never touch it. Permission is requested once, on the first
  * notification, and a denied permission simply means the in-app notice stays as the only door.
  *
- * A desktop toast tap is reported by the plugin as action `tap`; the numeric notification id
- * maps back to the notice so the app can focus the window and open the right module.
+ * A click on the Windows banner arrives as action `tap`. The notification id maps back to
+ * the notice so Orbit can restore its window before opening the destination.
  */
 
 import { insideTauri } from "../api/config.ts";
@@ -61,10 +61,21 @@ async function ensureTapListener(): Promise<void> {
   return listener;
 }
 
+/** Keep the restore and route order for both immediate and deferred notices. */
+export async function openDesktopNotice(
+  open: () => void,
+  canShow: () => boolean,
+  restore = focusWindow,
+): Promise<void> {
+  if (!canShow()) return;
+  await restore();
+  if (canShow()) open();
+}
+
 /** Shows one Windows toast. Returns false when the app cannot (browser, no permission…). */
 export async function showDesktopNotice(notice: DesktopNotice): Promise<boolean> {
-  // HUECO: an unpackaged dev build shows the toast under the console's name (Windows
-  // PowerShell); an installed build shows Orbit. Only affects the dev demo label.
+  // HUECO (H101): the plugin uses Windows PowerShell's identity in development. On Windows
+  // it reports clicks while the banner is visible. Action Center activation needs OS registration.
   if (!insideTauri() || notice.canShow?.() === false) return false;
   try {
     const { isPermissionGranted, requestPermission, sendNotification } = await import(
@@ -106,7 +117,7 @@ export async function windowState(): Promise<{
 }
 
 /** Brings Orbit to the front (used when a toast is tapped, before opening the module). */
-export async function focusWindow(): Promise<void> {
+async function focusWindow(): Promise<void> {
   if (!insideTauri()) return;
   try {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");

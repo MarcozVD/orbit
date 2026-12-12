@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { numericId, shouldNotifyDesktop } from "./desktop.ts";
+import { numericId, openDesktopNotice, shouldNotifyDesktop } from "./desktop.ts";
 import {
   addPendingNotice,
   pendingNotices,
@@ -25,6 +25,32 @@ test("numeric ids are stable, positive and distinct for distinct keys", () => {
   assert.equal(a, numericId("notice:1"));
   assert.ok(a > 0 && a < 2_147_483_647);
   assert.notEqual(a, numericId("notice:2"));
+});
+
+test("a tap waits for the window to restore before opening its destination", async () => {
+  let restored = false;
+  let opened = false;
+  await openDesktopNotice(
+    () => {
+      assert.equal(restored, true);
+      opened = true;
+    },
+    () => true,
+    async () => {
+      await Promise.resolve();
+      restored = true;
+    },
+  );
+  assert.equal(opened, true);
+});
+
+test("a tap skips navigation if the profile changes during restore", async () => {
+  let inScope = true;
+  await openDesktopNotice(
+    () => assert.fail("must not open a notice for another profile"),
+    () => inScope,
+    async () => { inScope = false; },
+  );
 });
 
 test("pending notices dedupe by id and disappear when answered", () => {
