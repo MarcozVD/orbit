@@ -4,7 +4,7 @@ mod agents;
 use std::path::Path;
 
 use serde::Serialize;
-use tauri::{Emitter, Manager, State};
+use tauri::{window::Color, Emitter, Manager, State, WebviewWindow};
 
 /// Tauri event names allow only `[A-Za-z0-9-/:_]`, so the dotted bus names (`item.created`) cannot
 /// be used as names. Every bus event travels under this one name with the event as payload.
@@ -25,6 +25,47 @@ fn shell_info() -> ShellInfo {
         version: env!("CARGO_PKG_VERSION").to_string(),
         types_origin: "crates/core → packages/shared/types".to_string(),
     }
+}
+
+/// Smallest and largest zoom the settings may ask for (T57: the presets go from 80 % to 125 %).
+const ZOOM_RANGE: std::ops::RangeInclusive<f64> = 0.5..=2.0;
+
+/// Window background behind the page, per theme (the `--background` tokens of `styles.css`). While
+/// the window is resized WebView2 paints this colour before the page catches up, so it must match the
+/// theme or a pale band flashes on a dark app (T57).
+const DARK_BACKGROUND: Color = Color(6, 6, 6, 255);
+const LIGHT_BACKGROUND: Color = Color(230, 230, 230, 255);
+
+fn checked_zoom(factor: f64) -> Result<f64, String> {
+    if factor.is_finite() && ZOOM_RANGE.contains(&factor) {
+        Ok(factor)
+    } else {
+        Err("El tamaño pedido está fuera del rango permitido.".to_string())
+    }
+}
+
+const fn background_for(dark: bool) -> Color {
+    if dark {
+        DARK_BACKGROUND
+    } else {
+        LIGHT_BACKGROUND
+    }
+}
+
+/// Native page zoom ("Tamaño de la app", T57). The WebView recomputes the viewport, so the layout
+/// still fills the window at every size, unlike CSS `zoom` on `<html>`.
+#[tauri::command]
+fn set_app_zoom(window: WebviewWindow, factor: f64) -> Result<(), String> {
+    let factor = checked_zoom(factor)?;
+    window.set_zoom(factor).map_err(|error| error.to_string())
+}
+
+/// Paints the window background with the theme colour (T57: no white flash while resizing).
+#[tauri::command]
+fn set_app_background(window: WebviewWindow, dark: bool) -> Result<(), String> {
+    window
+        .set_background_color(Some(background_for(dark)))
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -121,12 +162,35 @@ pub fn run() {
             shell_info,
             api_config,
             agents::agent_session,
-            agents::agent_registry
+            agents::agent_registry,
+            set_app_zoom,
+            set_app_background
         ])
         .run(tauri::generate_context!());
 
     if let Err(error) = result {
         eprintln!("orbit-desktop: {error}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod appearance_tests {
+    use super::*;
+
+    #[test]
+    fn the_zoom_presets_are_accepted_and_nonsense_is_refused() {
+        for preset in [0.8, 0.9, 1.0, 1.1, 1.25] {
+            assert_eq!(checked_zoom(preset), Ok(preset));
+        }
+        for bad in [0.0, -1.0, 0.49, 2.01, f64::NAN, f64::INFINITY] {
+            assert!(checked_zoom(bad).is_err(), "{bad} should be refused");
+        }
+    }
+
+    #[test]
+    fn the_window_background_follows_the_theme() {
+        assert_eq!(background_for(true), Color(6, 6, 6, 255));
+        assert_eq!(background_for(false), Color(230, 230, 230, 255));
     }
 }

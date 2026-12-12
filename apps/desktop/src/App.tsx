@@ -30,8 +30,7 @@ import { AssistantPanel } from "./shell/AssistantPanel.tsx";
 import { HeaderStrip } from "./shell/HeaderStrip.tsx";
 import { StageChip, useStage } from "./shell/useStage.tsx";
 import { hasInlineSurface } from "./shell/conversation.ts";
-import { DEFAULT_ZOOM, applyAppearance, readZoom } from "./shell/appearance.ts";
-import { insideTauri } from "./api/config.ts";
+import { applyAppearance, applyZoom, readZoom, syncWindowBackground } from "./shell/appearance.ts";
 import { readDesktopPreferences } from "./lib/desktop-preferences.ts";
 import { GLOW_EVENT, NUDGE_EVENT, NUDGE_PROMPT, PREFILL_EVENT, neverNudge, type ManualAction } from "./shell/nudge.ts";
 import { AboutView, AccountView, SettingsView } from "./views/PageViews.tsx";
@@ -365,11 +364,14 @@ export default function App() {
   }, [mode]);
   // Accent, typeface and zoom (T50 Q30), from the saved preferences, before the first paint settles.
   useEffect(() => {
-    applyAppearance(readDesktopPreferences(window.localStorage), readZoom(), insideTauri() ? DEFAULT_ZOOM : 1);
+    applyAppearance(readDesktopPreferences(window.localStorage));
+    void applyZoom(readZoom());
   }, []);
   const themed = useRef(false);
   useEffect(() => {
     const apply = () => document.documentElement.classList.toggle("dark", dark);
+    // The window behind the page takes the theme colour too, or resizing flashes a pale band (T57).
+    void syncWindowBackground(dark);
     // The first paint takes the saved theme at once; only a real switch cross-fades.
     if (themed.current) switchTheme(apply);
     else apply();
