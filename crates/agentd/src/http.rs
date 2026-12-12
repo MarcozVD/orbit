@@ -417,18 +417,20 @@ mod tests {
 
     #[tokio::test]
     async fn an_unknown_plan_is_forbidden() {
-        let app = router(state(ScriptedProvider::new(vec![]), Config::default()));
-        let (status, _, body) = send(
-            app,
-            post(
-                "/v1/run",
-                json!({"profile":"abogado","text":"hola"}),
-                Some(&token("enterprise")),
-            ),
-        )
-        .await;
-        assert_eq!(status, StatusCode::FORBIDDEN);
-        assert!(body.contains("plan"));
+        let mut config = Config::default();
+        config.guards.concurrency_global = 1;
+        let state = state(ScriptedProvider::new(vec![]), config);
+        let _occupied = state.concurrency.admit("another-account").unwrap();
+        let app = router(state);
+        for (route, body) in [
+            ("/v1/run", json!({"profile":"abogado","text":"hola"})),
+            ("/v1/chat", json!({"profile":"abogado","message":"hola"})),
+        ] {
+            let request = post(route, body, Some(&token("enterprise")));
+            let (status, _, body) = send(app.clone(), request).await;
+            assert_eq!(status, StatusCode::FORBIDDEN);
+            assert!(body.contains("plan"));
+        }
     }
 
     #[tokio::test]

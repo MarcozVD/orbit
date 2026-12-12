@@ -333,9 +333,10 @@ pub async fn run_chat(
     principal: crate::auth::Principal,
     request: ChatRequest,
 ) -> Result<ChatOutcome, ChainError> {
+    let plan = state.quotas.plan(&principal.plan)?;
     let _admission = state.concurrency.admit(&principal.sub)?;
     let deadline = Duration::from_secs(state.config.guards.total_timeout_seconds);
-    tokio::time::timeout(deadline, run_chat_inner(&state, &principal, request))
+    tokio::time::timeout(deadline, run_chat_inner(&state, &principal, &plan, request))
         .await
         .unwrap_or(Err(ChainError::Timeout))
 }
@@ -343,16 +344,16 @@ pub async fn run_chat(
 async fn run_chat_inner(
     state: &AppState,
     principal: &crate::auth::Principal,
+    plan: &Plan,
     request: ChatRequest,
 ) -> Result<ChatOutcome, ChainError> {
-    let plan = state.quotas.plan(&principal.plan)?;
     let profile = normalize_profile(&request.profile)?;
     let text = guards::prepare_input(&request.message, state.config.guards.max_input_chars)?;
     let request_id = crate::observability::request_id();
     let mut runner = Runner {
         state,
         principal,
-        plan: &plan,
+        plan,
         request_id: &request_id,
         profile: &profile,
         events: None,

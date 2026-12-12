@@ -1,8 +1,8 @@
 # agentd — servicio de agentes de Orbit
 
-Servicio Rust (axum) que corre en el servidor Linux de la persona (D77–D81). La app de escritorio
-lo llama; **las claves de los modelos viven solo aquí**, en variables de entorno. Nunca se envían
-al repo, a la app ni a los registros.
+Servicio Rust (axum) diseñado para recibir peticiones de la app de escritorio desde el servidor
+Linux de la persona (D77–D81). **Las claves de los modelos viven solo en el servidor**, en variables
+de entorno.
 
 ## Qué hace
 
