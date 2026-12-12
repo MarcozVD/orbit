@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AssistantArtifacts } from "../assistant/types.ts";
 import { speakLocally, spokenReply } from "./speech.ts";
 
-/** Desktop playback reads a short, privacy-filtered reply through a local voice. */
+/** Desktop playback reads the assistant's real reply through a local voice (D98). */
 export function useAgentVoice() {
   const playback = useRef<AbortController | null>(null);
   const [speaking, setSpeaking] = useState(false);

@@ -1,45 +1,78 @@
 import type { AssistantArtifacts } from "../assistant/types.ts";
 
-const SPOKEN_LIMIT = 220;
+/** About 40 seconds of speech; longer answers stop at a sentence end and say the rest is on screen. */
+export const SPOKEN_LIMIT = 600;
 const SENTENCES = new Intl.Segmenter("es", { granularity: "sentence" });
-const SENSITIVE_DETAIL = /\b(?:client[ea]s?|pacientes?|diagn[oó]stic[oa]s?|expedientes?|radicado|c[eé]dula|identificaci[oó]n|contrase[nñ]a|credenciales?|direcci[oó]n|tel[eé]fono|correo|historia cl[ií]nica|cuenta bancaria)\b|@|https?:\/\/|\d{5,}|[«»“”"`]/iu;
-const COMMON_OPENING = /^(?:[¿¡])?(?:hoy|ma[nñ]ana|ayer|tienes?|hay|no|s[ií]|te|tu|tus|el|la|los|las|un[ao]?|ya|en|para|puedes?|podemos|puedo|quieres?|qu[eé]|c[oó]mo|seg[uú]n|listo|encontr[eé]|revis[eé]|faltan?|quedan?|son|es|est[aá]s?|a|de|por|recuerda|primero|despu[eé]s|claro|bien|exacto|depende|se|gracias|buenos?|buenas?)(?=$|[^\p{L}\p{M}])/iu;
-const NAME_LIKE = /\p{Lu}[\p{L}\p{M}]+/u;
+const MORE = "El resto está en pantalla.";
 
-/** Use a short extract of the answer, keeping possibly identifying sentences on screen. */
-function spokenExcerpt(answer: string): string {
-  const lines = answer.split(/\r?\n/)
-    .map((line) => line.replace(/^\s*(?:#{1,6}\s+|[-*•]\s+|\d+[.)]\s+)/, "").replace(/[*_]+/g, "").trim())
-    .filter(Boolean);
-  const sentences = lines.flatMap((line) => Array.from(SENTENCES.segment(line), ({ segment }) => segment.trim()));
-  const safe: string[] = [];
-  let omitted = false;
-  for (const sentence of sentences) {
-    if (safe.length === 3) { omitted = true; break; }
-    const opening = COMMON_OPENING.exec(sentence);
-    const detail = sentence.slice(opening?.[0].length ?? 0);
-    if (SENSITIVE_DETAIL.test(sentence) || NAME_LIKE.test(detail) || [...safe, sentence].join(" ").length > SPOKEN_LIMIT) {
-      omitted = true;
-      continue;
-    }
-    safe.push(/[.!?…]$/.test(sentence) ? sentence : `${sentence}.`);
-  }
-  if (!safe.length) return "La respuesta está en pantalla para que puedas revisar los detalles en privado.";
-  if (!omitted) return safe.join(" ");
-  return `${safe.slice(0, 2).join(" ")} El detalle está por escrito.`;
+/**
+ * Markdown and machine bits out, words in: headings, bullets, emphasis and code marks go; links keep
+ * their text; bare URLs and long identifiers are not read aloud.
+ */
+export function speakable(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(/^\s*(?:#{1,6}\s+|[-*•]\s+|\d+[.)]\s+|>\s*)/, "")
+        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/https?:\/\/\S+/g, "")
+        .replace(/`+/g, "")
+        .replace(/[*_~]+/g, "")
+        .replace(/\|/g, " ")
+        .replace(/\b(?=[\w-]*\d)(?=[\w-]*[a-z])[\w-]{16,}\b/gi, "")
+        // Internal ids such as profile:lawyer; hours like 08:00-10:00 start with a digit and stay.
+        .replace(/\b[a-z_]+:[\w-]+\b/gi, "")
+        .replace(/\s{2,}/g, " ")
+        .trim(),
+    )
+    .filter(Boolean)
+    .map((line) => (/[.!?…:;,]$/.test(line) ? line : `${line}.`))
+    .join(" ")
+    .trim();
 }
 
+/** The whole answer, cleaned; cut at a sentence end past the limit (D98: the voice reads the real reply). */
+function spokenExcerpt(answer: string, limit = SPOKEN_LIMIT): string {
+  const text = speakable(answer);
+  if (text.length <= limit) return text;
+  let kept = "";
+  for (const { segment } of SENTENCES.segment(text)) {
+    if ((kept + segment).trim().length > limit) break;
+    kept += segment;
+  }
+  // A single sentence longer than the limit: cut at the last word that fits.
+  if (!kept.trim()) kept = `${text.slice(0, limit).replace(/\s+\S*$/, "")}…`;
+  return `${kept.trim()} ${MORE}`;
+}
+
+const ACTIONS: [keyof AssistantArtifacts, string][] = [
+  ["itemId", "registré el elemento"],
+  ["calculation", "calculé el vencimiento"],
+  ["blockId", "reservé el bloque"],
+  ["reminderId", "programé el recordatorio"],
+];
+
+/**
+ * What the assistant says aloud: the real answer first. Actions only add a short line when the answer
+ * does not already say them; proposals end with the question; failures give the short reason.
+ */
 export function spokenReply(outcome: "answered" | "failed", result: AssistantArtifacts, proposals = 0, answer = ""): string {
-  if (outcome === "failed") return "No pude completar la solicitud. Dejé los detalles por escrito.";
-  if (proposals === 1) return "Preparé una propuesta. ¿Quieres agregarla? Puedes confirmarla en pantalla.";
-  if (proposals > 1) return `Preparé ${proposals} propuestas. ¿Quieres agregarlas? Puedes confirmarlas en pantalla.`;
-  const actions = [];
-  if (result.itemId) actions.push("registré un elemento");
-  if (result.calculation) actions.push("calculé el vencimiento");
-  if (result.blockId) actions.push("reservé un bloque");
-  if (result.reminderId) actions.push("programé un recordatorio");
-  if (actions.length === 0) return spokenExcerpt(answer);
-  return `Listo. ${actions.join(", ")}. Puedes ver los detalles en la conversación.`;
+  if (outcome === "failed") {
+    const reason = spokenExcerpt(answer, 200).replace(/^No pude completar la solicitud\.?\s*/i, "");
+    return reason ? `No pude completar la solicitud. ${reason}` : "No pude completar la solicitud.";
+  }
+  const parts: string[] = [];
+  const said = spokenExcerpt(answer);
+  if (said) parts.push(said);
+  const actions = ACTIONS.filter(([key]) => result[key]).map(([, words]) => words);
+  // Only when the answer is silent about it (or empty): never instead of the answer.
+  if (actions.length && !/\b(?:registr|calcul|reserv|program|cre[eé]|agend)/i.test(said)) {
+    const line = actions.join(", ");
+    parts.push(`${line[0]?.toUpperCase() ?? ""}${line.slice(1)}.`);
+  }
+  if (proposals > 0 && !/¿[^?]*agreg[^?]*\?\s*$/i.test(said)) parts.push(proposals === 1 ? "¿Quieres agregarla?" : "¿Quieres agregarlas?");
+  return parts.join(" ").trim() || "Listo.";
 }
 
 export function localSpanishVoice(voices: readonly SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
@@ -67,7 +100,7 @@ function findVoice(engine: SpeechSynthesis, signal: AbortSignal): Promise<Speech
   });
 }
 
-/** Plays through a local system voice only. The caller provides text safe for the room. */
+/** Plays through a local system voice only (D98: the caller passes the real answer, cleaned). */
 export async function speakLocally(text: string, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
   if (typeof speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") {
@@ -96,7 +129,7 @@ export async function speakLocally(text: string, signal: AbortSignal): Promise<v
     const timeout = setTimeout(() => {
       finish(new Error("La voz del sistema no respondió."));
       engine.cancel();
-    }, 20_000);
+    }, Math.max(20_000, text.length * 120));
     utterance.onend = () => finish();
     utterance.onerror = () => finish(new Error("No se pudo reproducir la voz del asistente."));
     signal.addEventListener("abort", abort, { once: true });
