@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { requestAgentRun, type AgentRequest, type AgentResult, type AgentStep } from "./agent-client.ts";
+import { withTransientRetry } from "./agent-retry.ts";
 
 export interface AgentRunState {
   status: "idle" | "running" | "done" | "error" | "cancelled";
@@ -38,8 +39,8 @@ export function useAgentRun() {
     const controller = new AbortController();
     active.current = controller;
     setState({ ...IDLE, status: "running" });
-    try {
-      const result = await requestAgentRun(request, (step) => {
+    const attempt = () =>
+      requestAgentRun(request, (step) => {
         if (active.current !== controller) return;
         setState((current) => ({
           ...current,
@@ -47,6 +48,12 @@ export function useAgentRun() {
             .sort((left, right) => left.step - right.step),
         }));
       }, controller.signal);
+    try {
+      // One silent retry when the local service or the network dropped the run (T66).
+      const result = await withTransientRetry(attempt, () => {
+        if (active.current !== controller) return;
+        setState((current) => ({ ...current, steps: [] }));
+      });
       if (active.current !== controller) return null;
       setState((current) => ({ ...current, result, status: "done" }));
       return result;
