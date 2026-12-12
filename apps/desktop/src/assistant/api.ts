@@ -35,6 +35,8 @@ export interface ItemSummary {
   ends_at?: string | null;
   due_date?: string | null;
   project_id?: string | null;
+  /** Present on real API answers; used to avoid duplicating an item in another space (H97). */
+  space_id?: string;
 }
 
 /** One space, reduced to what the assistant needs to place a reminder. */

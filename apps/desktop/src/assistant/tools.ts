@@ -26,6 +26,7 @@ import {
 } from "./schemas.ts";
 import { requestNavigation } from "./navigation.ts";
 import { localDay, planWork } from "./planning.ts";
+import { snapDueDate, withinDays } from "./dates.ts";
 import type { AssistantArtifacts, ToolDefinition } from "./types.ts";
 import { missingVariables, variablesIn } from "./workflows/model.ts";
 import type { WorkflowStore } from "./workflows/store.ts";
@@ -36,6 +37,8 @@ export interface ToolContext {
   artifacts: AssistantArtifacts;
   /** Injectable clock so tests are deterministic. */
   now: () => Date;
+  /** The person's request, so relative dates can be resolved here and not by the model (H97). */
+  prompt?: string;
   /** Saved workflows of the active profile (T24); absent in tests that do not need them. */
   workflows?: WorkflowStore;
   /** Set by the app only after the person presses the "Ejecutar" button (T24b). */
@@ -147,7 +150,48 @@ const createItem: AssistantTool = {
   schema: createItemArgs,
   async run(rawArgs, context) {
     const args = createItemArgs.parse(rawArgs);
-    const dueDate = args.due_date ?? context.artifacts.calculation?.due_date ?? null;
+    const modelDate = args.due_date ?? null;
+    const calculated = context.artifacts.calculation?.due_date ?? null;
+    const stated = modelDate ?? calculated;
+    // H97: only the model's own arithmetic is corrected. When the date comes from the deadline
+    // engine (or the model repeated it unchanged) it is a legal term and must not be snapped.
+    const dueDate =
+      stated === null
+        ? null
+        : modelDate !== null && modelDate !== calculated
+          ? snapDueDate(args.title, modelDate, context.prompt ?? "", context.now())
+          : stated;
+
+    // H97: the same pendiente must not be created twice when the model repeats the call with a
+    // slightly different date. What this run already wrote wins; then a persisted item with the
+    // same title and space within three days counts as the same commitment.
+    // HUECO: the match is exact after normalizing case and spaces, so two genuinely different
+    // commitments with the same title in the same space merge. Acceptable for the demo data.
+    const already = context.artifacts.createdItems?.find(
+      (item) =>
+        normalizeText(item.title) === normalizeText(args.title) && item.space_id === args.space_id,
+    );
+    const existing =
+      already ??
+      (context.api.listItems ? await context.api.listItems({}) : []).find(
+        (item) =>
+          normalizeText(item.title) === normalizeText(args.title) &&
+          (item.space_id ?? args.space_id) === args.space_id &&
+          (dueDate === null
+            ? !item.due_date
+            : item.due_date != null && withinDays(item.due_date, dueDate, 3)),
+      );
+    if (existing) {
+      context.artifacts.itemId = existing.id;
+      context.artifacts.spaceId = existing.space_id ?? args.space_id;
+      return {
+        item_id: existing.id,
+        title: existing.title,
+        due_date: existing.due_date,
+        spoken: `«${existing.title}» ya estaba; no lo dupliqué`,
+        created: false,
+      };
+    }
 
     const payload: CreateItemPayload = {
       kind: args.kind ?? "task",
@@ -174,6 +218,14 @@ const createItem: AssistantTool = {
     const item = await context.api.createItem(payload);
     context.artifacts.itemId = item.id;
     context.artifacts.spaceId = payload.space_id;
+    const written = context.artifacts.createdItems ?? [];
+    written.push({
+      id: item.id,
+      title: item.title,
+      space_id: payload.space_id,
+      due_date: item.due_date ?? dueDate,
+    });
+    context.artifacts.createdItems = written;
 
     return {
       item_id: item.id,
@@ -528,9 +580,16 @@ const planBlocks: AssistantTool = {
     const args = planBlocksArgs.parse(rawArgs);
     const now = context.now();
 
+    // H97: resolve the weekday dates here, not in the model. «viernes»/«lunes» come from the
+    // person's phrase and snap a date that is a couple of days off back onto the right day.
+    const commitments = args.commitments.map((commitment) => ({
+      ...commitment,
+      due_date: snapDueDate(commitment.title, commitment.due_date, context.prompt ?? "", now),
+    }));
+
     // A real date inside a sane horizon, before any IO: 9999-12-31 must never reach the planner.
     const today = localDay(formatLocalDate(now));
-    for (const commitment of args.commitments) {
+    for (const commitment of commitments) {
       const due = localDay(commitment.due_date);
       const days = Math.round((due.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
       if (Number.isNaN(due.getTime()) || days < -1 || days > 365) {
@@ -542,7 +601,7 @@ const planBlocks: AssistantTool = {
 
     // Identical commitments are one plan, not duplicated blocks.
     const seen = new Set<string>();
-    const inputs = args.commitments.filter((commitment) => {
+    const inputs = commitments.filter((commitment) => {
       const key = `${normalizeText(commitment.title)}|${commitment.due_date}`;
       if (seen.has(key)) return false;
       seen.add(key);

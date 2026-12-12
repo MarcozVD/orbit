@@ -96,6 +96,8 @@ async fn ticks_with_authentication_and_schedules_a_real_block_over_websocket() {
     let notice = &first["notices"][0];
     assert_eq!(notice["kind"], "deadline_soon");
     assert_eq!(notice["payload"]["item_id"], item_id);
+    // H102: the app needs the owning space to hide notices of another profile.
+    assert_eq!(notice["payload"]["space_id"], "space:procesos");
     assert!(notice["message"]
         .as_str()
         .unwrap()

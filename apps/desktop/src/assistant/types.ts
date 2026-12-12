@@ -34,6 +34,8 @@ export interface AssistantArtifacts {
   reminderId?: string;
   calculation?: DeadlineResult;
   calculationId?: string;
+  /** Items written in this run, so a repeated tool call does not duplicate them (H97). */
+  createdItems?: Array<{ id: string; title: string; space_id: string; due_date: string | null }>;
 }
 
 /** Final result of a run. */
