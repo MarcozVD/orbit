@@ -15,86 +15,152 @@
   font-display: swap;
 }
 
+/*
+ * Two worlds (T63, persona: "los oscuros y los claros"): a blue-black night where the ASCII
+ * mark lives, and a cool paper where the app is shown. The accent is Orbit's own blue.
+ */
 @theme {
   --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --color-canvas: #f4f5f8;
+  --color-night: #04060c;
+  --color-night-2: #0a1020;
+  --color-night-line: rgb(150 172 230 / 0.16);
+  --color-frost: #e9eef8;
+  --color-frost-muted: #93a0ba;
+  --color-tag: #10204a;
+  --color-tag-ink: #cddcff;
+  --color-paper: #eceff4;
   --color-surface: #ffffff;
-  --color-ink: #12141a;
-  --color-muted: #5b6172;
-  --color-line: #e2e5ec;
+  --color-ink: #0c0f17;
+  --color-muted: #4b5366;
+  --color-line: #d9dee8;
   --color-accent: #2a5ce6;
-  --color-accent-soft: #edf2ff;
+  --color-accent-bright: #7da0ff;
+  --color-accent-soft: #e6edff;
   --color-accent-ink: #1c3fa8;
-  --radius-frame: 18px;
+  --radius-frame: 16px;
   --radius-card: 14px;
-  --radius-control: 8px;
+  --radius-control: 10px;
 }
 
 @layer base {
   html {
-    scroll-behavior: smooth;
+    background: var(--color-night);
   }
   body {
     margin: 0;
-    background: var(--color-canvas);
-    color: var(--color-ink);
+    background: var(--color-night);
+    color: var(--color-frost);
     font-family: var(--font-sans);
     font-size: 17px;
-    line-height: 1.65;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    overflow-x: clip;
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-accent-bright);
     outline-offset: 3px;
     border-radius: 4px;
   }
+  .paper :focus-visible {
+    outline-color: var(--color-accent);
+  }
   ::selection {
-    background: #cfdcff;
+    background: #2a5ce6;
+    color: #fff;
   }
   img {
     max-width: 100%;
     height: auto;
+    display: block;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
 }
 
 @layer components {
   .wrap {
     width: 100%;
-    max-width: 1152px;
+    max-width: 1320px;
     margin-inline: auto;
-    padding-inline: 24px;
+    padding-inline: clamp(20px, 4vw, 48px);
   }
-  .label {
+  /* Small mono label on a dark blue block, as in the Guardbase reference. Data and status only. */
+  .tag {
+    display: inline-block;
     font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.14em;
+    font-size: 12px;
+    line-height: 1;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--color-muted);
+    padding: 6px 8px 5px;
+    background: var(--color-tag);
+    color: var(--color-tag-ink);
+  }
+  .paper .tag {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .display {
+    font-weight: 300;
+    letter-spacing: -0.04em;
+    line-height: 0.92;
   }
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 20px;
-    border-radius: var(--radius-control);
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: 999px;
     border: 1px solid transparent;
     font-size: 15px;
     font-weight: 500;
     text-decoration: none;
+    cursor: pointer;
     transition:
-      background-color 160ms ease,
-      border-color 160ms ease,
-      color 160ms ease;
+      background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .btn-primary {
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn-light {
+    background: var(--color-frost);
+    color: var(--color-night);
+  }
+  .btn-light:hover {
+    background: #ffffff;
+  }
+  .btn-outline {
+    border-color: var(--color-night-line);
+    color: var(--color-frost);
+  }
+  .btn-outline:hover {
+    border-color: rgb(150 172 230 / 0.45);
+  }
+  .btn-ink {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .btn-ink:hover {
+    background: #222838;
+  }
+  .btn-accent {
     background: var(--color-accent);
-    color: #ffffff;
+    color: #fff;
   }
-  .btn-primary:hover {
+  .btn-accent:hover {
     background: #1f4dd1;
   }
   .btn-ghost {
@@ -103,47 +169,58 @@
     color: var(--color-ink);
   }
   .btn-ghost:hover {
-    border-color: #c9cfdd;
-    background: #fbfcfe;
+    border-color: #b9c1d2;
   }
-  .card {
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
+  /* Corner crosses that frame the hero, like registration marks. */
+  .cross {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    pointer-events: none;
   }
-  .frame {
-    overflow: hidden;
-    border: 1px solid var(--color-line);
+  .cross::before,
+  .cross::after {
+    content: "";
+    position: absolute;
+    background: rgb(233 238 248 / 0.7);
+  }
+  .cross::before {
+    left: 50%;
+    top: 0;
+    width: 1px;
+    height: 100%;
+  }
+  .cross::after {
+    top: 50%;
+    left: 0;
+    height: 1px;
+    width: 100%;
+  }
+  .ascii {
+    font-family: var(--font-mono);
+    white-space: pre;
+    line-height: 1.02;
+    letter-spacing: 0;
+  }
+  .shot {
     border-radius: var(--radius-frame);
-    background: var(--color-surface);
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.6) inset,
+      0 30px 60px -20px rgb(12 20 45 / 0.35),
+      0 12px 24px -12px rgb(12 20 45 / 0.25);
   }
-  .frame-bar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    border-bottom: 1px solid var(--color-line);
-    padding: 10px 14px;
-  }
-  .frame-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: #d5dbe7;
-  }
-  .hairline {
-    border-top: 1px solid var(--color-line);
-  }
-  .prose-link {
-    color: var(--color-accent-ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
+  .float-card {
+    border-radius: var(--radius-card);
+    border: 1px solid rgb(12 15 23 / 0.08);
+    background: rgb(255 255 255 / 0.94);
+    box-shadow:
+      0 18px 40px -16px rgb(12 20 45 / 0.35),
+      0 4px 10px -4px rgb(12 20 45 / 0.15);
+    color: var(--color-ink);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   *,
   *::before,
   *::after {

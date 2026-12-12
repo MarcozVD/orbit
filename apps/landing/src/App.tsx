@@ -1,31 +1,25 @@
 import { Header } from "./sections/Header.tsx";
 import { Hero } from "./sections/Hero.tsx";
-import { HowItWorks } from "./sections/HowItWorks.tsx";
-import { Differentials } from "./sections/Differentials.tsx";
-import { Trades } from "./sections/Trades.tsx";
-import { Plans } from "./sections/Plans.tsx";
-import { Faq } from "./sections/Faq.tsx";
-import { Footer } from "./sections/Footer.tsx";
+import { Problem } from "./sections/Problem.tsx";
+import { Shatter } from "./sections/Shatter.tsx";
+import { Inside } from "./sections/Inside.tsx";
 
 export function App() {
   return (
     <>
       <a
         href="#contenido"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:text-ink"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-frost focus:px-4 focus:py-2 focus:text-night"
       >
         Saltar al contenido
       </a>
       <Header />
       <main id="contenido">
         <Hero />
-        <HowItWorks />
-        <Differentials />
-        <Trades />
-        <Plans />
-        <Faq />
+        <Problem />
+        <Shatter />
+        <Inside />
       </main>
-      <Footer />
     </>
   );
 }

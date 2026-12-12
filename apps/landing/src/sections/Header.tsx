@@ -1,29 +1,31 @@
 import { OrbMark } from "../icons.tsx";
 
 const links = [
-  { href: "#como-funciona", label: "Cómo funciona" },
+  { href: "#problema", label: "Por qué" },
   { href: "#oficios", label: "Oficios" },
+  { href: "#dentro", label: "La app" },
+  { href: "#notion", label: "Frente a Notion" },
   { href: "#planes", label: "Planes" },
-  { href: "#preguntas", label: "Preguntas" },
 ];
 
+/** A floating bar that reads on both worlds (night and paper). */
 export function Header() {
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur-none">
-      <div className="wrap flex h-16 items-center justify-between gap-4">
-        <a href="#inicio" className="flex items-center gap-2.5 text-ink no-underline">
-          <OrbMark size={26} />
-          <span className="text-[17px] font-semibold tracking-tight">Orbit</span>
+    <header className="fixed inset-x-0 top-4 z-40 flex justify-center px-4">
+      <div className="flex h-12 w-full max-w-[1100px] items-center justify-between gap-4 rounded-full border border-night-line bg-night/75 pl-4 pr-1.5 text-frost backdrop-blur-md">
+        <a href="#inicio" className="flex items-center gap-2 no-underline">
+          <OrbMark size={22} />
+          <span className="text-[16px] font-semibold tracking-tight">Orbit</span>
         </a>
-        <nav aria-label="Principal" className="hidden items-center gap-7 text-[15px] text-muted md:flex">
+        <nav aria-label="Principal" className="hidden items-center gap-6 text-[14px] text-frost-muted lg:flex">
           {links.map((link) => (
-            <a key={link.href} href={link.href} className="no-underline hover:text-ink">
+            <a key={link.href} href={link.href} className="no-underline transition-colors hover:text-frost">
               {link.label}
             </a>
           ))}
         </nav>
-        <a href="#planes" className="btn btn-ghost">
-          Ver planes
+        <a href="#descarga" className="btn btn-light !min-h-9 !px-4 text-[14px]">
+          Conseguir la beta
         </a>
       </div>
     </header>

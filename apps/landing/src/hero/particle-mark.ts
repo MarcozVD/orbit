@@ -1,0 +1,280 @@
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  Group,
+  LinearFilter,
+  Matrix3,
+  Matrix4,
+  PerspectiveCamera,
+  Points,
+  Scene,
+  ShaderMaterial,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+import { GLYPHS, MARK, sampleMark } from "../lib/orbit-shape.ts";
+
+/**
+ * The hero's ASCII mark: thousands of glyph sprites that assemble into Orbit's icon,
+ * shy away from the pointer and break apart as the page scrolls. No React in here:
+ * the component owns the lifecycle and drives it with `assemble`, `progress` and `pointer`.
+ */
+export interface ParticleMark {
+  /** 0 = scattered, 1 = the finished mark (the intro tween drives it). */
+  assemble: (value: number) => void;
+  /** 0 = mark at rest, 1 = fully broken apart (scroll-scrubbed). */
+  progress: (value: number) => void;
+  /** Pointer in normalised device coordinates, or null when it leaves. */
+  pointer: (ndc: { x: number; y: number } | null) => void;
+  resize: () => void;
+  dispose: () => void;
+}
+
+const vertex = /* glsl */ `
+  attribute vec3 aTarget;
+  attribute vec3 aScatter;
+  attribute float aGlyph;
+  attribute float aSeed;
+  attribute float aPart;
+  uniform float uTime;
+  uniform float uAssemble;
+  uniform float uBreak;
+  uniform vec3 uMouse;
+  uniform float uMouseOn;
+  uniform float uSize;
+  uniform float uPixel;
+  uniform mat3 uTilt;
+  uniform float uRing;
+  varying float vGlyph;
+  varying float vAlpha;
+  varying float vAccent;
+
+  float easeOut(float t) { return 1.0 - pow(1.0 - clamp(t, 0.0, 1.0), 4.0); }
+
+  void main() {
+    vec3 home = aTarget;
+    // The moon travels along the tilted ring.
+    if (aPart > 1.5 && aPart < 2.5) {
+      float a = -0.5 + uTime * 0.22;
+      home = uTilt * vec3(cos(a) * uRing, sin(a) * uRing, 0.0) + aTarget;
+    }
+    // The ring shimmers: each glyph slides a little along it.
+    if (aPart > 0.5 && aPart < 1.5) home += normalize(home) * sin(uTime * 1.3 + aSeed * 40.0) * 0.025;
+    // Dust drifts slowly.
+    if (aPart > 2.5) home.x += sin(uTime * 0.15 + aSeed * 30.0) * 0.25;
+
+    float delay = aSeed * 0.45;
+    float a = easeOut((uAssemble - delay) / (1.0 - 0.45));
+    vec3 p = mix(aScatter, home, a);
+
+    // Breaking apart: a staggered flight towards the scatter shell, with a twist.
+    float b = smoothstep(aSeed * 0.5, aSeed * 0.5 + 0.5, uBreak);
+    float ang = b * (1.4 + aSeed * 2.0);
+    vec3 twisted = vec3(p.x * cos(ang) - p.z * sin(ang), p.y, p.x * sin(ang) + p.z * cos(ang));
+    p = mix(p, mix(twisted, aScatter * vec3(1.1, 1.1, 1.5), b * 0.85), b);
+
+    // The pointer pushes glyphs away, out of the plane, and they spring back as it moves on.
+    vec2 d = p.xy - uMouse.xy;
+    float dist2 = dot(d, d);
+    float push = uMouseOn * exp(-dist2 / 0.9) * (1.0 - b);
+    p.xy += normalize(d + 0.0001) * push * 0.9;
+    p.z += push * 1.2;
+
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * mv;
+    float size = aPart > 2.5 ? 0.7 : (aPart > 1.5 ? 1.25 : 1.0);
+    gl_PointSize = uSize * uPixel * size * (1.0 + push * 0.8) / -mv.z;
+
+    // Glyphs flicker through the set, faster near the pointer: ASCII that is alive.
+    float speed = 0.4 + aSeed * 1.2 + push * 14.0;
+    vGlyph = mod(aGlyph + floor(uTime * speed + aSeed * 10.0), ${GLYPHS.length}.0);
+    vAlpha = (aPart > 2.5 ? 0.32 : 0.95) * clamp(a * 1.3, 0.0, 1.0) * (1.0 - b * 0.55);
+    vAccent = (aPart > 1.5 && aPart < 2.5) || (aPart < 0.5 && aSeed > 0.86) ? 1.0 : push;
+  }
+`;
+
+const fragment = /* glsl */ `
+  uniform sampler2D uAtlas;
+  uniform vec3 uInk;
+  uniform vec3 uAccent;
+  varying float vGlyph;
+  varying float vAlpha;
+  varying float vAccent;
+  void main() {
+    vec2 uv = vec2((vGlyph + gl_PointCoord.x) / ${GLYPHS.length}.0, 1.0 - gl_PointCoord.y);
+    float ink = texture2D(uAtlas, uv).a;
+    if (ink < 0.08) discard;
+    gl_FragColor = vec4(mix(uInk, uAccent, clamp(vAccent, 0.0, 1.0)), ink * vAlpha);
+  }
+`;
+
+/** A one-row atlas of the glyphs, drawn with the page's mono font. */
+function glyphAtlas(): CanvasTexture {
+  const cell = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = cell * GLYPHS.length;
+  canvas.height = cell;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `600 ${cell * 0.78}px "Geist Mono", ui-monospace, monospace`;
+    GLYPHS.forEach((g, i) => ctx.fillText(g, i * cell + cell / 2, cell / 2 + 2));
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  return texture;
+}
+
+function tiltMatrix(): Matrix3 {
+  const m = new Matrix4().makeRotationZ(MARK.tiltZ).multiply(new Matrix4().makeRotationX(MARK.tiltX));
+  return new Matrix3().setFromMatrix4(m);
+}
+
+export function createParticleMark(canvas: HTMLCanvasElement, opts: { count: number; ink: string; accent: string }): ParticleMark {
+  const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "high-performance" });
+  const pixel = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(pixel);
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(34, 1, 0.1, 100);
+  camera.position.set(0, 0, 12);
+
+  const data = sampleMark(opts.count);
+  const geometry = new BufferGeometry();
+  // `position` is required by three for bounds; the shader uses the target/scatter pair.
+  geometry.setAttribute("position", new BufferAttribute(data.target, 3));
+  geometry.setAttribute("aTarget", new BufferAttribute(data.target, 3));
+  geometry.setAttribute("aScatter", new BufferAttribute(data.scatter, 3));
+  geometry.setAttribute("aGlyph", new BufferAttribute(data.glyph, 1));
+  geometry.setAttribute("aSeed", new BufferAttribute(data.seed, 1));
+  geometry.setAttribute("aPart", new BufferAttribute(data.part, 1));
+
+  const atlas = glyphAtlas();
+  const material = new ShaderMaterial({
+    vertexShader: vertex,
+    fragmentShader: fragment,
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uAssemble: { value: 0 },
+      uBreak: { value: 0 },
+      uMouse: { value: new Vector3(99, 99, 0) },
+      uMouseOn: { value: 0 },
+      uSize: { value: 150 },
+      uPixel: { value: pixel },
+      uTilt: { value: tiltMatrix() },
+      uRing: { value: MARK.ring },
+      uAtlas: { value: atlas },
+      uInk: { value: new Color(opts.ink) },
+      uAccent: { value: new Color(opts.accent) },
+    },
+  });
+  const points = new Points(geometry, material);
+  points.frustumCulled = false;
+  const group = new Group();
+  group.add(points);
+  scene.add(group);
+
+  // Pointer target (world, on the mark's plane) and the smoothed value the shader sees.
+  const aim = new Vector3(99, 99, 0);
+  let aimOn = 0;
+  let broken = 0;
+  let baseZ = 12;
+  let raf = 0;
+  let running = true;
+  const start = performance.now();
+  const ray = new Vector3();
+  const inverse = new Matrix4();
+
+  const resize = () => {
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    // Keep the mark the same visual size on narrow screens by backing the camera off.
+    baseZ = w / h < 1 ? 12 / Math.max(w / h, 0.55) : 12;
+    camera.updateProjectionMatrix();
+  };
+
+  const tick = () => {
+    if (!running) return;
+    const t = (performance.now() - start) / 1000;
+    const u = material.uniforms;
+    u.uTime!.value = t;
+    const mouse = u.uMouse!.value as Vector3;
+    mouse.lerp(aim, 0.14);
+    u.uMouseOn!.value += (aimOn - (u.uMouseOn!.value as number)) * 0.08;
+    // A slow idle sway, and the scroll turns the whole mark on its way out.
+    group.rotation.y = Math.sin(t * 0.25) * 0.12 + broken * 1.1;
+    group.rotation.x = Math.sin(t * 0.18) * 0.06 - broken * 0.35;
+    camera.position.z += (baseZ - broken * 6 - camera.position.z) * 0.12;
+    renderer.render(scene, camera);
+    raf = requestAnimationFrame(tick);
+  };
+
+  // Stop rendering when the hero is off screen or the tab is hidden.
+  const visibility = new IntersectionObserver(([entry]) => {
+    const visible = Boolean(entry?.isIntersecting) && !document.hidden;
+    if (visible && !running) {
+      running = true;
+      raf = requestAnimationFrame(tick);
+    } else if (!visible) {
+      running = false;
+      cancelAnimationFrame(raf);
+    }
+  });
+  visibility.observe(canvas);
+
+  resize();
+  raf = requestAnimationFrame(tick);
+
+  return {
+    assemble: (value) => {
+      material.uniforms.uAssemble!.value = value;
+    },
+    progress: (value) => {
+      broken = value;
+      material.uniforms.uBreak!.value = value;
+    },
+    pointer: (ndc) => {
+      if (!ndc) {
+        aimOn = 0;
+        return;
+      }
+      // Cast the pointer onto the z = 0 plane in the mark's own (rotated) space.
+      ray.set(ndc.x, ndc.y, 0.5).unproject(camera).sub(camera.position).normalize();
+      const distance = -camera.position.z / ray.z;
+      const hit = camera.position.clone().add(ray.multiplyScalar(distance));
+      inverse.copy(group.matrixWorld).invert();
+      aim.copy(hit.applyMatrix4(inverse));
+      aimOn = 1;
+    },
+    resize,
+    dispose: () => {
+      running = false;
+      cancelAnimationFrame(raf);
+      visibility.disconnect();
+      geometry.dispose();
+      material.dispose();
+      atlas.dispose();
+      renderer.dispose();
+    },
+  };
+}
+
+/** WebGL is there and usable (some locked-down machines and old GPUs refuse it). */
+export function hasWebGL(): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}

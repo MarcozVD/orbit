@@ -50,23 +50,59 @@ export const differentials = [
   },
 ] as const;
 
+/** The trades that exist today (crates/store/data/profiles.json). Persona: "por ahora 4, para más profesiones". */
 export const trades = [
   {
     name: "Abogado",
-    line: "Procesos, poderdantes y audiencias. Términos en días hábiles con la norma y el cálculo visibles.",
+    spaces: ["Procesos", "Poderdantes", "Audiencias"],
+    line: "Términos en días hábiles con festivos y vacancia judicial, y el cálculo a la vista.",
+    example: "«Me notificaron un auto en el proceso López, tengo tres días.»",
   },
   {
     name: "Estudiante",
-    line: "Materias, entregas y parciales. Bloques de estudio antes de cada fecha, sin choques.",
+    spaces: ["Materias", "Entregas", "Personal"],
+    line: "Entregas y parciales con bloques de estudio antes de cada fecha, sin choques.",
+    example: "«Entrega de Cálculo para el viernes.»",
   },
   {
     name: "Contador",
-    line: "Clientes y obligaciones. Vencimientos tributarios que no se pasan por alto.",
+    spaces: ["Clientes", "Obligaciones", "Documentos"],
+    line: "Obligaciones de cada cliente con su vencimiento, para que ninguna se pase.",
+    example: "«¿Qué le vence a Ferretería Andina este mes?»",
   },
   {
     name: "Médica",
-    line: "Pacientes y controles. Agenda y seguimientos con recordatorios.",
+    spaces: ["Pacientes", "Agenda", "Controles"],
+    line: "Citas y controles con recordatorios, y los pacientes por iniciales hasta que tú decidas.",
+    example: "«Control de M. P. G. en dos semanas.»",
   },
+] as const;
+
+/** Where deadlines live before Orbit (the problem section). */
+export const scattered = [
+  "El chat con el cliente",
+  "Una hoja de cálculo",
+  "La agenda de papel",
+  "Un correo sin leer",
+  "Tu memoria a las 11 p. m.",
+] as const;
+
+/** The assistant's five internal agents (T55/T56), in plain words. */
+export const agents = [
+  { name: "Conversador", role: "Te escucha y entiende lo que pides." },
+  { name: "Lector", role: "Lee lo que pegas: un auto, un correo, un programa." },
+  { name: "Sintetizador", role: "Lo resume en fechas, partes y obligaciones." },
+  { name: "Clasificador", role: "Decide en qué espacio va cada cosa." },
+  { name: "Planificador", role: "Te propone qué crear. Tú confirmas." },
+] as const;
+
+/** Orbit next to Notion, the closest tool people know. Fair to Notion on purpose. */
+export const versusNotion = [
+  { topic: "Para empezar", notion: "Una página en blanco: armas tú cada base de datos.", orbit: "Dices a qué te dedicas y se arma con tus espacios, tu vocabulario y tus reglas." },
+  { topic: "Las fechas", notion: "Una fecha que escribes a mano.", orbit: "Calcula el plazo en días hábiles, con festivos y vacancia, y te muestra el cálculo." },
+  { topic: "El asistente", notion: "Escribe, resume y responde sobre tus páginas.", orbit: "Te escucha por voz, lee lo que pegas y propone qué crear; nada se guarda sin tu sí." },
+  { topic: "Tus datos", notion: "En la nube de Notion.", orbit: "En tu equipo. La nube es opcional y la app avisa cuando algo sale." },
+  { topic: "Los avisos", notion: "Recordatorios de fecha.", orbit: "Avisos de vencimiento con horas de silencio, sin leer datos sensibles en voz alta." },
 ] as const;
 
 export const plans = [
