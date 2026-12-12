@@ -14,6 +14,8 @@
 export interface SystemPromptOptions {
   /** `YYYY-MM-DD` in the person's local time. */
   today: string;
+  /** How the person asked to be addressed (T60); omitted until they say it. */
+  address?: string;
   /** `HH:MM` in the person's local time, so «en 2 minutos» resolves. */
   now?: string;
   /** Optional vocabulary of the active profile (proceso/actuación, materia/entrega…). */
@@ -50,6 +52,7 @@ export function buildSystemPrompt(options: SystemPromptOptions): string {
             .join(" | ")}. Para uno, run_workflow; la persona pulsa «Ejecutar».`,
         ]
       : []),
+    ...(options.address ? [`La persona quiere que la llames «${options.address}».`] : []),
     // Dynamic last: date and time change between runs (never within one).
     `Hoy: ${clock} (hora local).`,
   ].join("\n");

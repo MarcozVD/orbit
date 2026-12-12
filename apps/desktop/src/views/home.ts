@@ -17,6 +17,8 @@ export interface HomeBrief {
 
 export interface HomeInput {
   name?: string | null;
+  /** How the person asked Orbit to address them (T60); falls back to the first name. */
+  callMe?: string | null;
   now: Date;
   items: Item[];
   projects: Project[];
@@ -58,7 +60,7 @@ export function buildHomeBrief(input: HomeInput): HomeBrief {
   const { now, items, projects, spaces } = input;
   const hour = now.getHours();
   const salutation = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
-  const firstName = input.name?.trim().split(/\s+/)[0];
+  const firstName = input.callMe?.trim() || input.name?.trim().split(/\s+/)[0];
   const greeting = firstName ? `${salutation}, ${firstName}` : salutation;
 
   const today = dayKey(now);
