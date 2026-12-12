@@ -27,20 +27,20 @@ const VIEWS: View[] = [
   {
     id: "pro",
     label: "Pro",
-    shot: { src: "/app/hoy-claro.webp", width: 1422, height: 860, alt: "Vista Hoy de Orbit: plan del día, lo que vence pronto con el botón Ver cálculo, la agenda de audiencias y la ficha del proceso." },
+    shot: { src: "/app/hoy-oscuro.webp", width: 1280, height: 800, alt: "Vista Hoy de Orbit en modo oscuro: lo que vence esta semana, lo que vence pronto con el botón Ver cálculo y el asistente al lado, que acaba de crear un ítem y reservar un bloque." },
     note: "Perfiles ilimitados, avisos avanzados y flujos guardados.",
     cards: [
       { title: "Ver cálculo", body: "Cada vencimiento dice qué días contó, cuáles excluyó (festivos, vacancia) y con qué norma." },
-      { title: "Perfiles ilimitados", body: "Todos los oficios en la misma app, cada uno con su tablero." },
+      { title: "El asistente actúa", body: "Creó el ítem, reservó un bloque de 8:00 a 10:00 y dejó el aviso listo." },
     ],
   },
   {
     id: "team",
     label: "Equipos",
-    shot: { src: "/app/cronograma-oscuro.webp", width: 1422, height: 700, alt: "Cronograma de procesos de Orbit en modo oscuro, con la línea de hoy y las barras de cada actuación." },
+    shot: { src: "/app/calendario-oscuro.webp", width: 1280, height: 800, alt: "Calendario de Orbit en modo oscuro: el mes con los días que tienen vencimientos, la agenda del día y lo que vence pronto." },
     note: "Pro para cada persona, con espacios compartidos y roles.",
     cards: [
-      { title: "Espacios compartidos", body: "El despacho entero ve los mismos procesos.", soon: true },
+      { title: "Un calendario para el despacho", body: "Audiencias y vencimientos de todos en el mismo mes.", soon: true },
       { title: "Roles: dueño, editor y lector", body: "Y un registro de qué cambió y quién.", soon: true },
     ],
   },

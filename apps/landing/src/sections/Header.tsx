@@ -4,6 +4,7 @@ const links = [
   { href: "#problema", label: "Por qué" },
   { href: "#oficios", label: "Oficios" },
   { href: "#dentro", label: "La app" },
+  { href: "#asistente", label: "Asistente" },
   { href: "#notion", label: "Frente a Notion" },
   { href: "#planes", label: "Planes" },
 ];

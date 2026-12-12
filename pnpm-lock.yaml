@@ -167,9 +167,18 @@ importers:
 
   apps/landing:
     dependencies:
+      '@orbit/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@orbit/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       gsap:
         specifier: ^3.15.1
         version: 3.15.1
+      lucide-react:
+        specifier: ^1.89.0
+        version: 1.89.0(@types/react@19.3.3)(react@19.3.1)
       react:
         specifier: ^19.2.0
         version: 19.3.1
