@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { classifyAssistantIntent } from "../lib/assistant-intent.ts";
-import { agentRoles, applyEvent, chainFrom, failureFor, failureFromMessage, outcomeNote, handoffTo, proposalFrom, SAMPLE_DOCUMENT, startRun, usesDevelopmentAgents } from "./agent-chain.ts";
+import { agentRoles, applyEvent, chainFrom, failureFor, failureFromMessage, outcomeNote, handoffTo, proposalFrom, SAMPLE_DOCUMENT, startRun, usesDevelopmentAgents, initialAgentsTab } from "./agent-chain.ts";
 import { demoScenario, simulatedEvents } from "./agent-demo.ts";
 
 const play = (scenario) => simulatedEvents(scenario, new Date(2026, 11, 11)).reduce((run, [, event]) => applyEvent(run, event), startRun(SAMPLE_DOCUMENT, true));
@@ -199,5 +199,17 @@ test("the scripted demo is isolated from the application import graph (gate of #
     // Comments are dropped by the minifier (and there are no source maps in release); code is what ships.
     const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
     assert.doesNotMatch(code, /orbit\.agents\.demo|Pérez|Perez/, `${file.pathname} carries demo data`);
+  }
+});
+
+test("Ingeniería de sistemas opens the Agents page with two tabs; other trades only the assistant (T79)", () => {
+  // Default «Tu asistente», the session choice is kept, and an agent's question opens «Equipo externo».
+  assert.equal(initialAgentsTab("developer", undefined, null), "assistant");
+  assert.equal(initialAgentsTab("developer", undefined, "team"), "team");
+  assert.equal(initialAgentsTab("developer", undefined, "assistant"), "assistant");
+  assert.equal(initialAgentsTab("developer", "question:1", "assistant"), "team");
+  // Not a development profile: always the assistant, whatever was stored or asked.
+  for (const kind of ["lawyer", "student", "accountant", "personal", "custom"]) {
+    assert.equal(initialAgentsTab(kind, "question:1", "team"), "assistant");
   }
 });
