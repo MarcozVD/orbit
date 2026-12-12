@@ -105,6 +105,7 @@ export function useAssistantConversation(options: ConversationOptions) {
     setRouting(null);
   }, []);
 
+  const documentNoticeText = useRef(AGENT_DATA_NOTICE);
   const notice = useCallback((message: string) => {
     pendingIntent.current = null;
     setRouting({ kind: "notice", message });
@@ -172,10 +173,11 @@ export function useAssistantConversation(options: ConversationOptions) {
     if (!text) return Promise.resolve(notice("Pega el texto que quieres que lea."));
     if (exceedsCharacters(text, MAX_ASSISTANT_TEXT)) return Promise.resolve(notice(TEXT_TOO_LONG));
     if (task && exceedsCharacters(task, 500)) return Promise.resolve(notice("Acorta el pedido a 500 caracteres."));
-    const message = exceedsCharacters(text, LARGE_DOCUMENT_TEXT)
-      ? `El texto es largo y revisarlo puede tardar más. ¿Quieres enviarlo completo?\n\n${AGENT_DATA_NOTICE}`
+    // T78: no browser dialog. The privacy note (and the "long text" hint) is a quiet line in the
+    // chat while this document turn runs (`agent.documentNotice`).
+    documentNoticeText.current = exceedsCharacters(text, LARGE_DOCUMENT_TEXT)
+      ? `El texto es largo y revisarlo puede tardar más. ${AGENT_DATA_NOTICE}`
       : AGENT_DATA_NOTICE;
-    if (!window.confirm(message)) return Promise.resolve(false);
     return submitTurn(task ?? DEFAULT_DOCUMENT_INSTRUCTION, source, {
       kind: "document", profile: options.profileKind ?? "personal", document: text,
       ...(task ? { instruction: task } : {}),
@@ -291,6 +293,7 @@ export function useAssistantConversation(options: ConversationOptions) {
   const emptyArtifacts = useMemo<AssistantArtifacts>(() => ({}), []);
   const artifacts = agentSelected ? emptyArtifacts : run.artifacts;
   const currentDocumentStep = agent.steps.at(-1);
+  const documentNotice = active?.document ? documentNoticeText.current : null;
   const documentProgress = active?.document && agent.status === "running"
     ? DOCUMENT_PROGRESS[currentDocumentStep?.agent ?? "lector"]
     : null;
@@ -401,7 +404,7 @@ export function useAssistantConversation(options: ConversationOptions) {
     speechError: playback.error,
     persistenceError,
     agent: {
-      ...agent, runDocument, chatAgent, documentProgress, proposal, confirm: confirmAgentActions, discard, applying, actionOutcomes,
+      ...agent, runDocument, chatAgent, documentProgress, documentNotice, proposal, confirm: confirmAgentActions, discard, applying, actionOutcomes,
       documentRun: documentRun?.profileId === profileId ? documentRun : null,
       retryDocument, discardDocument, resetDocument,
     },
