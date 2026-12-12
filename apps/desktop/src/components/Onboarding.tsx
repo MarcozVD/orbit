@@ -77,6 +77,7 @@ export function Onboarding({
   chosen = [],
   active = null,
   greeting,
+  words = true,
 }: {
   profiles: Profile[];
   onChoose: (id: string) => void;
@@ -84,6 +85,8 @@ export function Onboarding({
   chosen?: string[];
   active?: string | null;
   greeting?: string;
+  /** The written alternative («O cuéntalo con tus palabras»); hidden on the first run (T74): pick a card. */
+  words?: boolean;
 }) {
   const available = profiles.filter((p) => p.available);
   const [text, setText] = useState("");
@@ -155,6 +158,7 @@ export function Onboarding({
           </ul>
         )}
 
+        {words ? (
         <form onSubmit={submit} className="mt-6 space-y-2">
           <p className="text-xs font-medium text-muted-foreground">{t("onboarding.type")}</p>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -178,6 +182,7 @@ export function Onboarding({
             </p>
           ) : null}
         </form>
+        ) : null}
       </div>
     </div>
   );

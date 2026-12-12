@@ -16,7 +16,7 @@ import { IdentityStep, Onboarding } from "./components/Onboarding.tsx";
 import { LoadingBlock, gate } from "./components/States.tsx";
 import { OrbitProvider, useOrbit } from "./data/OrbitProvider.tsx";
 import { t } from "./i18n.ts";
-import { addressName, chooseProfile, needsIdentity, usePlan } from "./shell/plan.ts";
+import { addressName, chooseProfile, firstRunStep, needsIdentity, usePlan } from "./shell/plan.ts";
 import { currentEntry, prune, pushEntry, startHistory, type NavEntry } from "./lib/nav-history.ts";
 import { loadMenu, saveMenu, type MenuView } from "./lib/menu.ts";
 import type { Command } from "./lib/palette.ts";
@@ -77,6 +77,8 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
   const [newProjectSpace, setNewProjectSpace] = useState<string | null>(null);
   // `choosing`: the onboarding is open on purpose (re-choosing a trade).
   const [choosing, setChoosing] = useState(false);
+  // T74: a launch without a name is a first run: name, then «¿A qué te dedicas?», then the board.
+  const [welcome, setWelcome] = useState(() => needsIdentity(identity));
 
   const choose = (id: string) => {
     // T60: the free plan opens two trades; the rest stay locked with the reason shown.
@@ -89,6 +91,7 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
     return selectProfile(id).then(
       () => {
         setChoosing(false);
+        setWelcome(false);
         setSection("home");
         toast(t("toast.profile"));
       },
@@ -246,10 +249,11 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
   const spacesMatch = profile !== null && spaces.length > 0 && spaces.every((s) => s.profile_id === profile.id);
   const blocked = gate(phase, offline, () => void reload()) ?? (profile && !spacesMatch ? <LoadingBlock /> : null);
 
-  if (!blocked && (choosing || (phase === "ready" && !profile))) {
+  const step = phase === "ready" ? firstRunStep(welcome, identity, Boolean(profile)) : null;
+  if (!blocked && (choosing || step)) {
     // T60: on the very first run Orbit asks who you are before the trade; «choose a trade again»
     // keeps the name and only shows the trades.
-    const firstRun = !profile && needsIdentity(identity);
+    const firstRun = step === "identity";
     const address = addressName(identity);
     return (
       <div className="flex h-full flex-col bg-background">
@@ -264,6 +268,7 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
             chosen={chosen}
             active={profile?.id ?? null}
             greeting={address ? `${t("onboarding.greeting")}, ${address}.` : undefined}
+            words={!welcome}
           />
         )}
       </div>

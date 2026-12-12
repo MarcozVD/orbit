@@ -158,6 +158,18 @@ export function addressName(identity: Identity): string {
 /** True until the person told Orbit their name (the first-run step). */
 export const needsIdentity = (identity: Identity): boolean => identity.name.length === 0;
 
+export type FirstRunStep = "identity" | "trade" | null;
+
+/**
+ * Which onboarding screen to show (T74). `welcome` is true when this launch started without a name:
+ * then the name comes first and «¿A qué te dedicas?» always follows, even if a profile is already
+ * active (the demo seed applies every profile). Without `welcome`, only a missing profile opens it.
+ */
+export function firstRunStep(welcome: boolean, identity: Identity, hasProfile: boolean): FirstRunStep {
+  if (!welcome && hasProfile) return null;
+  return needsIdentity(identity) ? "identity" : "trade";
+}
+
 /** Current plan, chosen profiles and identity, kept in step across views. */
 export function usePlan(active?: string | null) {
   const read = () => ({ plan: readPlan(), chosen: readChosen(), identity: readIdentity() });

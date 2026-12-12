@@ -81,7 +81,7 @@ export function LiveAssistant() {
             Le hablas. <em className="font-normal not-italic text-accent">Te contesta</em> con la fecha y su porqué.
           </h2>
           <p className="mt-6 max-w-lg text-[18px] text-muted">
-            Esto no es una captura: son las piezas de la app funcionando aquí mismo. Toca «Ver cálculo» o el orbe para repetirlo.
+            Esto no es una captura: son las piezas de la app funcionando aquí mismo. Abre «Ver cálculo» para ver el desglose.
           </p>
           <ul data-live-points className="mt-10 space-y-6">
             {POINTS.map((point, i) => (
