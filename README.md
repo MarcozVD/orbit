@@ -21,16 +21,16 @@ pnpm demo
 
 ## Qué es real y qué no
 
-**Real, en `main` (`a7c5a3a`, `scripts/check.sh` EXIT 0, 157/157 pruebas de escritorio):**
+**Real, en `main` (`5eca9b3`; última puerta registrada: `scripts/check.sh` EXIT 0 y 295/295 pruebas de escritorio, verificada el 12 dic):**
 
 | Pieza | Qué hace |
 |---|---|
 | App Tauri + núcleo Rust + SQLite | Ítems, espacios, proyectos, eventos y API local con token |
 | Onboarding por oficio | «soy abogada litigante» arma el espacio, el vocabulario y las reglas del perfil |
 | Motor de vencimientos | Calendario judicial colombiano, festivos, vacancia, días excluidos, cálculo con norma y fuente |
-| Asistente | Chat real con Groq (`openai/gpt-oss-120b`) y herramientas que crean ítems, calculan plazos y agendan; transcripción con Whisper en el núcleo (los botones Dictar/Hablar llegan en el PR #44, **sin fusionar**) |
+| Asistente | Chat real con Groq (`openai/gpt-oss-120b`) y herramientas que crean ítems, calculan plazos y agendan; **Dictar** transcribe con Whisper de Groq y **Hablar** responde con la voz local del sistema (un resumen, sin nombres ni notas) |
 | Avisos | Motor de avisos, tarjeta Sí/No/Otra hora, notificación nativa de Windows y horas de silencio |
-| Agentes y Flujos | El tablero lee la `.team/` **real** de este repo por el puente de archivos; responder escribe `.team/respuestas.md` |
+| Agentes y Flujos | Cadena real de 5 agentes (Conversador, Lector, Sintetizador, Clasificador, Planificador) que propone y, tras confirmar, escribe; el tablero lee la `.team/` **real** de este repo por el puente de archivos y responder escribe `.team/respuestas.md` |
 | MCP | `orbit mcp` expone el tablero por stdio a Claude Code / Claude Desktop |
 | Deska | Panel Orbit Lite con `compute_deadline`, `list_today` y `add_item`, más ZIP de publicación |
 | Perfiles | Abogado, estudiante, contador y médica, con módulos y datos propios |
@@ -39,12 +39,27 @@ pnpm demo
 
 - **Google Calendar, Outlook e ICS**: sale «próximamente» en Configuración; no conecta nada (D48, H80).
 - **Telegram**: **no es canal de Orbit**. Solo lo usa el equipo de agentes para avisar a la persona (D43).
-- **Code Mode**, **respuesta hablada** y **onboarding conversacional**: placeholders en `crates/sandbox` y `crates/voice` (H83).
-- **Landing publicada**: `apps/landing` está construida, pero «Cambiar plan» sigue desactivado hasta publicarla (H60).
+- **Code Mode** y **onboarding conversacional**: placeholders en `crates/sandbox` (H83); la salida hablada ya existe con la voz local del sistema, pero no con voz natural.
+- **Landing publicada**: `apps/landing` está construida y sus planes enlazan a la beta; falta publicarla y fijar su URL (H60).
 - **Deska real**: el panel se verificó fuera de Deska; falta la prueba en la app (H69).
 - **macOS/Linux**: solo se probó en Windows.
 
 **Simulado o limitado en la demo** (detalle en `.team/HUECOS.md` y `docs/DEMO-GUION.md`): el aviso de las 07:30 se dispara con `POST /api/notices/tick` (demo/debug o `ORBIT_DEMO=1`, H72) y los toasts nativos se atribuyen a la consola en un build de desarrollo: grabar con el build instalado (H71). El seed ya calcula el recurso Pérez relativo a hoy (H100) y las cadenas de los pasos 3 y 5 se ejecutaron con el modelo real el 12 dic (H96/H97/H103). Sigue sin observarse el toast nativo de Windows (H101) y sin probarse el panel dentro de Deska (H69).
+
+## Futuro
+
+Lo que sigue, en el orden en que lo mostraríamos en 10 s. Nada de esto está terminado; el estado dice hasta dónde llega hoy.
+
+| # | Qué viene | Estado |
+|---|---|---|
+| 1 | **Sincronización entre dispositivos** (plan Pro): escritorio, web y móvil con CRDT y servidor opcional o autoalojado. | diseñado (`docs/IDEA.md` §18) |
+| 2 | **Redactor y Verificador**: dos agentes más en la cadena; el Verificador contrasta cálculos y duplicados y el Redactor escribe el borrador. | registrados y desactivados, «Próximamente» en la app |
+| 3 | **Code Mode**: la API de Orbit como TypeScript dentro de un sandbox QuickJS local, en modo ensayo con vista previa antes de aplicar. | diseñado; `crates/sandbox` es un placeholder |
+| 4 | **Google Calendar y Outlook en dos vías**: leer tu agenda para saber cuándo estás libre y escribir allí los bloques de Orbit. | diseñado; hoy solo «próximamente» en Configuración |
+| 5 | **Voz natural y modelo local de texto**: una voz más humana y seguir trabajando sin conexión con un modelo en tu equipo. | en parte: ya hay dictado y voz local del sistema; la voz natural y el modelo local están diseñados |
+| 6 | **Nube de cuentas, planes y equipos**: registro, Gratis/Pro/Equipos, asientos, roles, cuotas y facturación de prueba. | código listo en `apps/cloud` (13 pruebas); el despliegue quedó incompleto y en pausa (D87), sin conectar con la app |
+| 7 | **Mods, widgets y marketplace**: widgets como Spotify y clima, SDK de mods y perfiles y plantillas publicados por la comunidad y los gremios. | diseñado (`docs/IDEA.md` §16) |
+| 8 | **Workflows ampliados**: los flujos actuales (editor visual y flujos aprendidos) suman YAML, lenguaje natural y disparadores externos. | en parte: editor visual y flujos aprendidos ya funcionan; el resto está diseñado |
 
 ## Cómo lo construimos con agentes
 
@@ -117,6 +132,7 @@ Para archivar o compartir: `pnpm --filter orbit-deska run package` deja `apps/de
 - [`docs/AGENTES.md`](docs/AGENTES.md) — el equipo que lo construyó, con cifras.
 - [`docs/DEMO-GUION.md`](docs/DEMO-GUION.md) — guion del video y planes B.
 - [`docs/PERFILES.md`](docs/PERFILES.md) — perfiles y módulos.
+- [`docs/ORBIT-POR-OFICIO.md`](docs/ORBIT-POR-OFICIO.md) — cómo lo usaría un abogado, un ingeniero de sistemas, un estudiante, un contador o una médica, y qué de eso existe hoy.
 - [`docs/adr/`](docs/adr/) — decisiones grandes, una por archivo.
 - [`.team/HUECOS.md`](.team/HUECOS.md) — lo que falta, por severidad.
 
@@ -146,8 +162,8 @@ Para archivar o compartir: `pnpm --filter orbit-deska run package` deja `apps/de
 ## Limitaciones conocidas
 
 - Solo Windows probado; el empaquetado MSI/NSIS no se verificó en esta pasada.
-- El seed es ficticio y el cálculo del recurso Pérez está anclado a 2026-12-04 (H100).
-- Los pasos 3, 4, 5 y 6 de la demo tienen bloqueos abiertos (H96–H103); el guion incluye plan B por paso.
+- El seed es ficticio; el cálculo del recurso Pérez ya se ancla a una fecha relativa a hoy (H100 cerrado en T58).
+- Los pasos 3 y 5 se ejecutaron con el modelo real el 12 dic; quedan H101 (toast nativo sin observar) y H102 (filtro por perfil en la interfaz) en la ruta, con plan B por paso en el guion.
 - Sin Google/ICS, sin sync, sin app móvil.
 - La API local no tiene límite de frecuencia (H12) y la CSP del shell sigue en `null` (H9).
 - Datos de reglas (festivos, DIAN) pendientes de validación profesional (H4, H108).
