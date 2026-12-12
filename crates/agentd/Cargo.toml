@@ -1,0 +1,36 @@
+[package]
+name = "agentd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Orbit's agent service (D77–D81): a Rust/axum orchestrator with five agents, the eight layers (prompt, RAG, tools, access, guards, cache, router, observability) and none of the person's data. Model keys live only here."
+
+[dependencies]
+axum = { version = "0.8", features = ["json", "query", "tokio"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+toml = "1"
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tokio = { workspace = true, features = ["net", "signal"] }
+tokio-stream = "0.1"
+tower-http = { version = "0.6", features = ["timeout"] }
+jsonwebtoken = "9"
+sha2 = "0.10"
+subtle = "2"
+llm = { path = "../llm" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "test-util"] }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "agentd"
+path = "src/main.rs"

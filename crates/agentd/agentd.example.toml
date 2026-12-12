@@ -1,0 +1,74 @@
+# agentd — configuration example.
+#
+# Copy to `agentd.toml` on the server and adjust. Keys NEVER go in this file: each model names
+# the environment variable that holds its key (`key_env`). See `.env.example`.
+
+# Bare-metal default. Compose sets AGENTD_BIND to 0.0.0.0 inside the container only.
+bind = "127.0.0.1:8787"
+prompts_dir = "prompts"
+rules_dir = "rules"
+records_file = "/var/lib/agentd/records.jsonl"
+# Env var (at least 32 characters) whose value must match the `X-Metrics-Token` header of GET /metrics.
+metrics_token_env = "AGENTD_METRICS_TOKEN"
+
+[auth]
+# RS256 is the recommendation: the public key of the signer (apps/cloud on Vercel) lives here.
+alg = "RS256"
+public_key_file = "/etc/orbit/jwt-public.pem"
+issuer = "orbit"
+audience = "agentd"
+
+# Without a [models] table the D81 plantel is used:
+#   fast / medium / long → DeepSeek V4.1 Flash (Tokenharbor, backup TokenRouter)
+#   strong               → GPT-OSS-120B (Groq, backup DeepSeek V4.1 Flash on Tokenharbor)
+# To change it, declare a whole level: each level needs `primary`, and `fallback` is optional.
+#
+# [models.strong.primary]
+# provider = "groq"
+# base_url = "https://api.groq.com/openai/v1"
+# model = "openai/gpt-oss-120b"
+# key_env = "GROQ_API_KEY"
+#
+# [models.strong.fallback]
+# provider = "tokenharbor"
+# base_url = "https://tokenharbor.ai/v1"
+# model = "deepseek-v4.1-flash-1017"
+# key_env = "TOKENHARBOR_API_KEY"
+
+[limits.free]
+day_tokens = 40_000
+request_output_tokens = 4_000
+
+[limits.pro]
+day_tokens = 400_000
+request_output_tokens = 8_000
+
+[limits.team]
+day_tokens = 400_000
+request_output_tokens = 8_000
+seats_included = 1
+
+[global]
+# Shared UTC-day budget even when provider prices are unavailable. Tune for the VPS.
+day_tokens_cap = 2_000_000
+# Optional USD cap. Set both prices per million tokens for every target before enabling it.
+day_spend_cap_usd = 0.0
+
+[guards]
+max_input_chars = 12_000
+max_documents = 3
+# Hard cap of model calls in one request, retries included.
+max_steps = 8
+max_answer_tokens = 1_500
+total_timeout_seconds = 180
+concurrency_per_account = 2
+concurrency_global = 16
+
+[cache]
+ttl_seconds = 600
+max_entries = 512
+
+# Optional vocabulary per profile, appended to the step input as data.
+# [profiles]
+# abogado = "reposición, apelación, ejecutoria, contestación"
+# ingeniero-de-sistemas = "despliegue, incidencia, sprint, entrega"

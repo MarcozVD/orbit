@@ -1,0 +1,18 @@
+# Only inputs Cargo needs for this workspace build. Keep local configs, keys, .env,
+# fixture data, Git history, dependency caches and build output out of the context.
+**
+!Cargo.toml
+!Cargo.lock
+
+# Cargo loads the manifests and discovers targets of all workspace members.
+!crates/*/Cargo.toml
+!crates/*/src/lib.rs
+!crates/*/src/main.rs
+!apps/desktop/src-tauri/Cargo.toml
+!apps/desktop/src-tauri/src/lib.rs
+!apps/desktop/src-tauri/src/main.rs
+
+# Only agentd and llm are compiled.
+!crates/agentd/src/*.rs
+!crates/agentd/prompts/*.md
+!crates/llm/src/*.rs
