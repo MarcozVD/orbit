@@ -2,21 +2,24 @@
 
 > Pasada **T46** (documentación y cierre), 2026-12-11 11:15. Base `main` @ **`a7c5a3a`** (local = `origin`; `check.sh` EXIT 0, desktop **157/157**, shared 3/3, Rust ok; integrador 09:58). Ya dentro: **#21** `9c60e8e` (squash D47), **#22** `0273d00` (H70 corregido en `867ed77`), **#23** `75bf60b`, **#25** `7841e6e`, **#26** (MCP/T12), **#27/#30**, **#32**, **#33/#34**, **#36–#40** y **#35**. Pendientes de merge: **#42** (T44), **#43** (T37, 167/167) y **#44** (T41, apilado sobre #43).
 > Fuentes: handoffs **T29, T34, T35, T37, T41, T44**; `canal.md` hasta 11:15; `DECISIONES.md` (D65); `.team/log.md`; y revisión de `main` por lectura (`rg`/lectura de archivos). Lo verificado por lectura **no está ejecutado** salvo que se diga.
-> Rondas anteriores: `huecos-r1` y `huecos-r2` (base `75bf60b`). IDs `H1…H108`; ninguno se reutiliza.
+> Pasada **R5** (Orbit por oficio, D77/T51), 2026-12-11: añade **H109–H112** desde `docs/ORBIT-POR-OFICIO.md`; nada tapado ni descartado en esta pasada.
+> Pasada **T59** (README «Futuro», D89), 2026-12-12: base `main` @ **`bd474b2`** (verificado por lectura de archivos; `check.sh` no se ejecutó en esta pasada). Añade **H113** (nube sin despliegue ni integración); actualiza **H66** (Dictar/Hablar ya están en `main`; falta adjuntar) y **H83** (la salida hablada ya existe; quedan Code Mode y onboarding conversacional).
+> Pasada **T58** (11 huecos de la demo, D89), 2026-12-12: base `main` @ **`bd474b2`**. Cierra con evidencia H71, H72, H96, H97, H98, H99, H100 y H103 (pruebas nuevas, `check.sh` EXIT 0 y los pasos 3/5 ejecutados con el modelo real). H102 queda parcial (motor, aviso con `space_id` y filtro puro hechos; falta cableado de interfaz, Opus). H101 y H69 siguen abiertos: NO EJECUTADO en el entorno del builder (Deska 2.10.0 sí localizado).
+> Rondas anteriores: `huecos-r1` y `huecos-r2` (base `75bf60b`). IDs `H1…H113`; ninguno se reutiliza.
 
 ## Resumen
 | Severidad | Abiertos | ¿Afectan la demo? |
 |---|---|---|
-| alta | 7 | 6 |
-| media | 25 | 5 |
+| alta | 2 | 1 |
+| media | 27 | 2 |
 | baja | 37 | 0 |
-| **Total** | **69** | **11** |
+| **Total** | **66** | **3** |
 
 Tapados: 26 · Descartados: 11.
 
 ## Prioridad post-hackatón
 > Criterio: seguridad → lo simulado o ausente que el producto real necesita → lo que vería un usuario → deuda y mejoras; dentro de cada grupo, menor esfuerzo primero.
-> **No es post-hackatón — bloquea la grabación (D65: congelamiento vie 22:00):** **H96** (paso 3), **H97** (paso 5), **H100** (seed caducado), **H101** (toast nativo sin observar), **H103** (429; #43/#44), **H72** (decidir build del tick), **H99** (protocolo crudo en el aviso) y **H98** (línea de tiempo acumulada). Decisión de la persona: H78 (rama de Telegram). QA de #42/#43/#44 y merge antes de grabar.
+> **Bloqueaba la grabación (D65/D89); estado al 12 dic tras T58:** cerrados **H96, H97, H100, H103, H99, H98, H71 y H72**. Quedan en la ruta del video **H101** (toast nativo sin observar: NO EJECUTADO, requiere build instalado y captura manual), **H102** (falta cablear el filtro por perfil en la interfaz, Opus) y **H69** (Deska 2.10.0 localizado, falta probar el panel dentro de Deska). Decisión de la persona: H78 (rama de Telegram).
 
 1. H55 — Respuesta del asistente como texto, sin prueba con HTML (media, S) — seguridad
 2. H9 — CSP del shell Tauri en `null` (media, S) — seguridad
@@ -29,7 +32,7 @@ Tapados: 26 · Descartados: 11.
 9. H100 — Seed caducado para grabar después del 10-12 (alta, S) — demo
 10. H103 — El 429 de Groq corta las cadenas; #43 sin fusionar (alta, M) — demo
 
-Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (solo 6b). Producto sin demo: H80 (Google/ICS), H83 (Code Mode/voz de salida/onboarding conversacional), H60 (landing), H66/H107 (voz/fallback), H108 (datos de oficio).
+Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (solo 6b). Producto sin demo: H80 (Google/ICS), H83 (Code Mode/onboarding conversacional), H60 (landing), H113 (nube de cuentas), H66 (adjuntos), H107 (fallback), H108 (datos de oficio), H109 (menú por perfil), H110 (pre-acciones), H111 (paquete de ingeniero de sistemas), H112 (espacios y perfiles propios).
 
 ## Abiertos
 
@@ -375,14 +378,14 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Origen:** QA T18/T19; brief T22
 - **Estado:** abierto
 
-### H66 · El chat no adjunta archivos ni graba voz; «Dictar»/«Hablar» llegan con #44
+### H66 · El chat no adjunta archivos; «Dictar»/«Hablar» ya están en `main`
 - **Tipo:** atajo · **Severidad:** media · **¿Afecta la demo?:** no
-- **Dónde:** `packages/ui/src/assistant/animated-ai-chat.tsx` (botones de adjuntar y micrófono `disabled` con «próximamente» en #21) · `apps/desktop/src/components/AssistantHost.tsx` · T41 (#44, sin merge) · T21, T41
-- **Qué falta:** en `main`, adjuntos y voz siguen desconectados del chat; se muestran deshabilitados y declarados. T41 (#44) separa **Dictar** (texto a la caja) y **Hablar** (orbe, envía al parar), con `MediaRecorder` → `/api/assistant/transcribe`; falta QA en ventana Tauri y merge.
-- **Cómo taparlo:** QA y merge de #44; conectar adjuntos (M); mantener la marca `HUECO:` hasta entonces.
+- **Dónde:** `packages/ui/src/assistant/animated-ai-chat.tsx:317-318` (adjuntar `disabled`, marca `HUECO:`) · `apps/desktop/src/shell/AssistantPanel.tsx:379-395` (Dictar/Hablar) · T41 (#44, en `main`), T21, T55
+- **Qué falta:** adjuntar archivos sigue desconectado del asistente y se muestra deshabilitado. Dictar (texto a la caja, no envía) y Hablar (conversación por voz) de T41 ya están en `main`, y T55 añadió la respuesta hablada con la voz local del sistema.
+- **Cómo taparlo:** conectar adjuntos al asistente (leer el archivo y pasarlo como texto al modelo); mantener la marca `HUECO:` hasta entonces.
 - **Esfuerzo:** M
-- **Origen:** handoff T21, QA T21 y handoff T41
-- **Estado:** abierto (funcionalidad en #44, sin merge)
+- **Origen:** handoff T21, QA T21, handoff T41 y T55
+- **Estado:** abierto (solo adjuntos; voz de entrada y salida ya en `main`)
 
 ### H67 · T21 queda sin la animación de la barra (1075), y T20/T23 sin sus componentes de 21st.dev
 - **Tipo:** deuda · **Severidad:** baja · **¿Afecta la demo?:** no
@@ -396,11 +399,11 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 ### H69 · Deska: la instalación no se localiza y el panel no está probado en Deska real (paso 6b)
 - **Tipo:** falta-prueba · **Severidad:** media · **¿Afecta la demo?:** sí (solo 6b)
 - **Dónde:** `apps/deska/` (en `main`) · PR #25 @ `cf5e3ba` (mergeado `7841e6e`) · `.team/handoffs/T17-builder-nucleo.md` · T17
-- **Qué falta:** los community panels exigen Deska ≥ 1.26.0; no hay ejecutable localizable en la sesión del builder (solo caché 1.16.0). La persona dice que instaló Deska; falta la ruta o sesión. QA aprobó #23 con 2 MAYOR: 6b sin evidencia en Deska real. El SDK simulado de Edge no está declarado en atajos.
-- **Cómo taparlo:** localizar/instalar Deska ≥ 1.26; cargar `apps/deska/dist/` (o el zip de #25), probar `compute_deadline` por el MCP de Deska y guardar captura.
+- **Qué falta:** los community panels exigen Deska ≥ 1.26.0; el 12 dic T58 localizó **Deska 2.10.0** en `%LOCALAPPDATA%\Programs\deska\Deska.exe`, así que el bloqueo de instalación ya no existe. Falta cargar `apps/deska/dist/` en Deska real, probar `compute_deadline` por su MCP y guardar captura. QA aprobó #23 con 2 MAYOR: 6b sin evidencia en Deska real. El SDK simulado de Edge no está declarado en atajos.
+- **Cómo taparlo:** construir `apps/deska/dist`, cargarlo en Deska 2.10.0, probar `compute_deadline` por el MCP de Deska y guardar captura.
 - **Esfuerzo:** L
-- **Origen:** handoff T17, QA T17, canal 00:11 y log 00:05
-- **Estado:** abierto
+- **Origen:** handoff T17, QA T17, canal 00:11 y log 00:05; T58 (instalación localizada)
+- **Estado:** abierto (instalación localizada el 12 dic; falta la prueba manual en Deska real)
 
 ### H71 · El toast de Windows sale como «Windows PowerShell» en un build sin empaquetar
 - **Tipo:** ux · **Severidad:** media · **¿Afecta la demo?:** sí, si se graba en modo dev (`cargo run` / `tauri dev`); paso 4
@@ -409,7 +412,7 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Cómo taparlo:** grabar el paso 4 con el build instalado (`tauri build`, MSI/NSIS) o registrar el AUMID del binario; decidirlo antes de grabar.
 - **Esfuerzo:** S
 - **Origen:** handoff T22, QA T29 y marca en código
-- **Estado:** abierto (decisión del líder)
+- **Estado:** cerrado por decisión el 12 dic (T58): se graba con el **build instalado** (MSI/NSIS), que registra el AUMID; el HUECO del código sigue solo para dev. Documentado en `docs/DEMO-GUION.md` y `README.md`.
 
 ### H72 · El paso 4 depende de un tick de demo que solo existe en build de desarrollo o con modo demo
 - **Tipo:** atajo · **Severidad:** alta · **¿Afecta la demo?:** sí (paso 4)
@@ -418,7 +421,7 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Cómo taparlo:** decidir el build de grabación (instalado con `orbit demo`, o dev) y escribirlo en `docs/DEMO-GUION.md`; o disparar el aviso con un recurso que venza al día siguiente grabado a la hora buena.
 - **Esfuerzo:** S (decidir); M si hay que cambiar el disparador
 - **Origen:** handoff T22, T9-seguridad, H48
-- **Estado:** abierto (decisión del líder)
+- **Estado:** cerrado el 12 dic (T58): el tick se monta también si `ORBIT_DEMO=1` (`crates/api/src/lib.rs`, `demo_hooks`), `orbit demo` lo exporta y el guion explica abrir el build instalado con esa variable. Build normal sigue con 404 (prueba de release intacta).
 
 ### H73 · Configuración sin preferencias de avisos ni horas de silencio
 - **Tipo:** mejora · **Severidad:** baja · **¿Afecta la demo?:** no
@@ -483,14 +486,14 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Origen:** `PLAN.md` (T7), `DEMO.md`, D48
 - **Estado:** abierto (producto; fuera del video; `DEMO.md` sin actualizar)
 
-### H83 · Code Mode (T16), voz de salida (T15) y onboarding conversacional (T6) sin construir
+### H83 · Code Mode y onboarding conversacional sin construir; la voz natural sigue diseñada
 - **Tipo:** deuda · **Severidad:** baja · **¿Afecta la demo?:** no
-- **Dónde:** `.team/PLAN.md` (T6, T15, T16) · `LINEAMIENTOS.md` L4.11 [O] · `crates/sandbox/src/lib.rs:7` («Placeholder from T1») · `docs/IDEA.md` Parte B
-- **Qué falta:** ni el sandbox de Code Mode, ni la respuesta hablada con interruptores de privacidad, ni el onboarding conversacional (el de T20 es por botones y texto). T41 añade dictado/conversación de **entrada**, no salida hablada. Ninguno sale en el guion.
-- **Cómo taparlo:** listarlos en «Qué es real y qué no» del README (T46) y no prometerlos en el pitch.
+- **Dónde:** `crates/sandbox/src/lib.rs:1-7` («Placeholder») · `crates/voice/src/lib.rs:1-5` (placeholder sin uso) · `apps/desktop/src/components/Onboarding.tsx` (botones y texto, no conversación) · `docs/IDEA.md` §13.5 y §11.1 · T55
+- **Qué falta:** el sandbox de Code Mode y el onboarding conversacional siguen sin construir (el de T20 es por botones y texto). La **salida hablada** ya existe desde T55: `useAgentVoice` reproduce un resumen con la voz local del sistema, sin nombres ni notas; la **voz natural** (más humana) sigue diseñada y no sale en el guion.
+- **Cómo taparlo:** Code Mode según §13.5 (QuickJS, ensayo y confirmación); onboarding conversacional con el asistente; voz natural como tarea aparte.
 - **Esfuerzo:** L
-- **Origen:** `PLAN.md`; revisión de `crates/sandbox`
-- **Estado:** abierto
+- **Origen:** `PLAN.md`; revisión de `crates/sandbox`; handoff T55; T59
+- **Estado:** abierto (salida hablada hecha en T55; quedan Code Mode, onboarding conversacional y voz natural)
 
 ### H91 · Deska: el título del pendiente viaja dentro de la clave de almacenamiento
 - **Tipo:** atajo · **Severidad:** baja · **¿Afecta la demo?:** no
@@ -544,7 +547,7 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Cómo taparlo:** builder-nucleo: deducir el plazo de «notificación de estado» o resolver la fecha sin preguntar (prompt/planner). Alternativa: el líder añade el plazo a la frase del guion.
 - **Esfuerzo:** M
 - **Origen:** QA T29 (BLOQUEANTE 1)
-- **Estado:** abierto (dueño sugerido: builder-nucleo)
+- **Estado:** cerrado el 12 dic (T58): con el modelo real (`tokenharbor2/deepseek-v4.1-flash`) y el prompt de `main`, la frase exacta encadena `find_project → compute_deadline → create_item → schedule_block → schedule_reminder` sin preguntar. Contrato fijado en `apps/desktop/src/assistant/demo.test.mjs`.
 
 ### H97 · Paso 5: duplica «Parcial de cálculo», pone fechas erróneas y no llega a `plan_blocks`
 - **Tipo:** bug-conocido · **Severidad:** alta · **¿Afecta la demo?:** sí (paso 5)
@@ -553,7 +556,7 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Cómo taparlo:** builder-nucleo: resolver de fechas determinista (no confiar la aritmética al modelo) y antiduplicado en `create_item`; después, re-QA con #43/#44.
 - **Esfuerzo:** M
 - **Origen:** QA T29 (BLOQUEANTE 3)
-- **Estado:** abierto (dueño sugerido: builder-nucleo)
+- **Estado:** cerrado el 12 dic (T58): `apps/desktop/src/assistant/dates.ts` resuelve los días de la semana en local y corrige el desfase del modelo (incluido el mismo día de la semana una o dos semanas después); `create_item` no duplica título+espacio y `plan_blocks` recibe las fechas corregidas. Pruebas `dates.test.mjs` y `dedupe.test.mjs`; modelo real: una sola llamada a `plan_blocks`, sin duplicados.
 
 ### H98 · La línea de tiempo se acumula entre pedidos y rompe las claves de React
 - **Tipo:** bug-conocido · **Severidad:** media · **¿Afecta la demo?:** sí
@@ -562,7 +565,7 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Cómo taparlo:** limpiar `steps` al iniciar cada pedido y usar ids únicos por ejecución.
 - **Esfuerzo:** S
 - **Origen:** QA T29 (IMPORTANTE)
-- **Estado:** abierto
+- **Estado:** cerrado el 12 dic (T58, verificado por lectura): `useAssistantRun.run()` reinicia `steps: []` al empezar (`useAssistantRun.ts:138`) y `finish` siempre recibe los `steps` de la ejecución; los ids `step-N` se reinician por ejecución (`loop.ts:75`), lo que es seguro porque la lista se reemplaza completa. Sin prueba automática del hook (requiere render de React); QA puede confirmarlo en la ventana.
 
 ### H99 · El aviso enseña el protocolo crudo al usuario
 - **Tipo:** ux · **Severidad:** media · **¿Afecta la demo?:** sí (paso 4)
@@ -571,7 +574,7 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Cómo taparlo:** quitar el sufijo del texto visible y conservar los tokens en el canal de respuesta.
 - **Esfuerzo:** S
 - **Origen:** QA T29 (IMPORTANTE)
-- **Estado:** abierto
+- **Estado:** cerrado el 12 dic (T58, verificado por lectura y pruebas): `cardMessage` recorta desde `Responde:` y lo usan el aviso del popover, el toast nativo y la tarjeta Sí/No/Otra hora (`notify/quiet.ts`, `mapping.ts`, `AnswerCards.tsx`); la prueba «the answer card hides the internal reply line» lo fija. El `message` crudo de la API conserva el protocolo a propósito (contrato §11).
 
 ### H100 · El seed sigue con el cálculo del recurso Pérez anclado a 2026-12-04
 - **Tipo:** hardcode · **Severidad:** alta · **¿Afecta la demo?:** sí (paso 4)
@@ -580,7 +583,7 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Cómo taparlo:** derivar `start_date` de `today` (p. ej. `today + 3 días hábiles` para vencer mañana) en `seed.rs`; o el líder ajusta el guion.
 - **Esfuerzo:** S
 - **Origen:** QA T29 (IMPORTANTE)
-- **Estado:** abierto
+- **Estado:** cerrado el 12 dic (T58): el seed busca la fecha de inicio cuyo art. 318 caiga más cerca de mañana (el lunes siguiente en fin de semana) y rehace el cálculo si el guardado no coincide, así que un seed viejo no queda vencido. Prueba `seed::tests::the_saved_deadline_stays_relative_to_the_demo_day`; el seed sigue siendo idempotente.
 
 ### H101 · El toast nativo de Windows no se observó en la ruta de QA
 - **Tipo:** falta-prueba · **Severidad:** alta · **¿Afecta la demo?:** sí (pasos 4 y 6)
@@ -589,7 +592,7 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Cómo taparlo:** build instalado, notificación con la ventana minimizada y captura del Centro de notificaciones; después, QA de la ruta.
 - **Esfuerzo:** M
 - **Origen:** QA T29 y handoff T35
-- **Estado:** abierto
+- **Estado:** abierto — **NO EJECUTADO** en T58 (12 dic): el entorno de este builder no puede observar el Centro de notificaciones. Procedimiento: build instalado + `ORBIT_DEMO=1`, seed del día, `POST /api/notices/tick`, minimizar, captura del toast y del Centro de notificaciones. Decisión del build en H71/H72.
 
 ### H102 · Los avisos no se filtran por perfil
 - **Tipo:** bug-conocido · **Severidad:** media · **¿Afecta la demo?:** sí
@@ -598,7 +601,7 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Cómo taparlo:** filtrar avisos por espacio/perfil (o decidir que son globales y no mostrarlos en la grabación).
 - **Esfuerzo:** M
 - **Origen:** QA T29 (IMPORTANTE)
-- **Estado:** abierto
+- **Estado:** parcial el 12 dic (T58). Hecho: el motor estampa `space_id` en el aviso de vencimiento (`crates/notify/src/messages.rs`, prueba en `crates/api/tests/notices.rs`) y `apps/desktop/src/notify/profileScope.ts` decide si un evento pertenece al perfil activo (`inActiveScope`, con prueba). **Falta el cableado de interfaz** (lista para Opus): en `apps/desktop/src/App.tsx` pasar al `NoticeBridge` los `space_id` de los espacios del perfil activo y descartar eventos con `inActiveScope(...) === false` antes de `notify.show`, `addPendingNotice` y el toast; al cambiar de perfil, limpiar las tarjetas pendientes del perfil anterior.
 
 ### H103 · El 429 de Groq corta las cadenas de los pasos 3 y 5; #43/#44 sin fusionar
 - **Tipo:** bug-conocido · **Severidad:** alta · **¿Afecta la demo?:** sí (pasos 3 y 5)
@@ -607,7 +610,7 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Cómo taparlo:** QA y merge de #43 y luego #44; o plan Developer de Groq antes de grabar. Decisión del líder.
 - **Esfuerzo:** M
 - **Origen:** QA T29 (BLOQUEANTE 2), handoffs T37/T41
-- **Estado:** abierto (PRs #43/#44 pendientes de QA/merge)
+- **Estado:** cerrado el 12 dic (T58): #43 (`d05df79`) y #44 (`10e8099`) están en `main`; `crates/llm` reintenta 429/5xx y corta solo la cuota diaria (`RETRY_DELAYS_MS`, `is_daily_quota`), y `rateLimit.ts` hace cola y reanuda sin repetir escrituras. `cargo test -p llm` 17/17 y `rateLimit.test.mjs` verdes. Paso 3 y 5 ejecutados con el modelo real sin 429.
 
 ### H104 · `missed 72 live events` en cada arranque
 - **Tipo:** falta-prueba · **Severidad:** baja · **¿Afecta la demo?:** no
@@ -653,6 +656,51 @@ Fuera del top 10, en la ruta del video: H101, H72, H99, H98, H102, H71, H69 (sol
 - **Esfuerzo:** M
 - **Origen:** handoff T44 (atajos y preguntas abiertas)
 - **Estado:** abierto (en #42, sin merge)
+
+### H109 · `default_menu` está declarado en los perfiles y nada lo lee: la barra lateral es igual para todos
+- **Tipo:** atajo · **Severidad:** media · **¿Afecta la demo?:** no
+- **Dónde:** `crates/store/data/profiles.json:47,163,266,369` (`default_menu`) · `apps/desktop/src/App.tsx:113-140` (barra fija) · brief T45 (sin handoff ni código) · sin marca `HUECO:`
+- **Qué falta:** T45 no se entregó: cada perfil declara su menú (abogado → Hoy, Procesos, Audiencias, Calendario; estudiante → Hoy, Calendario, Materias, Entregas, Agentes, Flujos…) y la barra lateral sigue siendo la misma para los cuatro (Inicio, Hoy, Bandeja, Flujos, Calendario, Agentes + espacios + Configuración). `default_menu` no lo lee ningún archivo `.ts/.tsx/.rs`. Hallazgo de R5 al escribir `docs/ORBIT-POR-OFICIO.md`.
+- **Cómo taparlo:** leer `default_menu` al aplicar el perfil y mapear sus ids (`today`, `calendar`, `agents`, `workflows`, `space:space:<id>`) a entradas de la barra, con transición; después, el «+ Añadir vista» de T45.
+- **Esfuerzo:** M
+- **Origen:** R5 (lectura de `profiles.json` y `App.tsx`); D64/T45
+- **Estado:** abierto
+
+### H110 · Las pre-acciones del oficio están declaradas y ningún consumidor las lee
+- **Tipo:** atajo · **Severidad:** media · **¿Afecta la demo?:** no
+- **Dónde:** `crates/store/data/profiles.json:17-36,144-157` (`pre_actions`) · `crates/core/src/profile.rs:66` · `crates/store/src/bridge.rs:82` (el perfil propio se aplica con `pre_actions: []`) · sin marca `HUECO:`
+- **Qué falta:** acciones como «Registrar auto», «Marcar audiencia», «Vence término», «Nueva entrega» o «Marcar parcial» no aparecen en la interfaz ni las conoce el asistente; el tipo existe y se serializa, pero no hay botón, prompt ni herramienta que lo consuma. Contador y médica se aplican con la lista vacía, así que su oficio no tiene acciones propias ni como dato.
+- **Cómo taparlo:** consumirlas en Inicio/Hoy como botones de un clic que prellenan el chat con la frase correcta, o quitarlas del contrato si no se van a usar (no dejar datos muertos).
+- **Esfuerzo:** S
+- **Origen:** R5 (`docs/ORBIT-POR-OFICIO.md` §7)
+- **Estado:** abierto
+
+### H111 · No hay paquete de «desarrollador / ingeniero de sistemas» pese a lo que promete `IDEA.md`
+- **Tipo:** deuda · **Severidad:** media · **¿Afecta la demo?:** no
+- **Dónde:** `crates/store/data/profiles.json` (solo lawyer, student, accountant, doctor) · `docs/IDEA.md:79,173` · `docs/PERFILES.md` §2.11 y §7.9 · `apps/desktop/src/lib/trade.ts` (el onboarding casa contra los disponibles, H63) · D77/T51
+- **Qué falta:** el caso que la persona pidió aterrizar (ingeniero de sistemas) no tiene paquete: sin espacios de proyectos/incidentes, sin módulos de repos, CI, certificados ni costos, y sin menú propio. Lo que sí existe para él es el sustrato de agentes (MCP, preguntas, runs, puente `.team/`) y Flujos, disponibles para cualquier perfil. «Estudiante de ingeniería de sistemas» es el perfil de materias, no el de trabajo.
+- **Cómo taparlo:** quinto paquete en `profiles.json` (espacios Proyectos/Incidentes/Despliegues; módulos por construir) o habilitar el perfil propio (H112). Los motores M6/M8 de `PERFILES.md` §6 cubren certificados y costos.
+- **Esfuerzo:** M
+- **Origen:** R5 (`docs/ORBIT-POR-OFICIO.md` §2); D77
+- **Estado:** abierto
+
+### H112 · No se pueden crear espacios propios ni combinar perfiles: solo los 12 espacios de los 4 paquetes
+- **Tipo:** deuda · **Severidad:** media · **¿Afecta la demo?:** no
+- **Dónde:** `crates/api/src/lib.rs:132` (`GET /api/spaces` únicamente) · `crates/api/src/routes/mod.rs:106-124` (`apply_profile`) · `apps/desktop/src/App.tsx:123-131` (espacios de la barra) · `docs/IDEA.md` §3 y §7.3 · sin marca `HUECO:`
+- **Qué falta:** no hay forma de crear un espacio ni de combinar perfiles: los espacios solo aparecen al aplicar uno de los cuatro paquetes (`apply_profile` es la única vía) y el onboarding solo elige entre los disponibles. «Orbit se arma sola según tu oficio» vale hoy para esos cuatro oficios y para ninguno más; el perfil propio que promete `IDEA.md` no existe.
+- **Cómo taparlo:** `POST /api/spaces` con UI (o que el asistente cree espacio y columnas), y decidir si combinar perfiles suma o reemplaza espacios antes de construirlo.
+- **Esfuerzo:** L
+- **Origen:** R5 (`docs/ORBIT-POR-OFICIO.md` §0 y §9)
+- **Estado:** abierto
+
+### H113 · La nube de cuentas existe en `apps/cloud` pero no tiene despliegue funcional ni integración con la app
+- **Tipo:** deuda · **Severidad:** media · **¿Afecta la demo?:** no
+- **Dónde:** `apps/cloud/**` (13 pruebas) · `.team/handoffs/T48-builder-nucleo.md:37` (`NO EJECUTADO`) · `.team/log.md` 22:25 y 22:55 · D87 · sin marca `HUECO:` (el `NO EJECUTADO` está en el handoff)
+- **Qué falta:** el despliegue de producción en Vercel respondió 500 (`ERR_MODULE_NOT_FOUND src/config.ts` en el bundle de la función); el hotfix quedó en el PR #53 sin desplegar y D87 congeló la infraestructura. Tampoco se ejecutó el sandbox de Stripe ni existe integración de derechos/planes con escritorio y landing. El código y sus pruebas están; el servicio no está en uso.
+- **Cómo taparlo:** reanudar T48, desplegar #53, comprobar `/v1/plans` y repetir la suite PostgreSQL antes de fusionar; después conectar `GET /v1/entitlements` en la app y la landing.
+- **Esfuerzo:** L
+- **Origen:** handoff T48, log 22:25/22:55, D87 y T59
+- **Estado:** abierto
 
 ## Tapados
 

@@ -302,3 +302,66 @@
 12-11 15:39 · T42 añadido 2: Q20 (chat en línea en Hoy) y Q21 (Inicio alrededor de la caja) acordados con la persona
 - 15:10 · usuario · limpieza de lo subido: .gitignore ampliado (harness .claude/.opencode/CLAUDE.md/AGENTS.md, *.ps1 *.py *.bat, .team/scripts, logs); untracked del repo (siguen en disco; copia en .team/backups/harness). Commit local, sin push. Pendiente: historia de GitHub aún los contiene. Vigilante de preguntas de agentes activo (vigila-preguntas.sh → Telegram).
 12-11 15:55 · T42 añadido 2 HECHO · PR #49 @ 3fa543d · Inicio con caja + plantillas, Chat en línea en Hoy, Agenda/Mes mismo marco, Sobre mí, Configuración · 224/224, check verde
+- 16:50 · usuario · D72: tercer pedido para la app guardado (.team/briefs/T50-prompt-persona-app-3.md). Investigador → R3 (vistas por profesión, tipos de espacio, personalización, voz TTS); Codex t11d → lógica (voz, conversación, zoom 90%, datos de espacios/ajustes). Opus recibe lo visual después de las 18:00 (cuota).
+- 17:58 · usuario · D73: quitar Chat de Hoy, aviso 'también con el agente' + botón brillante; Opus arranca T50 (hc t11b) con el añadido; fusión de #49/#50 solo tras visto bueno de la persona; despliegue T48 después.
+12-11 18:10 · T50 visual (Opus) EN CURSO · leído T50 + T49 handoff + R3 · preguntas Q22–Q31 a la persona
+12-11 18:20 · T50 Q22–Q31 acordadas (Q23 dos variantes, Q26 Detalle en lugar de Chat + semáforo bajo plan del día, Q30 + zoom) · plan actualizado
+- 18:22 · usuario · D74: plan gratis con modelo liviano propio + capas + varios agentes internos. Investigador → R4 (modelo-propio-y-agentes). Decisión de implementación tras R4.
+- 18:31 · usuario · D75: híbrido: voz local liviana + agentes por API; R4 reorientado.
+12-11 18:48 · T50 visual HECHO (Opus) · PR #49 @ b153e25 (incluye merge T49 bd9d28b) · check verde 251/251 · Tauri real OK · pendiente visto bueno de la persona antes de fusionar #49 y #50
+- 18:42 · usuario · D76: dos ajustes de cierre para Opus (botones de Planes alineados; gráfica de Hechos y vencimientos a caja completa).
+12-11 19:02 · T50 cierre (D76) HECHO · planes alineados + gráfica de Inicio a caja completa · PR #49 @ b879c3d · 251/251, lint limpio
+- 18:55 · usuario · D77/T51: arquitectura (app+voz local · servidor de agentes 8 capas · Vercel) y Orbit centrado por oficio. R4 ampliado a las 8 capas (investigador); R5 → huecos (docs/ORBIT-POR-OFICIO.md). Credenciales del servidor: la persona las pone fuera del chat.
+- 19:12 · usuario · D78: grill ronda 1 respondida (VPS+SSH, Rust axum, token Vercel, 4A privacidad, LLM local Ollama para hablar + API para agentes, video A/B a las 20:00). Ronda 2 enviada.
+- 19:27 · usuario · D79: todos los modelos por API (distintos por agente), límites en gratis; Q10 al recibir credenciales; Q11/Q12 = A; reformular Q7/Q8/Q9.
+- 19:42 · usuario · D80: ronda 3 (7A, límites 40k/400k, 9A, 10A, 11A). Siguiente: roster de agentes y modelos por nivel.
+- 19:52 · usuario · D81: plantel 5 agentes + orquestador; APIs Tokenharbor/TokenRouter/Groq (DeepSeek Flash + GPT-OSS-120B). T52 agentd → builder-conexiones (worktree t52-agentd).
+- 20:10 · líder · SSH 52.252.133.127: puerto 22 sigue cerrado desde esta PC (80/443 abiertos); probable bloqueo temporal tras mis intentos fallidos con otros usuarios; reintento 20:26. No se tocó nada del servidor.
+- 20:15 · usuario · visto bueno a #50 y #48 (no #49 aún). Integrador fusiona #50 y luego #48 (con suite PostgreSQL).
+- 20:50 · líder · Servidor Azure (Debian): parados con docker stop los 4 contenedores del proyecto de anatomía (atlas: caddy, api, review, postgres), sin borrar nada; política unless-stopped, no reinician solos; puertos 80/443 libres. Pendiente: dominio para HTTPS y despliegue de agentd (T52). Acceso por SSH con llave local fuera del repo.
+- 20:58 · líder · T52 hecho (PR #51 @ dc6f66e). P2 lanzado. Dominio recibido (D82). T53 (despliegue) listo, empieza tras P2+merge.
+- 21:05 · revisor-seguridad · P2 #51 (T52 agentd) RECHAZADO: 4 bloqueantes (tope de gasto inerte, carrera de cuota, sin timeout total/cancelación, imagen Docker sin probar), 3 mayores, 7 menores. Handoff .team/handoffs/T52-seguridad.md. Conexiones corrige; luego repetir P2; T53 espera.
+- 21:08 · usuario · visto bueno al refactor: integrador fusiona #49 (tras #48 y #50 ya en main).
+- 21:00 · usuario · D83: Codex corrige agentd (T52b); conexiones detenido; P2 se repite después.
+- 21:15 · líder · D84: T53-previo (servidor: dir, Caddyfile, imágenes base, dominio, reversión) en paralelo con T52b de Codex.
+- 22:00 · revisor (security-audit enfocado) · apps/cloud APROBADO sin bloqueantes ni mayores; 6 validaciones al desplegar (.team/handoffs/T48-seguridad-enfocada.md). Servidor: revisión de configuración hecha (SSH ok; mayor: llave compartida con sudo sin contraseña y grupo docker; 22 abierto a Internet; disco justo). agentd pendiente de Codex.
+- 21:44 · líder · #49 (refactor) fusionado en main. Codex terminó T52b (agentd, HEAD 866c336). Repetido P2 de #51 en curso.
+- 21:50 · revisor-seguridad · P2 repetida #51 (T52b) APROBADO; 3 menores. Falta emisor de JWT en apps/cloud → T54 (Codex). Integrador fusiona #51; luego T53 despliegue.
+- 22:00 · líder · #51 fusionado (4f05179). GO T53 a conexiones (despliegue agentd). T54 (JWT emitter) Codex en curso.
+- 22:25 · líder · nube desplegada en Vercel (orbit-cloud, prod) pero /v1/* da 500: ERR_MODULE_NOT_FOUND src/config.ts importado desde api/orbit.js (el bundle de la función no incluye src/*.ts). Hotfix a Codex.
+- 22:35 · usuario · D86: todos los agentes avisan al líder por hc al terminar (regla enviada a todos y en PROTOCOLO.md) + vigilante de terminados. T53 hecho: agentd arriba por HTTPS (healthz 200, /metrics 404).
+- 22:55 · usuario · D87: todo local, sin más despliegues (solo landing si sobra tiempo); prioridad 5 agentes + voz. T55 Codex, T56 Opus. Hotfix Vercel y T54 cancelados.
+- 23:05 · usuario · claves de agentd en archivo local (agentd.env); modelos: TokenRouter DeepSeek free, Tokenharbor DeepSeek pago, Groq gpt-oss-120b. Pasado a Codex (T55).
+- 22:41 · revisor-seguridad · P2 T55 (feat/t55-agentes-locales @ 2bf8415) APROBADO; 0 bloqueantes/mayores, menores en .team/handoffs/T55-seguridad.md
+- 22:50 · revisor-seguridad · P2 incremental T55 2bf8415..5cc1cd0 APROBADO
+- 23:55 · usuario · bug zoom (corta/encoge al cambiar el tamaño) + destello blanco al redimensionar: T57 a Opus (backgroundColor claro fijo en tauri.conf, zoom nativo+CSS combinados).
+12-11 23:03 · T56 HECHO (Opus) · PR #55 @ 99df62d · cadena de 5 agentes + pega un documento (eventos simulados hasta T55) · check verde 259/259 · Tauri real OK
+- 23:12 · revisor-seguridad · P2 #55 (T56) RECHAZADO: 1 MAYOR (la cadena simulada es la única ruta en producción y «Crear» guarda ítems inventados). Opus conecta el hook real de T55 y limita lo simulado a DEV. Handoff .team/handoffs/T56-seguridad.md
+- 23:20 · integrador (correcto) frena #54 por commit 27d362a sin P2; P2 incremental lanzado.
+- 23:26 · revisor-seguridad · P2 incremental #54 (27d362a) APROBADO. Integrador fusiona #54.
+- 00:05 · usuario · D89: nombre Orbit; T58 huecos demo (conexiones), T59 README Futuro (huecos), T60 primer arranque/2 perfiles/vistas por plan (Opus tras #55 y T57); zip de Deska generado; avisos por Telegram.
+12-12 23:45 · T56 P2 corregido + bug 3 de 4 · PR #55 @ e9c2864 · cadena real T55, demo solo DEV, reintento sin duplicar · 271/271, check verde · scratchpad 5,6 GB liberados
+- 00:12 · builder-app · #55 actualizado e9c2864 (cadena real, simulado solo DEV, bug 3 de 4 = recordatorio >1 mes + parada al primer fallo). P2 repetido lanzado.
+- 00:22 · revisor-seguridad · P2 #55 ronda 2 APROBADO. Integrador fusiona #55 con grep del bundle de producción.
+12-12 00:11 · T57 HECHO (Opus) · PR #56 @ f3ea5d3 · zoom nativo único (set_app_zoom) + fondo de ventana por tema · check verde · Tauri 80/90/100/125 claro/oscuro + redimensionado OK
+- 00:45 · builder-app · T57 hecho: PR #56 (zoom nativo único + fondo por tema), CONFLICTING con main (apilado sobre #55). P2 corto lanzado; integrador fusiona #55 y luego #56.
+- 00:52 · revisor-seguridad · P2 #56 (T57) APROBADO.
+- 01:00 · integrador bloqueó #55: el bundle de producción contiene la demo (import estático en agent-run.ts:3; sourcemap activo). Decisión: import() dinámico solo en DEV + sourcemap off. Opus corrige.
+- 01:07 · usuario · D90/T61: Agentes por perfil + caja única que enruta texto pegado a la cadena; Opus UI, Codex ruteo tras 02:00.
+- 00:26 · usuario · D91: voz solo dice 'te dejé la respuesta por escrito'; Codex lo arregla (T61).
+- 00:31 · usuario · D92: Whisper añade 'gracias' al final al hablar; Codex lo arregla (T61).
+- 00:36 · usuario · ya no avisar por Telegram; solo en el chat. Mensajes a Codex: llegaron (la caja necesitaba Enter; Codex los tiene en su historial).
+- 00:52 · conexiones terminó T58 (8 huecos cerrados, H102 parcial, H101/H69 sin ejecutar). T60 pasa a conexiones (Opus sin cuota hasta 04:00). D93.
+- 00:58 · T60 continúa sobre el WIP de Opus (c53909c) en worktree t60-primer-arranque, ahora por conexiones.
+12-12 00:41 · #55 gate integrador corregido (Opus) · demo solo import() dinámico en DEV, sin sourcemaps en release, ejemplo López vs. Rivas · dist sin 'orbit.agents.demo|Pérez|Perez' · check verde
+- 01:02 · builder-app gate #55 corregido (grep dist vacío, sin sourcemaps). Integrador repite gate y fusiona #55 y #56.
+- 00:44 · revisor-seguridad · P2 T61 (t61-ruteo @ 82e745f) APROBADO; 0 bloqueantes/mayores
+- 01:12 · revisor-seguridad · P2 T61 (82e745f) APROBADO, 3 menores. PRs abiertos: #55 (gate ok), #56, #57 (T58, P2 lanzado), #58 (T61). Cola de fusión: 55 → 56 → 57 → 58.
+- 01:20 · revisor-seguridad · P2 #57 (T58) RECHAZADO: 1 MAYOR (snapDueDate puede cambiar en silencio el plazo legal calculado). Conexiones corrige; #57 espera; cola: 55 → 56 → 58 → 57.
+- 01:31 · usuario · D94: revisor de seguridad en OpenCode con DeepSeek free (orbit-seguridad t11p); prueba OK.
+- 00:58 · revisor-seguridad (OpenCode) · P2 #57 ronda 2 APROBADO; 273/273 desktop verdes. Lote de fusión: 55 → 56 → 58 → 57.
+- 01:02 · la persona fusionó #55 y #57 a mano (main be5d230). Integrador: gate sobre main, luego #58 y #56.
+- 01:12 · usuario: vuelve a las 04:00 y pide avisos por Telegram mientras tanto; resumen ~03:50.
+- 01:16 · Codex terminó T61 lógica (#58 en main). D95: Codex hace la UI de T61 y H102; Opus se reserva para la landing.
+12-12 01:05 · #56 rebase sobre #55 (Opus) · 07e48d6, check verde · Opus en reposo hasta 04:00 (D95)
+- 02:30 · #56 fusionado (main 5eca9b3), cola vacía. README Futuro escrito por huecos sin commit: integrador abre PR (T59) y commitea docs(team).

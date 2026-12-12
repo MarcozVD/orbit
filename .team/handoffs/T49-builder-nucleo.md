@@ -92,3 +92,34 @@ Ninguno. Datos de ejemplo y dobles de prueba usados solo para verificación. Nin
 
 Aplicación de prueba cerrada. La revisión automática bloqueó el borrado recursivo de los dos directorios temporales de la auditoría. Los archivos de ensayo quedaron aislados en la carpeta temporal de Windows. Cambios de código en el worktree T49; handoff y canal en el repo principal.
 
+
+
+## Ampliación T50 (D72) · 16:47–16:59
+
+**Rama / commit:** `feat/t49-funcional` · `bd9d28b` · [PR borrador #50](https://github.com/MarcozVD/orbit/pull/50)
+
+| Pedido | Lista para integrar | Evidencia y alcance |
+|---|---|---|
+| Zoom 90 % | `apps/desktop/src-tauri/src/lib.rs` aplica el factor al WebView principal antes del arranque de la API. | Binario debug Tauri, viewport CSS 1422 y `pageZoom=0.899999976` en una ventana de 1280. El diagnóstico usó CDP de WebView2 en loopback porque la herramienta de ventanas pedía una versión más nueva de Node. |
+| Hablar y TTS | `apps/desktop/src/lib/use-assistant-conversation.ts` enlaza la captura T49 con un único turno y reproducción local al terminar. Bloquea otra toma durante la reproducción y cancela al salir, cambiar de perfil o desmontar. | En WebView2 real, el motor local en español completó «Orbit. Prueba de voz local.» desde el diagnóstico. Se probó la síntesis, no un turno real de micrófono → proveedor → respuesta. |
+| Historial y contexto | `conversation.ts` guarda hasta 40 turnos por perfil en el WebView. Conserva el hilo ya visible al cambiar de oficio y recupera los turnos guardados del perfil al abrirlo. Envía al modelo solo turnos terminados del perfil activo. | Pruebas de restauración, cambio de contexto, borrado por perfil y fallo de escritura. El turno en curso se marca interrumpido en el perfil anterior. Una mutación que el servidor ya inició puede terminar. |
+| Colores y tipografía | `desktop-preferences.ts` guarda acento hexadecimal válido y tipografía `geist`, `system` o `serif`. Devuelve valores iniciales seguros y error de escritura. | Prueba de recarga y rechazo de valores que no son colores. Aplicación de tokens de estilo pendiente de Opus. |
+| Espacios personalizados | `custom-space-drafts.ts` valida y persiste por perfil el nombre y el modo `kanban` o `list` de un borrador. | Prueba de alta, edición y separación por perfil. El borrador carece de `Space.id` de SQLite y no admite ítems. Contrato de alta y evento transaccional solicitado al integrador a las 16:48. |
+| Foco y teclado | `keyboard.ts` distingue Enter de envío, IME, modificadores y repetición. Devuelve foco al disparador sin cambiar el scroll. | Prueba del filtro de teclado. El recorrido visual y el foco al cerrar dependen de la integración de las vistas. |
+
+### Cableado para Opus a partir de las 18:00
+
+1. En `apps/desktop/src/components/AssistantHost.tsx`, consumir `useAssistantConversation({...opcionesActuales, transcriber: api, voiceEnabled})` una vez en el proveedor compartido. Mapear `submit(text)`, `turns`, `active`, `status`, `steps`, `error`, `waiting`, `speaking`, `speechError`, `persistenceError` y `voice` al contexto. Mantener la actualización de vistas por `artifacts`.
+2. En Inicio, Chat y orbe, conectar `voice.start("talk")`, `voice.stop()` y `voice.cancel()`. El hook consume una vez el transcript de Hablar y ejecuta el turno. El transcript que devuelve a los componentes es de Dictar. Quitar el envío de Hablar en los efectos de nonce de los compositores al cambiar al hook. En Hablar, mostrar historial y texto en curso, esconder el cuadro de texto y usar el estado `speaking` para impedir el autoeco. Una pulsación explícita abre cada nueva toma.
+3. Mostrar el error de persistencia y ofrecer **Borrar historial de este perfil** con confirmación mediante `clearHistory()`. El almacenamiento local usa texto en claro por perfil. Los perfiles de oficio del mismo usuario comparten lo ya visible durante una sesión. Al reiniciar se rehidrata el historial al abrir su perfil. Los errores del proveedor, argumentos de herramientas y audio quedan fuera del historial persistido.
+4. Para la privacidad de salida, la voz local lee resultados estructurados como «reservé un bloque». En preguntas libres, avisa por voz que dejó respuesta escrita. La respuesta literal y la detección de ruta de audífonos de T15 siguen pendientes. El aviso de nube para STT y el nombre del proveedor deben figurar junto al control.
+5. Conectar Configuración a `readDesktopPreferences(localStorage)` al cargar y `saveDesktopPreferences(localStorage, {accent, font})` al guardar. Resolver `accent: null` con el tema actual. El zoom ya lo inicializa Tauri.
+6. Conectar `isComposerSubmit(event.nativeEvent)` en el compositor y `returnFocusTo(trigger, fallback)` al cerrar hojas o el modal de flujos. Conservar Tab nativo. Mostrar los espacios como borradores hasta recibir el contrato de alta. Una vez disponible, usar el identificador real devuelto por el store para navegar y guardar ítems.
+
+### Verificación y pendientes
+
+- `scripts/check.sh` → verde con 218 pruebas de escritorio. `pnpm --filter desktop tauri build --debug --no-bundle` → binario ejecutado para la prueba nativa.
+- Segunda revisión P2 de Claude Code confirmó la separación de almacenamiento, contexto y borrado por perfil y la síntesis limitada a datos estructurados. El envío al proveedor comprueba la señal de aborto antes de adjuntar historial. El historial añadido en el adaptador está acotado; revisar la estimación de tokens cuando se integre antes de la cola T47.
+- Siguen pendientes integrar la interfaz de Hablar y probar captura real con micrófono, primer permiso WebView2 y un proveedor de prueba autorizado. El shell de diagnóstico y sus puertos están cerrados. Los avisos nativos y los controles pendientes del recorrido T49 conservan su estado.
+- La persistencia de borradores de espacios y ajustes es del WebView local. Queda pendiente el registro de espacios operativos en SQLite según el contrato con el integrador. El PR conserva borrador hasta completar esos tramos.
+
