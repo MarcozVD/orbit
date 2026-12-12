@@ -176,7 +176,6 @@ impl Verifier {
         validation
     }
 
-    #[cfg(test)]
     pub(crate) fn hs256(secret: &[u8], issuer: &str, audience: &str) -> Self {
         Self {
             key: DecodingKey::from_secret(secret),

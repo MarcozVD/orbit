@@ -202,6 +202,10 @@ async fn run(
         // The final or error event is sent by `run_chain`; dropping the sender ends the stream.
         let _ = orchestrator::run_chain(state, principal, request, sender, admission).await;
     });
+    event_stream(receiver)
+}
+
+fn event_stream(receiver: mpsc::Receiver<Event>) -> Response {
     let stream =
         ReceiverStream::new(receiver).map(|event| match SseEvent::default().json_data(event) {
             Ok(event) => Ok::<_, std::convert::Infallible>(event),
@@ -218,12 +222,45 @@ async fn run(
 async fn chat(
     State(state): State<Arc<AppState>>,
     Authenticated(principal): Authenticated,
+    headers: HeaderMap,
     body: Result<Json<ChatRequest>, JsonRejection>,
 ) -> Response {
     let Json(request) = match body {
         Ok(body) => body,
         Err(rejection) => return body_error(rejection),
     };
+    if headers
+        .get(header::ACCEPT)
+        .is_some_and(|value| value == "text/event-stream")
+    {
+        let (sender, receiver) = mpsc::channel::<Event>(orchestrator::RUN_EVENT_CAPACITY);
+        tokio::spawn(async move {
+            let started = std::time::Instant::now();
+            let outcome = tokio::select! {
+                biased;
+                _ = sender.closed() => return,
+                outcome = orchestrator::run_chat_with_events(state, principal, request, Some(&sender)) => outcome,
+            };
+            let event = match outcome {
+                Ok(outcome) => Event::Final(orchestrator::FinalEvent {
+                    request_id: crate::observability::request_id(),
+                    result: json!({ "respuesta": outcome.reply }),
+                    actions: Vec::new(),
+                    tokens_in: outcome.tokens_in,
+                    tokens_out: outcome.tokens_out,
+                    cost_usd: outcome.cost_usd,
+                    cached_steps: u8::from(outcome.cached),
+                    ms: started.elapsed().as_millis() as u64,
+                }),
+                Err(error) => Event::Error {
+                    status: error.status(),
+                    message: error.message(),
+                },
+            };
+            let _ = sender.try_send(event);
+        });
+        return event_stream(receiver);
+    }
     match orchestrator::run_chat(state, principal, request).await {
         Ok(outcome) => Json(outcome).into_response(),
         Err(error) => chain_error_response(error),
@@ -459,6 +496,73 @@ mod tests {
         assert!(body.contains("\"agent\":\"lector\""));
         assert!(body.contains("\"agent\":\"planificador\""));
         assert!(body.contains("\"type\":\"final\""));
+    }
+
+    #[tokio::test]
+    async fn a_document_request_with_instruction_shows_all_five_agents() {
+        let mut answers = vec![Ok(answer("Extraer fechas y riesgos del documento."))];
+        answers.extend(chain_answers());
+        let provider = ScriptedProvider::new(answers);
+        let app = router(state(provider, Config::default()));
+        let (status, _, body) = send(app, post(
+            "/v1/run",
+            json!({"profile":"student","instruction":"Propón tareas","document":"Entrega el lunes."}),
+            Some(&token("free")),
+        )).await;
+        assert_eq!(status, StatusCode::OK);
+        let mut completion_order = Vec::new();
+        for data in body.lines().filter_map(|line| line.strip_prefix("data: ")) {
+            let event: Value = serde_json::from_str(data).expect("SSE JSON");
+            if event["status"] == "done" {
+                completion_order.push(event["agent"].as_str().expect("agent").to_string());
+            }
+        }
+        assert_eq!(
+            completion_order,
+            [
+                "conversador",
+                "lector",
+                "sintetizador",
+                "clasificador",
+                "planificador"
+            ]
+        );
+        assert!(body.contains("\"type\":\"final\""));
+        assert!(body.contains("\"clasificacion\""));
+    }
+
+    #[tokio::test]
+    async fn chat_streams_when_requested_and_still_accepts_the_json_client() {
+        let answers = vec![Ok(answer("Hola.")), Ok(answer("Hola otra vez."))];
+        let app = router(state(ScriptedProvider::new(answers), Config::default()));
+        let jwt = token("free");
+        let mut stream = post(
+            "/v1/chat",
+            json!({"profile":"student","message":"Hola"}),
+            Some(&jwt),
+        );
+        stream
+            .headers_mut()
+            .insert(header::ACCEPT, "text/event-stream".parse().expect("header"));
+        let (status, headers, body) = send(app.clone(), stream).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers[header::CONTENT_TYPE], "text/event-stream");
+        assert!(body.contains("\"agent\":\"conversador\""));
+        assert!(body.contains("\"respuesta\":\"Hola.\""));
+        let (status, _, body) = send(
+            app,
+            post(
+                "/v1/chat",
+                json!({"profile":"student","message":"Hola de nuevo"}),
+                Some(&jwt),
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            serde_json::from_str::<Value>(&body).unwrap()["reply"],
+            "Hola otra vez."
+        );
     }
 
     #[tokio::test(start_paused = true)]

@@ -3377,6 +3377,7 @@ dependencies = [
 name = "orbit-desktop"
 version = "0.1.0"
 dependencies = [
+ "agentd",
  "api",
  "orbit-core",
  "serde",

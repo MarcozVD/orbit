@@ -1,0 +1,9 @@
+# Local mode only. This file contains no credentials.
+bind = "127.0.0.1:8787"
+
+[auth]
+alg = "HS256"
+allow_hs256_dev = true
+hs256_secret_env = "AGENTD_LOCAL_SECRET"
+issuer = "orbit-local"
+audience = "agentd-local"

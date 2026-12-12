@@ -1,4 +1,6 @@
 //! Orbit desktop shell and in-process API.
+mod agents;
+
 use std::path::Path;
 
 use serde::Serialize;
@@ -108,9 +110,15 @@ pub fn run() {
                 }
             }
             show_window_after_fallback(app);
+            agents::start(app);
             start_api(app)
         })
-        .invoke_handler(tauri::generate_handler![shell_info, api_config])
+        .invoke_handler(tauri::generate_handler![
+            shell_info,
+            api_config,
+            agents::agent_session,
+            agents::agent_registry
+        ])
         .run(tauri::generate_context!());
 
     if let Err(error) = result {

@@ -37,6 +37,7 @@ use axum::routing::{get, post};
 use axum::Router;
 
 pub use anthropic::AnthropicProvider;
+pub use config::load as load_provider_config;
 pub use config::{default_path, Limits, ProviderConfig, ProviderKind};
 pub use error::LlmError;
 pub use provider::{

@@ -7,7 +7,14 @@ import {
   appendTurn, clearConversation, conversationContext, mergeConversation, readConversation,
   type ConversationTurn, type TurnSource,
 } from "./conversation.ts";
-import { speakLocally, spokenReply } from "./speech.ts";
+import { AGENT_DATA_NOTICE, type AgentRequest, type AgentResult } from "./agent-client.ts";
+import {
+  applyAgentActions, DEFAULT_DOCUMENT_INSTRUCTION, documentIntent, prepareAgentActions,
+  type AgentActionOutcome, type AgentProposalEdit,
+} from "./agent-proposals.ts";
+import { useAgentRun } from "./use-agent-run.ts";
+import { useAgentVoice } from "./use-agent-voice.ts";
+import type { AssistantArtifacts, AssistantStep } from "../assistant/types.ts";
 
 type PendingTurn = Omit<ConversationTurn, "answer" | "outcome">;
 type ConversationOptions = UseAssistantRunOptions & {
@@ -25,12 +32,18 @@ export function useAssistantConversation(options: ConversationOptions) {
   const [active, setActive] = useState<PendingTurn | null>(null);
   const turn = useRef<PendingTurn | null>(null);
   const [settled, setSettled] = useState<string | null>(null);
-  const [speechError, setSpeechError] = useState<string | null>(null);
-  const [speaking, setSpeaking] = useState(false);
-  const playback = useRef<AbortController | null>(null);
+  const playback = useAgentVoice();
   const handledTranscript = useRef(0);
   const previousProfile = useRef(profileId);
   const captureProfile = useRef<string | null>(null);
+  const agent = useAgentRun();
+  const [agentSelected, setAgentSelected] = useState(false);
+  const [agentPrompt, setAgentPrompt] = useState<string | null>(null);
+  const [proposal, setProposal] = useState<AgentResult | null>(null);
+  const pendingProposal = useRef<{ profileId: string; result: AgentResult } | null>(null);
+  const application = useRef<AbortController | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [actionOutcomes, setActionOutcomes] = useState<AgentActionOutcome[]>([]);
 
   const baseProvider = options.provider;
   const provider = useMemo<UseAssistantRunOptions["provider"]>(() => ({
@@ -62,68 +75,145 @@ export function useAssistantConversation(options: ConversationOptions) {
     return true;
   }, [storage]);
 
-  const stopSpeech = useCallback(() => {
-    playback.current?.abort();
-    playback.current = null;
-    setSpeaking(false);
+  const discard = useCallback(() => {
+    pendingProposal.current = null;
+    setProposal(null);
   }, []);
 
-  const submit = useCallback(async (prompt: string, source: TurnSource = "text"): Promise<boolean> => {
+  const submitTurn = useCallback(async (
+    prompt: string,
+    source: TurnSource,
+    request?: AgentRequest,
+  ): Promise<boolean> => {
     const text = prompt.trim();
-    if (!text || !profileId || previousProfile.current !== profileId || turn.current || playback.current
+    if (!text || !profileId || previousProfile.current !== profileId || turn.current || playback.isPlaying() || application.current
       || (source === "text" && voice.mode)) return false;
+    if (!request && pendingProposal.current && /^(?:s[ií]|ok|confirmar?|hazlo|aplicar?|aceptar?)[!. ]*$/i.test(text)) {
+      return false;
+    }
+    discard();
+    setActionOutcomes([]);
+    setAgentPrompt(null);
+    setAgentSelected(Boolean(request));
     const current = { id: crypto.randomUUID(), profileId, source, prompt: text };
     turn.current = current;
     setActive(current);
     try {
-      await run.run(text);
+      if (request) {
+        const result = await agent.run(request);
+        if (turn.current === current && result && result.actions.length > 0) {
+          pendingProposal.current = { profileId, result };
+          setProposal(result);
+        }
+      } else {
+        await run.run(text);
+      }
       if (turn.current === current) setSettled(current.id);
     } catch {
       finish(current, "failed", "No pude completar la solicitud.");
     }
     return true;
-  }, [finish, profileId, run.run, voice.mode]);
+  }, [agent.run, discard, finish, playback.isPlaying, profileId, run.run, voice.mode]);
+
+  const runDocument = useCallback((
+    document: string,
+    instruction = DEFAULT_DOCUMENT_INSTRUCTION,
+    source: TurnSource = "text",
+  ) => submitTurn(instruction, source, {
+    kind: "document", profile: options.profileKind ?? "personal", document: document.trim(), instruction,
+  }), [options.profileKind, submitTurn]);
+
+  const chatAgent = useCallback((message: string, source: TurnSource = "text") =>
+    submitTurn(message, source, { kind: "chat", profile: options.profileKind ?? "personal", message }),
+  [options.profileKind, submitTurn]);
+
+  const submit = useCallback(async (prompt: string, source: TurnSource = "text"): Promise<boolean> => {
+    const intent = documentIntent(prompt.trim());
+    if (!intent) return submitTurn(prompt, source);
+    if (intent.document) {
+      if (!profileId || previousProfile.current !== profileId || turn.current || application.current
+        || playback.isPlaying() || (source === "text" && voice.mode)) return false;
+      if (!window.confirm(AGENT_DATA_NOTICE)) return false;
+      return runDocument(intent.document, intent.instruction, source);
+    }
+    if (!profileId || previousProfile.current !== profileId || turn.current || application.current) return false;
+    setAgentPrompt("Pega el documento después del pedido, separado por dos puntos o un salto de línea.");
+    return true;
+  }, [playback.isPlaying, profileId, runDocument, submitTurn, voice.mode]);
+
+  const confirmAgentActions = useCallback(async (
+    requestId: string,
+    selection: readonly AgentProposalEdit[],
+  ): Promise<AgentActionOutcome[]> => {
+    const pending = pendingProposal.current;
+    if (!pending || pending.profileId !== profileId || pending.result.request_id !== requestId
+      || previousProfile.current !== profileId || application.current || turn.current) {
+      throw new Error("La propuesta ya no está disponible.");
+    }
+    const actions = prepareAgentActions(pending.result.actions, selection, {
+      spaces: options.spaces ?? [], projects: options.projects ?? [], ruleIds: options.ruleIds ?? [],
+    });
+    const controller = new AbortController();
+    application.current = controller;
+    discard();
+    setApplying(true);
+    try {
+      const outcomes = await applyAgentActions(actions, options.api, options.now ?? (() => new Date()), controller.signal);
+      if (previousProfile.current === profileId) setActionOutcomes(outcomes);
+      return outcomes;
+    } finally {
+      application.current = null;
+      setApplying(false);
+    }
+  }, [discard, options.api, options.now, options.projects, options.ruleIds, options.spaces, profileId]);
+
+  const status = agentSelected ? (agent.status === "cancelled" ? "idle" : agent.status) : run.status;
+  const answer = agentPrompt ?? (agentSelected ? agent.result?.result.respuesta ?? "" : run.answer);
+  const error = agentSelected ? agent.error : run.error;
+  const agentSteps = useMemo<AssistantStep[]>(() => agent.steps.map((step) => ({
+    id: `agent-${step.step}`,
+    label: `${step.agent[0]?.toUpperCase() ?? ""}${step.agent.slice(1)}`,
+    tool: null,
+    input: null,
+    result: step.summary,
+    status: step.status === "done" ? "ok" : step.status,
+  })), [agent.steps]);
+  const emptyArtifacts = useMemo<AssistantArtifacts>(() => ({}), []);
+  const artifacts = agentSelected ? emptyArtifacts : run.artifacts;
 
   useEffect(() => {
     if (!active || active.profileId !== profileId || settled !== active.id
-      || (run.status !== "done" && run.status !== "error")) return;
-    const outcome = run.status === "done" ? "answered" : "failed";
-    const answer = outcome === "answered" ? run.answer : "No pude completar la solicitud.";
-    if (!finish(active, outcome, answer) || active.source !== "talk") return;
-    const controller = new AbortController();
-    playback.current = controller;
-    setSpeechError(null);
-    setSpeaking(true);
-    void speakLocally(spokenReply(outcome, run.artifacts), controller.signal)
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setSpeechError(error instanceof Error ? error.message : "No se pudo reproducir la voz del asistente.");
-        }
-      })
-      .finally(() => {
-        if (playback.current !== controller) return;
-        playback.current = null;
-        setSpeaking(false);
-      });
-  }, [active, finish, profileId, run.answer, run.artifacts, run.status, settled]);
+      || (status !== "done" && status !== "error")) return;
+    const outcome = status === "done" ? "answered" : "failed";
+    const reply = outcome === "answered" ? answer : "No pude completar la solicitud.";
+    if (!finish(active, outcome, reply) || active.source !== "talk") return;
+    playback.speak(outcome, artifacts, agentSelected ? agent.result?.actions.length : undefined);
+  }, [active, agent.result, agentSelected, answer, artifacts, finish, playback.speak, profileId, settled, status]);
 
   const cancel = useCallback(() => {
     captureProfile.current = null;
     voice.cancel();
-    stopSpeech();
+    playback.cancel();
     run.cancel();
+    agent.cancel();
+    application.current?.abort();
     const current = turn.current;
     if (current) finish(current, "interrupted", "Solicitud interrumpida.");
-  }, [finish, run.cancel, stopSpeech, voice.cancel]);
+  }, [agent.cancel, finish, playback.cancel, run.cancel, voice.cancel]);
 
   useEffect(() => {
     if (previousProfile.current === profileId) return;
     previousProfile.current = profileId;
     cancel();
     run.reset();
+    agent.reset();
+    discard();
+    setAgentPrompt(null);
+    setAgentSelected(false);
+    setActionOutcomes([]);
     history.current = mergeConversation(readConversation(storage, profileId), history.current);
     setTurns(history.current);
-  }, [cancel, profileId, run.reset, storage]);
+  }, [agent.reset, cancel, discard, profileId, run.reset, storage]);
 
   useEffect(() => {
     const transcript = voice.transcript;
@@ -133,22 +223,27 @@ export function useAssistantConversation(options: ConversationOptions) {
   }, [profileId, submit, voice.mode, voice.transcript]);
 
   useEffect(() => () => {
-    playback.current?.abort();
+    application.current?.abort();
     run.cancel();
     turn.current = null;
   }, [run.cancel]);
 
   const start = useCallback((mode: "dictate" | "talk") => {
-    if (!profileId || previousProfile.current !== profileId || turn.current || playback.current) return;
+    if (!profileId || previousProfile.current !== profileId || turn.current || playback.isPlaying()) return;
     captureProfile.current = profileId;
-    setSpeechError(null);
+    playback.clearError();
     voice.start(mode);
-  }, [profileId, voice.start]);
+  }, [playback.clearError, playback.isPlaying, profileId, voice.start]);
 
   const clearHistory = useCallback((): boolean => {
     if (!profileId) return false;
     cancel();
     run.reset();
+    agent.reset();
+    discard();
+    setAgentPrompt(null);
+    setAgentSelected(false);
+    setActionOutcomes([]);
     try {
       clearConversation(storage, profileId);
     } catch {
@@ -159,23 +254,24 @@ export function useAssistantConversation(options: ConversationOptions) {
     setTurns(history.current);
     setPersistenceError(false);
     return true;
-  }, [cancel, profileId, run.reset, storage]);
+  }, [agent.reset, cancel, discard, profileId, run.reset, storage]);
 
   return {
-    status: run.status,
-    steps: run.steps,
-    answer: run.answer,
-    error: run.error,
-    artifacts: run.artifacts,
-    waiting: run.waiting,
+    status,
+    steps: agentSelected ? agentSteps : run.steps,
+    answer,
+    error,
+    artifacts,
+    waiting: agentSelected ? null : run.waiting,
     turns,
     active,
     submit,
     cancel,
     clearHistory,
-    speaking,
-    speechError,
+    speaking: playback.speaking,
+    speechError: playback.error,
     persistenceError,
+    agent: { ...agent, runDocument, chatAgent, proposal, confirm: confirmAgentActions, discard, applying, actionOutcomes },
     voice: { ...voice, start, cancel, transcript: voice.transcript?.mode === "dictate" ? voice.transcript : null },
   };
 }
