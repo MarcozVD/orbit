@@ -5,6 +5,10 @@
 //! another's quota. The day rolls at UTC midnight; nothing is persisted, so a restart starts a
 //! fresh count (the tokens already spent are still known to the providers, which is the real
 //! limit).
+//!
+//! HUECO: the counters live in memory, so restarting `agentd` forgives the day's spend; a durable
+//! store (SQLite or the `apps/cloud` reservation) is the fix. The global cap only bites once the
+//! per-model prices are filled in `agentd.toml` (they default to 0.0).
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;

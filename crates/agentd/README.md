@@ -135,6 +135,18 @@ inválida falla el paso y el orquestador reintenta **una** vez.
 - `crates/llm` no reenvía `max_tokens`; el tope de salida por petición se comprueba después de la
   respuesta y se corta con un error honesto. Falta un campo en `ChatRequest` (área de builder-núcleo,
   ESCALA abierta).
+- **Precios de los modelos a 0.0:** no hay tarifa por proveedor, así que `cost_usd` siempre sale 0 y
+  el **tope global de gasto no corta** todavía. Se rellena en `agentd.toml`
+  (`input_cost_per_mtok` / `output_cost_per_mtok`) o con una tabla de precios.
+- **Cuotas en memoria:** reiniciar `agentd` perdona el día. Falta persistirlas (SQLite o la reserva de
+  `apps/cloud`).
+- **Equipos:** el token solo lleva la cuenta, no los asientos, así que 400 000 tokens/día es por
+  cuenta; `seats_included` es la costura para multiplicar por asiento cuando `apps/cloud` lo diga.
+- **Reglas por perfil:** `rules/abogado.example.json` es **forma, no contenido**; en el servidor se
+  copia el JSON real de reglas del núcleo (`crates/core` / `rules/tests`). No se escriben plazos a
+  mano.
+- **Modelos en `agentd.toml`**, no en un `models.toml` aparte como decía el brief: un solo archivo
+  de configuración con la misma validación (claves solo por nombre de variable).
 - RAG: solo el documento de la petición y `rules/<perfil>.json`; no hay índice persistente.
 - La app aún no consume este servicio (otra rama); el contrato SSE de arriba es el acordado.
 - No se ha construido la imagen Docker en este equipo (sin Docker en el sandbox de la tarea).

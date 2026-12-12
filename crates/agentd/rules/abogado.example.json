@@ -1,5 +1,6 @@
 {
   "perfil": "abogado",
+  "hueco": "HUECO: estos ids y nombres son de forma, no las reglas verificadas del núcleo (crates/core) ni el rules/tests de la demo. En el servidor se copia el JSON real de reglas del perfil; aquí no se escribe ningún plazo a mano.",
   "nota": "EJEMPLO de forma, no de contenido: copia a rules/abogado.json el JSON real de las reglas verificadas del core y no escribas plazos a mano. El servidor lo pasa al modelo como DATO; los ids son los que acepta la app (GET /api/profiles).",
   "reglas": [
     { "id": "reposicion", "nombre": "Reposición del auto (art. 318 CGP)" },

@@ -268,6 +268,9 @@ impl Router {
             match slot.provider.chat(request).await {
                 Ok(value) => {
                     let answer = read_answer(&value, slot, prompt_chars, index + 1)?;
+                    // HUECO: `crates/llm`'s `ChatRequest` has no `max_tokens`, so the per-request
+                    // output cap is checked *after* the call (the prompt also asks for it). A
+                    // rejected answer still costs tokens; the fix belongs in `crates/llm`.
                     if answer.tokens_out > max_output_tokens {
                         return Err(RouterError::TooLong {
                             used: answer.tokens_out,

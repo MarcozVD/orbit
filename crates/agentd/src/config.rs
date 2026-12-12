@@ -20,6 +20,9 @@ pub struct Target {
     /// Name of the environment variable with the key. Never the key itself.
     pub key_env: String,
     /// USD per million input tokens, to estimate cost in the record. Optional.
+    // HUECO: unknown for Tokenharbor/TokenRouter/Groq, so it defaults to 0.0 and every record says
+    // `cost_usd: 0.0`; fill it in `agentd.toml` (or ship a price table) or the global spend cap
+    // never triggers.
     #[serde(default)]
     pub input_cost_per_mtok: f64,
     /// USD per million output tokens.
@@ -156,6 +159,9 @@ pub struct Limits {
 }
 
 impl Default for Limits {
+    // HUECO: the token only carries the account (`sub`), not its seats, so Equipos gets 400 000
+    // tokens per account instead of 400 000 per seat; `seats_included` is the seam for the
+    // `apps/cloud` reservation to say how many seats the account really has.
     fn default() -> Self {
         Self {
             free: Plan {
