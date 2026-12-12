@@ -144,17 +144,29 @@ export function asciiMark(cols = 64, rows = 28, moonAngle = -0.5): string {
     if (z < 0 && Math.hypot(x, y) < MARK.core * 1.05) continue;
     put(x, y, z >= 0 ? "=" : "·");
   }
-  for (let y = -MARK.core; y <= MARK.core; y += 0.5 / scale) {
-    for (let x = -MARK.core; x <= MARK.core; x += 0.25 / scale) {
-      const d = Math.hypot(x, y) / MARK.core;
-      if (d <= 1) put(x, y, d < 0.55 ? "#" : d < 0.85 ? "%" : "+");
+  const drawCore = () => {
+    for (let y = -MARK.core; y <= MARK.core; y += 0.5 / scale) {
+      for (let x = -MARK.core; x <= MARK.core; x += 0.25 / scale) {
+        const d = Math.hypot(x, y) / MARK.core;
+        if (d <= 1) put(x, y, d < 0.55 ? "#" : d < 0.85 ? "%" : "+");
+      }
     }
-  }
-  const [mx, my] = tilt([Math.cos(moonAngle) * MARK.ring, Math.sin(moonAngle) * MARK.ring, 0]);
-  for (let y = -MARK.moon; y <= MARK.moon; y += 0.5 / scale) {
-    for (let x = -MARK.moon; x <= MARK.moon; x += 0.25 / scale) {
-      if (Math.hypot(x, y) <= MARK.moon) put(mx + x, my + y, "0");
+  };
+  const [mx, my, mz] = tilt([Math.cos(moonAngle) * MARK.ring, Math.sin(moonAngle) * MARK.ring, 0]);
+  const drawMoon = () => {
+    for (let y = -MARK.moon; y <= MARK.moon; y += 0.5 / scale) {
+      for (let x = -MARK.moon; x <= MARK.moon; x += 0.25 / scale) {
+        if (Math.hypot(x, y) <= MARK.moon) put(mx + x, my + y, "0");
+      }
     }
+  };
+  // On the far half of its orbit the moon passes behind the core; in front, over it.
+  if (mz < 0) {
+    drawMoon();
+    drawCore();
+  } else {
+    drawCore();
+    drawMoon();
   }
   return grid.map((row) => row.join("").replace(/\s+$/, "")).join("\n");
 }

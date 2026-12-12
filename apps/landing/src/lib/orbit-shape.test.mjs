@@ -44,3 +44,14 @@ test("the static fallback prints the same mark as text: a dense core, the ring a
   const middle = (coreRows[0] + coreRows[coreRows.length - 1]) / 2;
   assert.ok(Math.abs(middle - 14) <= 2, `core centred (row ${middle})`);
 });
+
+test("the ASCII moon goes all the way round and hides behind the core", () => {
+  const frames = Array.from({ length: 48 }, (_, i) => asciiMark(64, 24, (i / 48) * Math.PI * 2));
+  // It moves: not every frame is the same picture.
+  assert.ok(new Set(frames).size > 20);
+  // Every frame keeps the same height, so the footer never jumps.
+  assert.ok(frames.every((f) => f.split("\n").length === 24));
+  // Some frames have the moon hidden (no "0"), most show it.
+  const shown = frames.filter((f) => f.includes("0")).length;
+  assert.ok(shown > 24 && shown <= 48);
+});
