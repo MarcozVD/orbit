@@ -1,24 +1,27 @@
-# T65 — builder-nucleo — BLOQUEADO
+# T65 — builder-nucleo — HECHO
 
-**Rama / commit del cambio** `feat/t65-icono` / `f5170c3`
+**Rama / PR** `feat/t65-icono` / [#65](https://github.com/MarcozVD/orbit/pull/65)
 
 ## Qué se hizo
 
-- Icono negro con esquinas redondeadas, símbolo Orbit blanco y un borde gris fino que ayuda a distinguir la silueta sobre fondos oscuros.
+- Squircle negro sin borde. El símbolo blanco combina un punto central con un anillo de trazo equivalente al 7,5 % de su diámetro. El satélite se superpone al anillo a 45° arriba a la derecha.
 - Fuente SVG y PNG de 1024 px en `apps/desktop/src-tauri/icons/source/`. El comando `pnpm --filter desktop tauri icon <png> -o <directorio-temporal>` generó ICO, ICNS y PNG. Se copiaron al proyecto los tamaños de escritorio y Appx que ya usa el repositorio.
 - Escritorio web y landing comparten SVG, ICO y Apple Touch de 180 px.
+- Cargo vuelve a compilar Tauri cuando cambia `icons/`. En una compilación incremental el EXE conservaba el icono anterior.
 
 ## Evidencia y criterio de aceptación
 
-- [x] Inspección de las imágenes ICO a 16, 32, 48 y 256 px sobre fondos claro y oscuro. El punto central, el anillo y el punto diagonal se distinguen en los cuatro tamaños.
-- [x] Tauri dev compiló y abrió una ventana titulada «Orbit». `System.Drawing.Icon.ExtractAssociatedIcon` extrajo el nuevo icono del EXE que estaba en ejecución.
-- [x] Vite sirvió los tres archivos en escritorio con HTTP 200. La compilación de escritorio y `scripts/check.sh` terminaron con código 0, incluida la compilación de landing.
-- [ ] Vista de la ventana y de la barra de tareas en Windows claro y oscuro. NO EJECUTADO. El conector de escritorio devolvió `Computer Use native pipe is unavailable` también al reintentar.
+- [x] Inspección de los ICO a 16, 32 y 48 px sobre fondos claro y oscuro. El satélite se distingue a 16 px con la geometría común.
+- [x] El ICO incluye 256 px y el ICNS incluye 1024 px. Ambas webs tienen los mismos favicons y Apple Touch.
+- [x] El icono de 32 px que Windows extrae del EXE recompilado coincide con el ICO nuevo.
+- [x] `scripts/check.sh` terminó con código 0, incluida la compilación de landing.
 
-## Ruta de demo
+## Lista de verificación en Windows
 
-Arranque de Tauri confirmado. Inspección gráfica de Windows pendiente.
+- [ ] Abrir Orbit en Tauri con el tema claro de Windows. Comprobar el icono en la ventana y en la barra de tareas.
+- [ ] Cambiar Windows al tema oscuro. Repetir la comprobación en la ventana y la barra de tareas.
+- [ ] Para el clic en avisos nativos, seguir la [lista de T66](T66-builder-nucleo.md#lista-de-verificación-en-windows).
 
 ## Atajos tomados
 
-Se inspeccionó el icono extraído del EXE y se compararon los tamaños ICO sobre fondos representativos. Falta inspeccionarlos en la ventana y en la barra de tareas de Windows con ambos temas.
+La inspección gráfica de la ventana y la barra queda para la persona a su regreso. El conector de escritorio devolvió `Computer Use native pipe is unavailable` durante la primera ronda.

@@ -14,7 +14,12 @@ El clic de un aviso inmediato o diferido espera a que Tauri muestre, desminimice
 
 ## Ruta de demo
 
-Los clics nativos de los pasos 4 y 6 están pendientes. Para verificarlos, minimiza Orbit, genera un aviso de vencimiento con propuesta de bloque o una pregunta fuera del horario de silencio y pulsa el banner mientras siga visible. Comprueba que el primer aviso abre la campana y que la pregunta abre Agentes en la tarjeta correspondiente.
+Los clics nativos de los pasos 4 y 6 quedan para la persona a su regreso.
+
+## Lista de verificación en Windows
+
+- [ ] Fuera del horario de silencio, minimizar Orbit y generar un aviso de vencimiento con propuesta de bloque. Pulsar el banner mientras siga visible. Orbit debe restaurarse y abrir la campana con el aviso.
+- [ ] Volver a minimizar Orbit y generar una pregunta de agente. Pulsar el banner mientras siga visible. Orbit debe restaurarse y abrir Agentes en la tarjeta de esa pregunta.
 
 ## Atajos tomados
 
