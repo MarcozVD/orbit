@@ -76,10 +76,29 @@ test("proposals keep writes behind confirmation and refuse cross-profile destina
   const prepared = prepareAgentActions(actions, [{ index: 0 }, { index: 1 }, { index: 2 }], scope);
   assert.equal(writes.length, 0);
   const outcomes = await applyAgentActions(prepared, api, () => new Date(), new AbortController().signal);
-  assert.deepEqual(outcomes.map((entry) => entry.status), ["applied", "failed", "skipped"]);
+  // T56 ("se creó 3 de 4"): each action is independent, so one failure no longer skips the rest.
+  assert.deepEqual(outcomes.map((entry) => entry.status), ["applied", "failed", "applied"]);
   assert.deepEqual(writes.map((entry) => [entry.title, entry.space_id]), [
-    ["Preparar revisión", "only-this-profile"], ["Entregar", "only-this-profile"],
+    ["Preparar revisión", "only-this-profile"], ["Entregar", "only-this-profile"], ["Archivar", "only-this-profile"],
   ]);
+});
+
+test("the pasted-document case: a reminder 41 days ahead fails alone and says why; the other three are created", async () => {
+  const now = () => new Date("2026-12-11T10:00:00-05:00");
+  const actions = [
+    { herramienta: "create_item", argumentos: { title: "Preparar la contestación", space_id: "perfil-activo", due_date: "2026-12-18" } },
+    { herramienta: "create_item", argumentos: { title: "Reunir las pruebas", space_id: "perfil-activo", due_date: "2026-12-16" } },
+    { herramienta: "schedule_block", argumentos: { title: "Audiencia inicial", starts_at: "2027-01-21T09:00:00-05:00", ends_at: "2027-01-21T11:00:00-05:00" } },
+    { herramienta: "schedule_reminder", argumentos: { title: "Recordar la audiencia", at: "2027-01-20T09:00:00-05:00" } },
+  ];
+  const scope = { spaces: [{ id: "space:procesos" }], projects: [], ruleIds: [] };
+  const writes = [];
+  const api = { async createItem(payload) { writes.push(payload.title); return { id: `i${writes.length}`, title: payload.title }; } };
+  const prepared = prepareAgentActions(actions, [0, 1, 2, 3].map((index) => ({ index })), scope);
+  const outcomes = await applyAgentActions(prepared, api, now, new AbortController().signal);
+  assert.deepEqual(outcomes.map((o) => o.status), ["applied", "applied", "applied", "failed"]);
+  assert.match(outcomes[3].error, /hasta un mes adelante/);
+  assert.deepEqual(writes, ["Preparar la contestación", "Reunir las pruebas", "Audiencia inicial"]);
 });
 
 test("speech summarizes proposals without reading any model text", () => {

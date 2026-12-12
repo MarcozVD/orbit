@@ -18,6 +18,7 @@ export default defineConfig({
   },
   build: {
     target: "chrome105",
-    sourcemap: true,
+    // Release builds ship no source maps (they would expose the source); `tauri build --debug` keeps them.
+    sourcemap: Boolean(process.env.TAURI_ENV_DEBUG === "true"),
   },
 });

@@ -73,7 +73,10 @@ export function prepareAgentActions(
   });
 }
 
-/** Called by the explicit confirm action only. A partial write is reported and never replayed. */
+/**
+ * Called by the explicit confirm action only. Each action is independent, so one failure does not
+ * skip the rest (T56: "se creó 3 de 4"); what was applied is reported and never replayed.
+ */
 export async function applyAgentActions(
   actions: ReturnType<typeof prepareAgentActions>,
   api: AssistantApi,
@@ -81,9 +84,8 @@ export async function applyAgentActions(
   signal: AbortSignal,
 ): Promise<AgentActionOutcome[]> {
   const outcomes: AgentActionOutcome[] = [];
-  let stopped = false;
   for (const { index, tool, args, space } of actions) {
-    if (signal.aborted || stopped) {
+    if (signal.aborted) {
       outcomes.push({ index, status: "skipped" });
       continue;
     }
@@ -92,7 +94,6 @@ export async function applyAgentActions(
       const result = await tool.run(args, { api, artifacts, now, confirmed: true });
       outcomes.push({ index, status: "applied", result });
     } catch (error) {
-      stopped = true;
       outcomes.push({ index, status: "failed", error: error instanceof Error ? error.message : "Falló la acción." });
     }
   }

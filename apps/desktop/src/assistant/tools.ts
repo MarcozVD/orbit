@@ -9,6 +9,7 @@
  */
 
 import type { DeadlineRequest } from "@orbit/shared";
+import { reminderWindowProblem } from "./reminder-window.ts";
 import { z } from "zod";
 
 import type { AssistantApi, CreateItemPayload } from "./api.ts";
@@ -327,13 +328,8 @@ const scheduleReminder: AssistantTool = {
     const at = args.at
       ? new Date(args.at)
       : new Date(now.getTime() + (args.in_minutes ?? 0) * 60_000);
-    const delay = at.getTime() - now.getTime();
-    if (!Number.isFinite(delay) || delay < 30_000) {
-      throw new Error("Esa hora ya pasó o es demasiado pronto. Dime otra.");
-    }
-    if (delay > 31 * 24 * 60 * 60_000) {
-      throw new Error("Puedo programar recordatorios hasta un mes adelante.");
-    }
+    const problem = reminderWindowProblem(at, now);
+    if (problem) throw new Error(problem);
     const startsAt = args.at ?? formatLocalTimestamp(at);
     const spaceId = await reminderSpace(context);
 
