@@ -593,6 +593,13 @@ fn parse_answer(agent: Agent, answer: &Answer) -> Result<Value, GuardError> {
         if reply.is_empty() {
             return Err(GuardError::InvalidJson);
         }
+        // The prompt asks for plain text, but a model sometimes answers `{"respuesta": "..."}`;
+        // unwrap that instead of showing braces to the person.
+        if let Ok(value) = guards::extract_json(reply) {
+            if let Some(text) = value.get("respuesta").and_then(Value::as_str) {
+                return Ok(json!({ "respuesta": text }));
+            }
+        }
         return Ok(json!({ "respuesta": reply }));
     }
     if agent == Agent::Planificador && !answer.tool_calls.is_empty() {
@@ -1024,6 +1031,25 @@ mod tests {
         .await
         .expect("chat");
         assert_eq!(outcome.reply, "Claro, te ayudo con eso.");
+    }
+
+    #[tokio::test]
+    async fn the_conversador_reply_is_unwrapped_when_the_model_answers_json() {
+        let provider = ScriptedProvider::new(vec![Ok(answer(
+            "{\"respuesta\": \"La reposición es un recurso ordinario.\"}",
+        ))]);
+        let state = state_with(provider, test_config());
+        let outcome = run_chat(
+            state,
+            principal("user-1", "free"),
+            ChatRequest {
+                profile: "abogado".into(),
+                message: "¿Qué es una reposición?".into(),
+            },
+        )
+        .await
+        .expect("chat");
+        assert_eq!(outcome.reply, "La reposición es un recurso ordinario.");
     }
 
     #[tokio::test]
