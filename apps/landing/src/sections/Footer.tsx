@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { asciiMark, rng } from "../lib/orbit-shape.ts";
+import { REPO_URL } from "../lib/base.ts";
 import { gsap, MEDIA, ScrollTrigger } from "../lib/motion.ts";
 
 const SYSTEMS = ["Windows", "macOS", "Linux"] as const;
@@ -139,6 +140,9 @@ export function Footer() {
               </li>
             ))}
           </ul>
+          <a data-foot-fade href={REPO_URL} target="_blank" rel="noreferrer" className="btn btn-light mt-8">
+            Ver el proyecto en GitHub
+          </a>
         </div>
         <pre ref={mark} aria-hidden="true" className="ascii justify-self-center will-change-transform text-[clamp(9px,1.15vw,17px)] text-frost/85">
           {lines.map((line, i) => (

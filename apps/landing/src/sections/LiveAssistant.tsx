@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { asset } from "../lib/base.ts";
 import { gsap, MEDIA } from "../lib/motion.ts";
 
 const POINTS = [
@@ -98,7 +99,7 @@ export function LiveAssistant() {
         <div data-live-window className="shot relative overflow-hidden border border-line bg-night">
           <iframe
             ref={frame}
-            src="/demo-asistente.html"
+            src={asset("demo-asistente.html")}
             title="Ejemplo del asistente de Orbit: una conversación por voz, simulada"
             loading="lazy"
             className={`block h-[min(680px,82svh)] w-full transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`}

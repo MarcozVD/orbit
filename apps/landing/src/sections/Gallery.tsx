@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { asset } from "../lib/base.ts";
 import { gsap, MEDIA } from "../lib/motion.ts";
 
 interface Shot {
@@ -10,14 +11,14 @@ interface Shot {
 /** Real window captures at 100 % zoom (QA pass T64), in two rows that drift apart as you scroll. */
 const ROWS: Shot[][] = [
   [
-    { src: "/app/inicio-hablar.webp", title: "Inicio, hablando con el asistente", alt: "Inicio de Orbit con el resumen de vencimientos y el asistente en modo voz, con el orbe grande." },
-    { src: "/app/agentes-oscuro.webp", title: "Tus agentes", alt: "Página Agentes: conversador, lector, sintetizador, clasificador y planificador, cada uno con su estado." },
-    { src: "/app/configuracion-oscuro.webp", title: "Tu tema, tu acento, tu horario de avisos", alt: "Configuración: tema, color de acento, tipografía, tamaño de la app, horas de silencio y nombre." },
+    { src: asset("/app/inicio-hablar.webp"), title: "Inicio, hablando con el asistente", alt: "Inicio de Orbit con el resumen de vencimientos y el asistente en modo voz, con el orbe grande." },
+    { src: asset("/app/agentes-oscuro.webp"), title: "Tus agentes", alt: "Página Agentes: conversador, lector, sintetizador, clasificador y planificador, cada uno con su estado." },
+    { src: asset("/app/configuracion-oscuro.webp"), title: "Tu tema, tu acento, tu horario de avisos", alt: "Configuración: tema, color de acento, tipografía, tamaño de la app, horas de silencio y nombre." },
   ],
   [
-    { src: "/app/calendario-estudiante.webp", title: "Calendario de una estudiante", alt: "Calendario del perfil Estudiante de ingeniería de sistemas con talleres, entregas y parciales." },
-    { src: "/app/inicio-claro.webp", title: "Inicio en modo claro", alt: "Inicio de Orbit en modo claro con la caja del asistente y la gráfica de hechos y vencimientos." },
-    { src: "/app/inicio-oscuro.webp", title: "Inicio en modo oscuro", alt: "Inicio de Orbit en modo oscuro." },
+    { src: asset("/app/calendario-estudiante.webp"), title: "Calendario de una estudiante", alt: "Calendario del perfil Estudiante de ingeniería de sistemas con talleres, entregas y parciales." },
+    { src: asset("/app/inicio-claro.webp"), title: "Inicio en modo claro", alt: "Inicio de Orbit en modo claro con la caja del asistente y la gráfica de hechos y vencimientos." },
+    { src: asset("/app/inicio-oscuro.webp"), title: "Inicio en modo oscuro", alt: "Inicio de Orbit en modo oscuro." },
   ],
 ];
 
