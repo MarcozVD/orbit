@@ -25,7 +25,9 @@ export function Kiosk({ onOpenItem }: { onOpenItem?: (id: string) => void }) {
       const selection = window.getSelection()?.toString() ?? "";
       const itemId = el?.closest("[data-item-id]")?.getAttribute("data-item-id") ?? null;
       const target: ContextTarget = { editable, hasSelection: editable ? (el as HTMLInputElement).selectionStart !== (el as HTMLInputElement).selectionEnd : selection.length > 0, itemId };
-      setMenu({ x: e.clientX, y: e.clientY, actions: contextActions(target), target: el, itemId });
+      const actions = contextActions(target);
+      // Nothing to offer (buttons, panels): no menu, like a desktop app (T77).
+      setMenu(actions.length ? { x: e.clientX, y: e.clientY, actions, target: el, itemId } : null);
     };
     const onKey = (e: KeyboardEvent) => {
       if (isBrowserShortcut(e)) e.preventDefault();

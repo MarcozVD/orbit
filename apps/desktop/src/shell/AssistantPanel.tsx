@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Keyboard, Mic, Paperclip, Sparkles, Square, Trash2, X } from "lucide-react";
-import { Button, ThinkingOrb, cn } from "@orbit/ui";
+import { Button, ThinkingOrb, cn, nativeField } from "@orbit/ui";
 import { assistantText } from "../assistant/messages.ts";
 import { ASSISTANT_OPEN_EVENT, useAssistant } from "../components/AssistantHost.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
@@ -398,6 +398,7 @@ export function AssistantConversation({
         className={cn("rounded-card border border-border bg-surface-2 relief-inset focus-within:ring-2 focus-within:ring-ring/40", hero ? "p-3" : "p-2")}
       >
         <textarea
+          {...nativeField}
           ref={textarea}
           value={dictating && mine && recording && assistant.voice.partial ? `${value ? `${value} ` : ""}${assistant.voice.partial}` : value}
           onChange={(e) => {

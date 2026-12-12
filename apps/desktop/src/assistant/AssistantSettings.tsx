@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { Button, useToast } from "@orbit/ui";
+import { Button, nativeField, useToast } from "@orbit/ui";
 import { createClient, ASSISTANT_CONFIG_EVENT, type AssistantConfig, type AssistantConfigInput } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { t } from "../i18n.ts";
@@ -253,10 +253,9 @@ export function AssistantSettings() {
         <label className="flex flex-col gap-1 text-sm sm:col-span-2">
           <span className="text-muted-foreground">{t("settings.assistant.url")}</span>
           <input
+            {...nativeField}
             type="url"
             inputMode="url"
-            spellCheck={false}
-            autoComplete="off"
             value={draft.baseUrl}
             disabled={disabled}
             onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })}
@@ -268,8 +267,7 @@ export function AssistantSettings() {
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-muted-foreground">{t("settings.assistant.model")}</span>
           <input
-            spellCheck={false}
-            autoComplete="off"
+            {...nativeField}
             value={draft.model}
             disabled={disabled}
             onChange={(event) => setDraft({ ...draft, model: event.target.value })}
@@ -280,8 +278,7 @@ export function AssistantSettings() {
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-muted-foreground">{t("settings.assistant.fallback")}</span>
           <input
-            spellCheck={false}
-            autoComplete="off"
+            {...nativeField}
             value={draft.fallbackModel}
             disabled={disabled}
             onChange={(event) => setDraft({ ...draft, fallbackModel: event.target.value })}
@@ -296,6 +293,7 @@ export function AssistantSettings() {
             <label className="flex flex-1 flex-col gap-1">
               <span className="text-xs text-muted-foreground">{t("settings.assistant.limits.requests")}</span>
               <input
+                {...nativeField}
                 type="number"
                 min={1}
                 max={100000}
@@ -308,6 +306,7 @@ export function AssistantSettings() {
             <label className="flex flex-1 flex-col gap-1">
               <span className="text-xs text-muted-foreground">{t("settings.assistant.limits.tokens")}</span>
               <input
+                {...nativeField}
                 type="number"
                 min={256}
                 max={10000000}
@@ -325,9 +324,8 @@ export function AssistantSettings() {
           <span className="text-muted-foreground">{t("settings.assistant.key")}</span>
           <div className="flex flex-wrap items-center gap-2">
             <input
+              {...nativeField}
               type="password"
-              autoComplete="off"
-              spellCheck={false}
               placeholder={saved.key_hint ?? "••••"}
               value={key}
               disabled={disabled}

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { Command as CommandPrimitive } from "cmdk"
-import { cn } from "@/lib/utils"
+import { cn, nativeField } from "@/lib/utils"
 
 import {
   Dialog,
@@ -79,6 +79,7 @@ function CommandInput({
             "w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
             className
           )}
+          {...nativeField}
           {...props}
         />
         <InputGroupAddon>

@@ -116,3 +116,31 @@ body,
   outline-offset: 1px;
   background-color: var(--brand-soft) !important;
 }
+
+/*
+ * T77: a desktop app, not a web page. The app's chrome (buttons, tabs, menus, labels, navigation)
+ * is not selectable and has no tap highlight; images are not dragged; a mouse click leaves no
+ * browser-style focus ring (the keyboard ring stays). Messages and documents keep text selection.
+ */
+button,
+[role="button"],
+[role="tab"],
+[role="menuitem"],
+[role="option"],
+label,
+nav {
+  -webkit-user-select: none;
+  user-select: none;
+}
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+img {
+  -webkit-user-drag: none;
+}
+a {
+  text-decoration: none;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}

@@ -62,8 +62,9 @@ test("browser shortcuts are blocked, the app's and editing keys are not", () => 
 });
 
 test("the own context menu offers what fits the target", () => {
-  assert.deepEqual(contextActions({ editable: false, hasSelection: false, itemId: null }).map((a) => a.id), ["selectAll"]);
-  assert.deepEqual(contextActions({ editable: false, hasSelection: true, itemId: null }).map((a) => a.id), ["copy", "selectAll"]);
+  // T77: the app's chrome gets no menu; selected text outside fields only offers Copiar.
+  assert.deepEqual(contextActions({ editable: false, hasSelection: false, itemId: null }).map((a) => a.id), []);
+  assert.deepEqual(contextActions({ editable: false, hasSelection: true, itemId: null }).map((a) => a.id), ["copy"]);
   assert.deepEqual(contextActions({ editable: true, hasSelection: true, itemId: null }).map((a) => a.id), ["cut", "copy", "paste", "selectAll"]);
   assert.deepEqual(contextActions({ editable: true, hasSelection: false, itemId: null }).map((a) => a.id), ["paste", "selectAll"]);
   assert.equal(contextActions({ editable: false, hasSelection: false, itemId: "i1" })[0].id, "openItem");

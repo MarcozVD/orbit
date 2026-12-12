@@ -1,5 +1,6 @@
 //! Orbit desktop shell and in-process API.
 mod agents;
+mod webview;
 
 use std::path::Path;
 
@@ -150,6 +151,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
+                webview::harden(&window);
                 if let Err(error) = window.set_zoom(DEFAULT_APP_ZOOM) {
                     eprintln!("orbit-desktop: could not set the default zoom: {error}");
                 }
