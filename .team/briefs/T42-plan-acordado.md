@@ -32,3 +32,20 @@ Transversal: skeletons en toda carga; aparición al hacer scroll; transiciones e
 - **Q20** El bloque Chat de Hoy es el asistente en línea (caja, voz, respuestas), misma conversación que el panel; en Hoy no abre el panel.
 - **Q21** Inicio gira alrededor de la caja del asistente: caja grande arriba con saludo y plantillas por oficio; respuesta y pasos debajo de la caja (misma conversación del panel); KPI, gráfica, Recientes y proyectos debajo.
 - Visual sin consulta (mío): Agenda centrada, Mes con el mismo marco que Agenda; Sobre mí sin marcas «+»; Configuración compacta sin huecos.
+
+## Añadido 3 (T50, 2026-12-11 18:20)
+
+Respuestas de la persona a Q22–Q31: "q23 implementa las 2 y yo elijo cuál es mejor después de verlas; q25 sí así, también mira la lógica entre que se escribe, habla y el micro, a veces se bloquean cuando se usan entre sí; q26 como se va a eliminar la parte de chat en Hoy, que en ese apartado vaya el detalle y que el semáforo salga abajo del plan de día; q30 y también zoom de la app; resto ok".
+
+- Q22 conversación se conserva por perfil; botón «Borrar historial de este perfil» con confirmación.
+- Q23 dos variantes conmutables en Inicio: (a) la respuesta abre el panel lateral; (b) tarjeta flotante de alto fijo bajo la caja. La persona elige tras verlas.
+- Q24 Inicio: caja (2/3) + 5 tarjetas a la derecha; debajo Hechos, Vencimientos, Recientes; proyectos al final.
+- Q25 modo Hablar sin caja: orbe + subtítulos, Detener / Escribir; TTS local. Revisar bloqueos entre escribir, dictar y hablar.
+- Q26 Hoy: el bloque Chat se quita; en su sitio va Detalle; el semáforo va debajo del plan del día; clic en tarea no salta abajo.
+- Q27 Nuevo espacio (nombre, icono, tipo Kanban/Lista) como Borrador etiquetado hasta el contrato.
+- Q28 vistas Tabla y Cronograma en «Añadir vista»; sugeridas por oficio.
+- Q29 aviso «también con el asistente» + brillo; 1 vez por tipo y sesión, ≥10 min entre avisos, «No volver a mostrar».
+- Q30 Apariencia: tema claro/oscuro/sistema, acento (6), tipografía, tamaño de texto y zoom de la app; Configuración a todo el ancho.
+- Q31 Sobre mí y Cuenta con cabecera de perfil y dos columnas.
+- Sin preguntar: Chat fuera de Hoy, modal de flujo centrado con desenfoque, sin destello de bordes al cambiar tema, Tab/Enter con foco visible, Borrar en el detalle.
+- 12-11 · Q23 decidida por la persona tras probar: la respuesta se ve en el **panel lateral**; se retira la tarjeta bajo la caja. Pedido extra: con el asistente abierto, Detalle baja debajo de las 3 columnas a lo ancho; máximo 5 tarjetas por columna.

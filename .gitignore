@@ -73,3 +73,5 @@ GEMINI.md
 *.bak-*
 *.jsonl
 *.tmp
+
+.vercel
