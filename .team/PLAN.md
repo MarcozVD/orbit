@@ -81,6 +81,8 @@ Si un bloque termina antes: extras en este orden (suman al video): T15 voz de sa
 | T43 | Conectar tu propio LLM (BYO) (D64) | builder-conexiones | feat/t43-byo-llm | T41 | 150 min | — | ⏳ |
 | T44 | Módulos y motores propios por oficio (D64) | builder-nucleo | feat/t44-trade-engines | R2 | 240 min | 2, 5 | ⏳ |
 | T45 | Menú por perfil y vistas añadibles (D64), dentro de T42 | builder-app | feat/t42-frontend-refactor | T42 | — | 2 | ⏳ 13:00 |
+| T48 | Nube de cuentas y planes Gratis/Pro/Equipos lista para Vercel (apps/cloud; D69) | builder-nucleo | feat/t48-cloud | — | 300 min | P2 | ⏸ en pausa hasta que empiece la landing (D71) |
+| T49 | Todo funcional: guardar, voz, asistente, controles muertos (D70) | builder-nucleo (2.ª instancia) | feat/t49-funcional | — | 240 min | P2 si toca claves/micrófono | 🔨 en curso |
 | R2 | Investigación: módulos y menú por perfil (D64) | investigador | — | — | 90 min | — | 🔄 |
 | T29 | Recorrido completo de la demo (pasos 2–6) en escritorio sobre main | qa-demo | — | #27, #30 | 90 min | 2–6 | 🔄 |
 | R1 | Investigación: módulos característicos por carrera | investigador | — | — | 120 min | — | 🔄 |

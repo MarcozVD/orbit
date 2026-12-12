@@ -532,11 +532,11 @@ Relevo del integrador tras agotarse la cuota DeepSeek `:free` (C16). QA relevada
 
 ### Preguntas abiertas
 
-- ¿QA pasa la ruta sobre `main 94533af` (o el líder firma `check.sh` + `T29` como suficiente)?
-- CI Linux rojo por `the_config_round_trips_and_never_carries_the_key` (sin llavero en el runner): ¿HUECO aceptado o se abstrae el almacén de secretos?
+- ¿QA pasa la ruta sobre `main` (hoy `0ff5dec`, código idéntico a `94533af`)? ¿O el líder firma `check.sh` + `T29` como suficiente?
+- CI Linux: **causa cerrada y registrada como C22** en `CONOCIDOS.md` (llavero ausente en el runner → `LlmError::Keychain` → 500 en `crates/llm/tests/router.rs:334`; pasa en Windows). Por D29 no bloquea. Tapón pendiente: `#[cfg_attr(not(windows), ignore)]` o almacén de secretos abstraído, en un PR `fix/` de quien toque `llm`.
 
 ### Limpieza
 
-- Borradas: ramas locales `feat/t41-dictate-talk`, `feat/t44-trade-engines`, `feat/t40-shadcn-motion`, `fix/t47-demo-steps`, `integr/queue`, restos `feat/t33-views`, `feat/t35-agents-flows`, `fix/t37-token-budget`; worktree `orbit-wt/integr`; `target/` de `t2-core`, `t4b-app`, `t5-assistant`; copias `%TEMP%\opencode\qa-{r2,t29b,t41,t47}`.
+- Borradas: ramas locales `feat/t41-dictate-talk`, `feat/t44-trade-engines`, `feat/t40-shadcn-motion`, `fix/t47-demo-steps`, `integr/queue`, restos `feat/t33-views`, `feat/t35-agents-flows`, `fix/t37-token-budget`; **ramas remotas** `feat/t40-shadcn-motion`, `feat/t41-dictate-talk`, `feat/t44-trade-engines`, `fix/t47-demo-steps`, `fix/t37-token-budget` (esta última redundante: `git cherry main` sin ningún `+`); worktree `orbit-wt/integr`; `target/` de `t2-core`, `t4b-app`, `t5-assistant`; copias `%TEMP%\opencode\qa-{r2,t29b,t41,t47}`. `git ls-remote --heads origin` → **solo `main`**.
 - Intactos: `target/` del clon principal, `t23-preview` (app viva de la persona, PID 27660 + vite 23720 en 1420), `orbit-wt/qa`, `t1-base`.
 - `git status` del clon principal: solo `.team/`, `LINEAMIENTOS.md`, `README.md`, `docs/`, `agentes/` sin commitear (estado preexistente de otros agentes); **cero cambios míos en código, tipos o `Cargo.lock`**.
