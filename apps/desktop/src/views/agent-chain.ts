@@ -1,0 +1,317 @@
+import type { ItemKind } from "@orbit/shared";
+import type { CreateItem } from "../api/types.ts";
+
+/**
+ * The five agents of Orbit's assistant (T52 agentd, D87) as the person sees them: who each one is, the
+ * state of the chain while a document is read, what they handed to each other and what they propose.
+ * Pure: the store in `components/agent-run.ts` feeds it events and the views draw it.
+ */
+
+export type AgentId = "conversador" | "lector" | "sintetizador" | "clasificador" | "planificador";
+
+export interface AgentInfo {
+  id: AgentId;
+  name: string;
+  /** What the agent does, in plain words (no jargon: H10). */
+  role: string;
+}
+
+export const AGENTS: AgentInfo[] = [
+  { id: "conversador", name: "Conversador", role: "Te escucha, entiende lo que pides y te responde." },
+  { id: "lector", name: "Lector", role: "Lee el documento que pegas y saca fechas, partes y obligaciones." },
+  { id: "sintetizador", name: "Sintetizador", role: "Resume lo importante en pocas líneas." },
+  { id: "clasificador", name: "Clasificador", role: "Decide a qué espacio y a qué asunto pertenece." },
+  { id: "planificador", name: "Planificador", role: "Propone las tareas, fechas y bloques para que tú confirmes." },
+];
+
+/** Agents that are announced but not built (shown as "próximamente"). */
+export const COMING_AGENTS = [
+  { id: "redactor", name: "Redactor", role: "Escribirá borradores de respuestas y memoriales." },
+  { id: "verificador", name: "Verificador", role: "Revisará cada fecha con las reglas antes de crearla." },
+] as const;
+
+/** The agents a document goes through, in order (`POST /v1/run`). The Conversador answers chat. */
+export const DOCUMENT_CHAIN: AgentId[] = ["lector", "sintetizador", "clasificador", "planificador"];
+
+export const agentInfo = (id: string): AgentInfo | undefined => AGENTS.find((a) => a.id === id);
+
+// HUECO: these event shapes mirror `crates/agentd/src/orchestrator.rs` (StepEvent, FinalEvent, Error)
+// by hand because the app has no generated types for agentd yet; T55 (Codex) brings them with
+// `useAgentRun`, and then this block is replaced by the generated import.
+export interface StepEvent {
+  type: "step";
+  step: number;
+  agent: string;
+  status: "running" | "done" | "error";
+  summary: string;
+  model?: string;
+  provider?: string;
+  tokens_in: number;
+  tokens_out: number;
+  ms: number;
+  cached: boolean;
+  error?: string;
+}
+export interface FinalEvent {
+  type: "final";
+  request_id: string;
+  result: unknown;
+  actions: unknown[];
+  tokens_in: number;
+  tokens_out: number;
+  cost_usd: number;
+  cached_steps: number;
+  ms: number;
+}
+export interface ErrorEvent {
+  type: "error";
+  message: string;
+  status: number;
+}
+export type AgentEvent = StepEvent | FinalEvent | ErrorEvent;
+
+export type StepState = "waiting" | "working" | "done" | "error";
+
+export interface ChainStep {
+  agent: AgentId;
+  state: StepState;
+  summary: string | null;
+  model: string | null;
+  tokensIn: number;
+  tokensOut: number;
+  ms: number;
+  cached: boolean;
+}
+
+export type FailureKind = "keys" | "quota" | "offline" | "invalid" | "unknown";
+
+export interface Failure {
+  kind: FailureKind;
+  title: string;
+  body: string;
+  fix: string;
+}
+
+export interface ProposedItem {
+  id: string;
+  kind: ItemKind;
+  title: string;
+  due_date: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+export type RunPhase = "idle" | "running" | "proposal" | "done" | "discarded" | "failed";
+
+export interface ChainRun {
+  phase: RunPhase;
+  steps: ChainStep[];
+  /** Words of the document that was read (the text itself is never kept here). */
+  words: number;
+  proposal: ProposedItem[];
+  /** Actions the planner proposed that the app cannot turn into an item, or that failed validation. */
+  skipped: number;
+  totals: { tokens: number; ms: number } | null;
+  failure: Failure | null;
+  /** The events came from the built-in demonstration, not from the agents service. */
+  simulated: boolean;
+}
+
+export const idleRun = (): ChainRun => ({
+  phase: "idle",
+  steps: [],
+  words: 0,
+  proposal: [],
+  skipped: 0,
+  totals: null,
+  failure: null,
+  simulated: false,
+});
+
+export const countWords = (text: string): number => text.trim().split(/\s+/).filter(Boolean).length;
+
+export function startRun(text: string, simulated: boolean): ChainRun {
+  return {
+    ...idleRun(),
+    phase: "running",
+    simulated,
+    words: countWords(text),
+    steps: DOCUMENT_CHAIN.map((agent) => ({ agent, state: "waiting", summary: null, model: null, tokensIn: 0, tokensOut: 0, ms: 0, cached: false })),
+  };
+}
+
+const MAX_SUMMARY = 240;
+const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
+/** One event from the stream applied to the run. Unknown agents and late events are ignored. */
+export function applyEvent(run: ChainRun, event: AgentEvent): ChainRun {
+  if (run.phase !== "running") return run;
+  if (event.type === "error") return { ...run, phase: "failed", failure: failureFor(event.status, event.message), steps: stopWorking(run.steps) };
+  if (event.type === "final") {
+    const { items, skipped } = proposalFrom(event.actions);
+    return {
+      ...run,
+      phase: items.length ? "proposal" : "done",
+      proposal: items,
+      skipped,
+      totals: { tokens: safeCount(event.tokens_in) + safeCount(event.tokens_out), ms: safeCount(event.ms) },
+      steps: run.steps.map((s) => (s.state === "working" ? { ...s, state: "done" } : s)),
+    };
+  }
+  const index = run.steps.findIndex((s) => s.agent === event.agent);
+  if (index < 0) return run;
+  const steps = run.steps.slice();
+  const state: StepState = event.status === "running" ? "working" : event.status === "done" ? "done" : "error";
+  steps[index] = {
+    ...steps[index],
+    state,
+    summary: event.status === "running" ? steps[index].summary : clip(String(event.summary ?? "").trim(), MAX_SUMMARY) || null,
+    model: event.model ? clip(event.model, 60) : steps[index].model,
+    tokensIn: safeCount(event.tokens_in),
+    tokensOut: safeCount(event.tokens_out),
+    ms: safeCount(event.ms),
+    cached: Boolean(event.cached),
+  };
+  if (state === "error") return { ...run, steps, phase: "failed", failure: failureFor(0, event.error ?? event.summary, true) };
+  return { ...run, steps };
+}
+
+const safeCount = (n: unknown): number => (typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.round(n) : 0);
+const stopWorking = (steps: ChainStep[]) => steps.map((s) => (s.state === "working" ? { ...s, state: "error" as const } : s));
+
+/** What the person reads when the chain cannot run: what happened and how to fix it, without jargon. */
+export function failureFor(status: number, message?: string, inStep = false): Failure {
+  const text = (message ?? "").toLowerCase();
+  if (status === 503 || /clave|api[_ ]?key|missing|falta/.test(text))
+    return {
+      kind: "keys",
+      title: "Los agentes aún no están conectados",
+      body: "Orbit no encontró la conexión con el servicio de agentes en este equipo.",
+      fix: "Abre Configuración → Asistente y conecta tu cuenta o tu clave. Mientras tanto puedes crear las tareas a mano.",
+    };
+  if (status === 429 || /cuota|quota|l[ií]mite/.test(text))
+    return {
+      kind: "quota",
+      title: "Se acabó el uso de hoy",
+      body: "Los agentes ya usaron toda la cuota disponible por hoy. No siguen trabajando a escondidas.",
+      fix: "Vuelve a intentarlo mañana o cambia a un plan con más uso en Cuenta. Tus tareas y formularios siguen funcionando.",
+    };
+  if (status === 0 && !inStep)
+    return {
+      kind: "offline",
+      title: "El servicio de agentes está apagado",
+      body: "Orbit no pudo comunicarse con los agentes.",
+      fix: "Revisa tu conexión a internet y vuelve a intentarlo. Si sigue igual, reinicia Orbit.",
+    };
+  if (status >= 400 && status < 500)
+    return {
+      kind: "invalid",
+      title: "No pudimos leer este documento",
+      body: "Puede ser demasiado largo o venir en un formato que los agentes no entienden.",
+      fix: "Pega solo la parte importante (hasta unas 6 000 letras) y vuelve a intentarlo.",
+    };
+  return {
+    kind: "unknown",
+    title: "Los agentes no pudieron terminar",
+    body: "Algo falló mientras leían el documento. No se creó nada.",
+    fix: "Vuelve a intentarlo en un momento.",
+  };
+}
+
+/** Pasted text that looks like a document rather than a request: long, or several lines. */
+export function isDocument(text: string): boolean {
+  const clean = text.trim();
+  if (clean.length >= 280) return true;
+  return clean.split(/\n+/).filter((l) => l.trim()).length >= 4 && clean.length >= 120;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+const KINDS: ItemKind[] = ["task", "event", "deadline", "note", "milestone", "reminder", "time_block"];
+const MAX_ITEMS = 12;
+const MAX_TITLE = 160;
+
+const record = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const text = (v: unknown, max: number): string | null => (typeof v === "string" && v.trim() ? clip(v.trim(), max) : null);
+const date = (v: unknown): string | null => (typeof v === "string" && ISO_DATE.test(v) && !Number.isNaN(Date.parse(v)) ? v : null);
+const instant = (v: unknown): string | null => (typeof v === "string" && ISO_TIME.test(v) && !Number.isNaN(Date.parse(v)) ? v : null);
+
+/**
+ * The planner's actions (`{herramienta, argumentos, titulo}`, the agentd format) turned into items the
+ * person can confirm. Everything is validated here before it can become a write (L4.2): unknown tools,
+ * missing titles and malformed dates are dropped and counted, never guessed.
+ */
+export function proposalFrom(actions: unknown[]): { items: ProposedItem[]; skipped: number } {
+  const items: ProposedItem[] = [];
+  let skipped = 0;
+  for (const raw of Array.isArray(actions) ? actions : []) {
+    const action = record(raw);
+    const args = record(action?.argumentos);
+    const tool = action?.herramienta;
+    const title = text(args?.title, MAX_TITLE) ?? text(action?.titulo, MAX_TITLE);
+    let item: Omit<ProposedItem, "id"> | null = null;
+    if (title && args && tool === "create_item") {
+      const kind = KINDS.includes(args.kind as ItemKind) ? (args.kind as ItemKind) : "task";
+      const due = args.due_date == null ? null : date(args.due_date);
+      if (args.due_date == null || due) item = { kind, title, due_date: due, starts_at: null, ends_at: null };
+    } else if (title && args && tool === "schedule_block") {
+      const starts = instant(args.starts_at);
+      const ends = instant(args.ends_at);
+      if (starts && ends && Date.parse(ends) > Date.parse(starts)) item = { kind: "time_block", title, due_date: null, starts_at: starts, ends_at: ends };
+    } else if (title && args && tool === "schedule_reminder") {
+      const at = instant(args.at);
+      if (at) item = { kind: "reminder", title, due_date: null, starts_at: at, ends_at: null };
+    }
+    if (item && items.length < MAX_ITEMS) items.push({ id: `p${items.length + 1}`, ...item });
+    else skipped += 1;
+  }
+  return { items, skipped };
+}
+
+/** The confirmed proposal as the item the store creates (an assistant write, L8 source). */
+export function toCreateItem(item: ProposedItem, spaceId: string): CreateItem {
+  return {
+    kind: item.kind,
+    title: item.title.trim().slice(0, MAX_TITLE),
+    space_id: spaceId,
+    description: "Propuesto por los agentes a partir de un documento pegado.",
+    status: "todo",
+    project_id: null,
+    assignee: null,
+    starts_at: item.starts_at,
+    ends_at: item.ends_at,
+    due_date: item.due_date,
+    calculation_id: null,
+    estimated_minutes: null,
+    priority: "medium",
+    tags: [],
+    depends_on: [],
+    recurrence: null,
+    source: "assistant",
+  };
+}
+
+/** What each agent received: the previous agent's short summary, never the document (T56). */
+export function handoffTo(run: ChainRun, index: number): string {
+  if (index === 0) return `El documento que pegaste (${run.words} ${run.words === 1 ? "palabra" : "palabras"}). Aquí no se muestra.`;
+  return run.steps[index - 1]?.summary ?? "Todavía nada: espera al agente anterior.";
+}
+
+export const formatMs = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(1).replace(".", ",")} s` : `${ms} ms`);
+export const formatTokens = (n: number): string => n.toLocaleString("es-CO");
+
+export const STATE_LABEL: Record<StepState, string> = {
+  waiting: "En espera",
+  working: "Trabajando",
+  done: "Listo",
+  error: "Con error",
+};
+
+/** A fictitious notice for the demo (the seed's Pérez vs. Gómez case; no real data). */
+export const SAMPLE_DOCUMENT = `JUZGADO TERCERO CIVIL DEL CIRCUITO DE BOGOTÁ (ejemplo ficticio)
+Proceso: Pérez vs. Gómez · Radicado 2026-00123
+Auto del 9 de diciembre de 2026
+
+Se admite la demanda presentada por Ana Pérez contra Luis Gómez. Se ordena notificar al demandado y correrle traslado por el término de diez (10) días hábiles para contestar.
+Se fija audiencia inicial para el 21 de enero de 2027 a las 9:00 a. m.
+Las partes deberán aportar las pruebas documentales que pretendan hacer valer antes de la audiencia.`;

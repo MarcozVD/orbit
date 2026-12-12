@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, Keyboard, Mic, Sparkles, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, FileText, Keyboard, Mic, Sparkles, Square, Trash2, X } from "lucide-react";
 import { Button, ThinkingOrb, cn } from "@orbit/ui";
 import { assistantText } from "../assistant/messages.ts";
 import { ASSISTANT_OPEN_EVENT, useAssistant } from "../components/AssistantHost.tsx";
@@ -8,6 +8,9 @@ import { t } from "../i18n.ts";
 import type { ConversationTurn } from "../lib/conversation.ts";
 import { isComposerSubmit } from "../lib/keyboard.ts";
 import { buildHomeBrief } from "../views/home.ts";
+import { DocumentRunCard } from "../components/AgentChain.tsx";
+import { runDocument, useAgentChain } from "../components/agent-run.ts";
+import { SAMPLE_DOCUMENT, countWords, isDocument } from "../views/agent-chain.ts";
 
 import { claimVoice, ownsVoice, takesTranscript } from "./conversation.ts";
 import { PREFILL_EVENT } from "./nudge.ts";
@@ -178,6 +181,11 @@ export function AssistantConversation({
   const [confirmClear, setConfirmClear] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  // A pasted document is offered to the agents' chain instead of being sent as a chat line (T56).
+  const run = useAgentChain();
+  const [docDismissed, setDocDismissed] = useState(false);
+  const lastDocument = useRef("");
+  const docOffer = !docDismissed && isDocument(value);
 
   const brief = buildHomeBrief({ name: window.localStorage.getItem("orbit.name"), now: new Date(), items, projects, spaces, vocabulary: profile?.vocabulary });
   const suggestions = given ?? brief.suggestions;
@@ -221,6 +229,17 @@ export function AssistantConversation({
     }
     setNotice(null);
     setValue("");
+    if (hero) window.dispatchEvent(new Event(ASSISTANT_OPEN_EVENT));
+  };
+
+  const readDocument = (text: string) => {
+    const clean = text.trim();
+    if (!clean || run.phase === "running") return;
+    lastDocument.current = clean;
+    setValue("");
+    setDocDismissed(false);
+    setNotice(null);
+    void runDocument(clean);
     if (hero) window.dispatchEvent(new Event(ASSISTANT_OPEN_EVENT));
   };
 
@@ -300,10 +319,11 @@ export function AssistantConversation({
 
   // Keep the latest turn in sight inside its own scroll box; the page itself never moves.
   const turnCount = assistant.turns.length + (assistant.active ? 1 : 0);
+  const runProgress = run.steps.filter((s) => s.state === "done").length;
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [turnCount, assistant.steps.length, assistant.answer]);
+  }, [turnCount, assistant.steps.length, assistant.answer, run.phase, runProgress]);
 
   const status = assistant.waiting ?? (assistant.speaking ? "Hablando" : recording ? assistantText.recording : assistant.thinking ? t("assistant.working") : assistant.unavailable ? assistant.unavailable : t("assistant.idle"));
 
@@ -344,6 +364,20 @@ export function AssistantConversation({
       {!assistant.unavailable && assistant.notice ? <p className="text-xs text-muted-foreground">{assistant.notice}</p> : null}
       {assistant.voice.error && (mine || variant === "panel") && !talkView ? <p role="alert" className="text-xs text-danger">{assistant.voice.error}</p> : null}
       {notice ? <p role="status" className="text-xs text-warn">{notice}</p> : null}
+      {docOffer ? (
+        <div className="space-y-2 rounded-card border border-border bg-surface-2 px-2.5 py-2 relief" role="group" aria-label="Documento pegado" data-testid="document-offer">
+          <p className="flex gap-2 text-[12px] leading-snug">
+            <FileText className="mt-px size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+            <span className="min-w-0">Parece un documento ({countWords(value)} palabras). Los agentes pueden leerlo y proponerte qué crear.</span>
+          </p>
+          <span className="flex flex-wrap gap-1 pl-6">
+            <Button type="button" size="xs" onClick={() => readDocument(value)} disabled={run.phase === "running"} data-testid="document-read">
+              <Sparkles /> Leer con los agentes
+            </Button>
+            <Button type="button" size="xs" variant="ghost" onClick={() => setDocDismissed(true)}>Es un mensaje</Button>
+          </span>
+        </div>
+      ) : null}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -354,7 +388,10 @@ export function AssistantConversation({
         <textarea
           ref={textarea}
           value={dictating && mine && recording && assistant.voice.partial ? `${value ? `${value} ` : ""}${assistant.voice.partial}` : value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => {
+            setValue(e.target.value);
+            if (!e.target.value.trim()) setDocDismissed(false);
+          }}
           readOnly={dictating && recording}
           onKeyDown={(e) => {
             if (isComposerSubmit(e.nativeEvent)) {
@@ -483,8 +520,24 @@ export function AssistantConversation({
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{t("assistant.hint")}</p>
             </div>
             {talkView ? null : chips}
+            {talkView ? null : (
+              <button
+                type="button"
+                onClick={() => {
+                  setWriting(true);
+                  setDocDismissed(false);
+                  setValue(SAMPLE_DOCUMENT);
+                  textarea.current?.focus({ preventScroll: true });
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-control border border-dashed border-border px-3 py-2 text-left text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <FileText className="size-3.5 shrink-0" />
+                <span className="min-w-0 flex-1">Pega un documento y los agentes lo leen <span className="text-[11px]">(ejemplo ficticio)</span></span>
+              </button>
+            )}
           </div>
         )}
+        <DocumentRunCard run={run} onRetry={lastDocument.current ? () => readDocument(lastDocument.current) : undefined} />
         {historyTools}
       </div>
       {talkView ? (
