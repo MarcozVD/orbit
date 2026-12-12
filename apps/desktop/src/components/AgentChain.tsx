@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Badge, Button, Input, Skeleton, cn, useToast } from "@orbit/ui";
-import { CalendarClock, Check, ChevronDown, FileText, FolderTree, MessageCircle, PenLine, ScrollText, ShieldCheck, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { Button, Input, Skeleton, cn, useToast } from "@orbit/ui";
+import { CalendarClock, Check, ChevronDown, FileText, FolderTree, PenLine, ScrollText, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { popIn } from "../motion/index.ts";
 import {
-  COMING_AGENTS,
   STATE_LABEL,
   agentInfo,
-  formatMs,
-  formatTokens,
   handoffTo,
+  type AgentId,
   type ChainRun,
   type ChainStep,
   type Failure,
@@ -16,14 +14,11 @@ import {
 } from "../views/agent-chain.ts";
 import type { DocumentRun } from "./agent-run.ts";
 
-export const AGENT_ICONS: Record<string, LucideIcon> = {
-  conversador: MessageCircle,
+const AGENT_ICONS: Partial<Record<AgentId, LucideIcon>> = {
   lector: FileText,
   sintetizador: ScrollText,
   clasificador: FolderTree,
   planificador: CalendarClock,
-  redactor: PenLine,
-  verificador: ShieldCheck,
 };
 
 const STATE_TONE: Record<ChainStep["state"], string> = {
@@ -33,15 +28,6 @@ const STATE_TONE: Record<ChainStep["state"], string> = {
   error: "bg-danger",
 };
 
-/** Label shown on anything that came from the built-in demonstration (H2: visible shortcut). */
-export function SimulatedBadge() {
-  return (
-    <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground" title="Demostración de desarrollo: no se envió nada y no se puede crear nada.">
-      Simulado
-    </Badge>
-  );
-}
-
 /** Appears with a short rise when its text arrives (the person sees the agent's work land, T56). */
 function Arrive({ children, className, watch }: { children: React.ReactNode; className?: string; watch: unknown }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -49,30 +35,22 @@ function Arrive({ children, className, watch }: { children: React.ReactNode; cla
   return <div ref={ref} className={className}>{children}</div>;
 }
 
-function Meta({ step }: { step: ChainStep }) {
-  if (step.state !== "done" && step.state !== "error") return null;
-  const parts = [step.model, step.tokensIn + step.tokensOut ? `${formatTokens(step.tokensIn + step.tokensOut)} tokens` : null, step.ms ? formatMs(step.ms) : null, step.cached ? "de memoria" : null].filter(Boolean);
-  return parts.length ? <p className="mt-1 truncate text-[11px] tabular-nums text-muted-foreground">{parts.join(" · ")}</p> : null;
-}
-
 /** One agent of the chain: state, what it did, and on demand what it received and handed over. */
-function StepRow({ run, step, index, compact }: { run: ChainRun; step: ChainStep; index: number; compact: boolean }) {
+function StepRow({ run, step, index, role }: { run: ChainRun; step: ChainStep; index: number; role?: string }) {
   const [open, setOpen] = useState(false);
   const info = agentInfo(step.agent);
   const Icon = AGENT_ICONS[step.agent] ?? FileText;
   const working = step.state === "working";
   return (
-    <li className={cn("relative rounded-card border bg-surface-2 transition-colors", working ? "border-foreground/30 relief-hover" : "border-border relief", step.state === "waiting" && "opacity-70")} data-state={step.state} data-testid={`chain-step-${step.agent}`}>
+    <li className={cn("relative rounded-control border bg-surface-2 transition-colors", working ? "border-foreground/30" : "border-border")} data-state={step.state} data-testid={`chain-step-${step.agent}`}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         disabled={step.state === "waiting"}
-        className="flex w-full cursor-pointer items-start gap-3 p-3 text-left disabled:cursor-default"
+        className="flex w-full cursor-pointer items-start gap-3 rounded-control p-3 text-left focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
       >
-        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-control border border-border bg-surface", working && "border-foreground/40")} aria-hidden="true">
-          <Icon className="size-4" strokeWidth={1.5} />
-        </span>
+        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="text-[13px] font-medium">{info?.name ?? step.agent}</span>
@@ -89,9 +67,8 @@ function StepRow({ run, step, index, compact }: { run: ChainRun; step: ChainStep
           ) : step.summary ? (
             <Arrive watch={step.summary} className="mt-1 text-[13px] leading-snug text-foreground">{step.summary}</Arrive>
           ) : (
-            <span className={cn("mt-1 block text-[12px] leading-snug text-muted-foreground", compact && "line-clamp-1")}>{info?.role}</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{role ?? info?.role}</span>
           )}
-          <Meta step={step} />
         </span>
         {step.state !== "waiting" ? <ChevronDown className={cn("mt-1 size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" /> : null}
       </button>
@@ -106,10 +83,10 @@ function StepRow({ run, step, index, compact }: { run: ChainRun; step: ChainStep
 }
 
 /** The chain of a document run, top to bottom, with a thin line joining the agents. */
-export function ChainSteps({ run, compact = false }: { run: ChainRun; compact?: boolean }) {
+export function ChainSteps({ run, roles }: { run: ChainRun; roles?: Record<AgentId, string> }) {
   return (
-    <ol className={cn("relative space-y-2", "before:absolute before:bottom-4 before:left-[27px] before:top-4 before:w-px before:bg-border")} aria-label="Cadena de agentes" aria-live="polite">
-      {run.steps.map((step, index) => <StepRow key={step.agent} run={run} step={step} index={index} compact={compact} />)}
+    <ol className="space-y-2" aria-label="Lectura y organización">
+      {run.steps.map((step, index) => <StepRow key={step.agent} run={run} step={step} index={index} role={roles?.[step.agent]} />)}
     </ol>
   );
 }
@@ -156,6 +133,7 @@ export function ProposalCard({ run, doc }: { run: ChainRun; doc: DocumentRun }) 
   const [error, setError] = useState<string | null>(null);
   const picked = items.filter((i) => chosen.has(i.id) && i.title.trim());
   const saving = doc.applying;
+  const dates = new Set(items.flatMap((item) => [item.due_date, item.starts_at?.slice(0, 10)].filter(Boolean))).size;
 
   // The proposal takes the focus when it arrives, so keyboard and screen-reader users land on it.
   useEffect(() => {
@@ -177,7 +155,8 @@ export function ProposalCard({ run, doc }: { run: ChainRun; doc: DocumentRun }) 
     <Arrive watch="proposal" className="rounded-card border border-foreground/20 bg-surface-2 p-3 relief">
       <section ref={card} tabIndex={-1} aria-label="Propuesta de los agentes" data-testid="agent-proposal" className="outline-none">
         {run.outcomeError ? <p role="alert" className="mb-2 text-[12px] leading-snug text-danger">{run.outcomeError}</p> : null}
-        <h3 className="text-[14px] font-semibold">{retry ? (items.length === 1 ? "¿Reintentar este?" : `¿Reintentar estos ${items.length}?`) : `¿Crear ${items.length === 1 ? "esto" : `estos ${items.length}`}?`}</h3>
+        <h3 className="text-[14px] font-semibold">{retry ? (items.length === 1 ? "¿Reintentar este?" : `¿Reintentar estos ${items.length}?`) : `¿Agrego ${items.length === 1 ? "esto" : `estos ${items.length}`}?`}</h3>
+        {dates ? <p className="mt-1 text-[12px] text-muted-foreground">{dates === 1 ? "1 fecha en la propuesta" : `${dates} fechas en la propuesta`}</p> : null}
         {run.simulated ? <p className="mt-1 text-[11px] text-muted-foreground">Ejemplo de desarrollo: no viene de tu documento y no se puede crear.</p> : null}
         <ul className="mt-2.5 space-y-1.5">
           {items.map((item) => (
@@ -233,47 +212,21 @@ export function RunOutcome({ run }: { run: ChainRun }) {
 }
 
 /** The document run inside the assistant: chain, then proposal, outcome or honest failure. */
-export function DocumentRunCard({ doc, onRetry }: { doc: DocumentRun; onRetry?: () => void }) {
+export function DocumentRunCard({ doc }: { doc: DocumentRun }) {
   const { run } = doc;
-  if (run.phase === "idle") return null;
+  if (run.phase === "idle" || run.phase === "running") return null;
+  if (run.phase === "proposal") return <ProposalCard key={`${doc.requestId}-${run.proposal.map((p) => p.id).join()}`} run={run} doc={doc} />;
   return (
     <Arrive watch={run.words} className="space-y-2.5">
       <section className="space-y-2.5" aria-label="Lectura del documento" data-testid="document-run">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[12px] font-medium text-muted-foreground">Leyendo tu documento · {run.words} palabras</p>
-          <div className="flex items-center gap-1">
-            {run.simulated ? <SimulatedBadge /> : null}
-            {run.phase !== "running" && run.phase !== "proposal" ? (
-              <Button size="icon-xs" variant="ghost" aria-label="Cerrar lectura" onClick={doc.reset}><X /></Button>
-            ) : null}
+        {run.phase === "failed" && run.failure ? <FailureNote failure={run.failure} onRetry={() => void doc.retry()} /> : null}
+        {run.phase === "discarded" || run.created > 0 || run.outcomeError ? (
+          <div className="flex items-start justify-between gap-2">
+            <RunOutcome run={run} />
+            <Button size="icon-xs" variant="ghost" aria-label="Cerrar lectura" onClick={doc.reset}><X /></Button>
           </div>
-        </div>
-        <ChainSteps run={run} compact />
-        {run.phase === "failed" && run.failure ? <FailureNote failure={run.failure} onRetry={onRetry} /> : null}
-        {run.phase === "proposal" ? <ProposalCard key={run.proposal.map((p) => p.id).join()} run={run} doc={doc} /> : null}
-        <RunOutcome run={run} />
+        ) : null}
       </section>
     </Arrive>
   );
 }
-
-/** The two announced agents, quiet. */
-export function ComingAgents() {
-  return (
-    <ul className="grid gap-2 @lg:grid-cols-2" aria-label="Próximamente">
-      {COMING_AGENTS.map((a) => {
-        const Icon = AGENT_ICONS[a.id];
-        return (
-          <li key={a.id} className="flex items-start gap-3 rounded-card border border-dashed border-border p-3 text-muted-foreground">
-            <Icon className="mt-0.5 size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span className="min-w-0">
-              <span className="flex items-center gap-2 text-[13px] font-medium">{a.name}<span className="text-[11px] font-normal">Próximamente</span></span>
-              <span className="mt-0.5 block text-[12px] leading-snug">{a.role}</span>
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-

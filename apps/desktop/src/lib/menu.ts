@@ -16,12 +16,12 @@ export const MENU_CATALOG: readonly MenuView[] = ["home", "today", "inbox", "cal
 const ALL: MenuView[] = [...MENU_CATALOG];
 const PLAIN: MenuView[] = ["home", "today", "inbox", "calendar"];
 
-/** Default menu per kind of profile. The demo trades (lawyer, student) keep Agents and Flows (DEMO step 6). */
+/** Default menu per kind of profile. A person's saved menu still takes precedence. */
 export const DEFAULT_MENU: Record<string, MenuView[]> = {
   lawyer: ALL,
   student: ALL,
   developer: ["home", "today", "agents", "workflows", "inbox", "calendar"],
-  accountant: [...PLAIN, "workflows"],
+  accountant: [...PLAIN, "workflows", "agents"],
   personal: PLAIN,
   custom: PLAIN,
 };
@@ -32,7 +32,7 @@ const isView = (v: unknown): v is MenuView => typeof v === "string" && (MENU_CAT
 
 /** The menu of a profile: the saved one if valid, else the default of its kind. `home` always first. */
 export function loadMenu(store: KeyValueStore, profileId: string, kind: string): MenuView[] {
-  let views: MenuView[] = DEFAULT_MENU[kind] ?? PLAIN;
+  let views: MenuView[] = profileId === "profile:doctor" ? [...PLAIN, "agents"] : DEFAULT_MENU[kind] ?? PLAIN;
   const raw = store.getItem(key(profileId));
   if (raw) {
     try {

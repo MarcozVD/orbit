@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { t } from "../i18n.ts";
 import { noticeFor, type NoticeText } from "../notify/mapping.ts";
 import { focusWindow, shouldNotifyDesktop, showDesktopNotice, windowState } from "../notify/desktop.ts";
 import { notify, useNoticePosition } from "../notify/notify.tsx";
-import { addPendingNotice } from "../notify/pending.ts";
+import { addPendingNotice, resetPendingNotices, resetWorkflowOffers } from "../notify/pending.ts";
+import { inActiveScope, noticeSpaceId } from "../notify/profileScope.ts";
 import { cardMessage, deferredNotices, desktopAction, isQuietHour } from "../notify/quiet.ts";
 import { currentQuietHours, loadQuietHours } from "../notify/quietSettings.ts";
 import { useOrbitEvents } from "../notify/useOrbitEvents.ts";
@@ -40,7 +41,7 @@ const text = (value: unknown): string | undefined =>
  * window (T22). The in-app notice keeps its own path; a toast tap focuses the app and opens the
  * module that holds the thing.
  */
-async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date()): Promise<void> {
+async function maybeDesktop(event: OrbitEvent, open: Open, canShow: () => boolean, now: Date = new Date()): Promise<void> {
   const payload = record(event.payload) ?? {};
   let title = t("notice.sent");
   let body = "";
@@ -62,9 +63,10 @@ async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date(
   }
   if (!body) return;
 
-  const notice = { key, title, body, target };
+  const notice = { key, title, body, target, spaceId: noticeSpaceId(event) };
   const quiet = isQuietHour(now, currentQuietHours());
   const inFront = !quiet ? !shouldNotifyDesktop(await windowState()) : false;
+  if (!canShow()) return;
   const decision = desktopAction({
     kind: event.name === "notice.sent" ? "notice" : "question",
     quiet,
@@ -84,7 +86,9 @@ async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date(
     key,
     title,
     body,
+    canShow,
     onOpen: () => {
+      if (!canShow()) return;
       void focusWindow();
       openTarget(target, open);
     },
@@ -92,10 +96,24 @@ async function maybeDesktop(event: OrbitEvent, open: Open, now: Date = new Date(
 }
 
 /** Feeds bus events to the notifications, using the boxes of the section on screen as "what the person is looking at". */
-export function NoticeBridge({ boardRef, navigate, section }: { boardRef: { current: ViewHandle | null }; navigate: Open; section: string }) {
+export function NoticeBridge({ boardRef, navigate, section, profileId, activeSpaceIds }: {
+  boardRef: { current: ViewHandle | null }; navigate: Open; section: string;
+  profileId: string | null; activeSpaceIds: ReadonlySet<string> | null;
+}) {
   const open = navigate;
   const position = useNoticePosition();
+  const scope = useRef({ profileId, activeSpaceIds });
+  useLayoutEffect(() => {
+    if (scope.current.profileId !== profileId) {
+      resetPendingNotices();
+      resetWorkflowOffers();
+      notify.clear();
+    }
+    scope.current = { profileId, activeSpaceIds };
+  }, [activeSpaceIds, profileId]);
   useOrbitEvents((event) => {
+    const canShow = () => inActiveScope(event, scope.current.activeSpaceIds);
+    if (!canShow()) return;
     const navs = viewingKeys(boardRef.current?.params() ?? []);
     if (section === "agents") navs.push("agents");
     const notice = noticeFor(event, { navs }, COPY);
@@ -115,7 +133,7 @@ export function NoticeBridge({ boardRef, navigate, section }: { boardRef: { curr
     }
 
     if (event.name === "notice.sent" || event.name === "question.received" || event.name === "question.created") {
-      void maybeDesktop(event, open);
+      void maybeDesktop(event, open, canShow);
     }
   });
 
@@ -125,11 +143,14 @@ export function NoticeBridge({ boardRef, navigate, section }: { boardRef: { curr
     const timer = window.setInterval(() => {
       const now = new Date();
       for (const notice of deferredNotices.due(now, isQuietHour(now, currentQuietHours()))) {
+        const canShow = () => !notice.spaceId || scope.current.activeSpaceIds === null || scope.current.activeSpaceIds.has(notice.spaceId);
         void showDesktopNotice({
           key: notice.key,
           title: notice.title,
           body: notice.body,
+          canShow,
           onOpen: () => {
+            if (!canShow()) return;
             void focusWindow();
             openTarget(notice.target, open);
           },

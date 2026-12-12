@@ -41,7 +41,8 @@ test("events without a space are never hidden", () => {
   assert.equal(inActiveScope(question, student), true);
 });
 
-test("no profile context or an empty profile shows everything", () => {
+test("a profile whose spaces are still loading only shows unscoped events", () => {
   assert.equal(inActiveScope(deadline("space:procesos"), null), true);
-  assert.equal(inActiveScope(deadline("space:procesos"), new Set()), true);
+  assert.equal(inActiveScope(deadline("space:procesos"), new Set()), false);
+  assert.equal(inActiveScope(event("question.received", {}), new Set()), true);
 });

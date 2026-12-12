@@ -349,7 +349,7 @@ export const es = {
   "assistant.title": "Asistente",
   "assistant.idle": "Listo para ayudarte",
   "assistant.working": "Trabajando…",
-  "assistant.hint": "Habla o escribe; tú confirmas lo que se hace.",
+  "assistant.hint": "Haz una pregunta o pega algo para revisar. Tú confirmas qué se agrega.",
   "assistant.templates": "Plantillas",
   "assistant.templateHint": "Llena la caja; la completas y envías tú.",
   "home.ask": "¿Qué hacemos hoy?",

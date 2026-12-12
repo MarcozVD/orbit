@@ -31,6 +31,7 @@ export interface DeferredDesktopNotice {
   body: string;
   /** Notice target, opened when the person taps the catch-up toast. */
   target: string;
+  spaceId?: string | null;
 }
 
 export interface DeferredNotices {

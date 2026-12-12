@@ -8,7 +8,7 @@ import type { OrbitEvent } from "../api/types.ts";
  * (`payload.notice.payload.space_id`); this module decides whether an event belongs to the active
  * profile's spaces. Events without a space (agent questions, run status) are never hidden here.
  *
- * Pure on purpose: the wiring that reads the active profile lives in the app shell (Opus list).
+ * The app shell supplies the active profile's spaces.
  */
 
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -36,14 +36,13 @@ export function noticeSpaceId(event: OrbitEvent): string | null {
 
 /**
  * True when the event may be shown for the active profile. A `null` scope means the app has no
- * profile context (browser demo, first run) and everything is shown; an empty set is treated the
- * same way, so a profile without spaces never hides every notice.
+ * profile context (first run). An empty set still scopes notices while profile spaces load.
  */
 export function inActiveScope(
   event: OrbitEvent,
   activeSpaceIds: ReadonlySet<string> | null,
 ): boolean {
-  if (!activeSpaceIds || activeSpaceIds.size === 0) return true;
+  if (!activeSpaceIds) return true;
   const space = noticeSpaceId(event);
   return space === null || activeSpaceIds.has(space);
 }

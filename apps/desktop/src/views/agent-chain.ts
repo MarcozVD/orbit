@@ -1,5 +1,6 @@
-import type { ItemKind } from "@orbit/shared";
+import type { ItemKind, ProfileKind, ProfileVocabulary } from "@orbit/shared";
 import { reminderWindowProblem } from "../assistant/reminder-window.ts";
+import { pluralize } from "../lib/vocabulary.ts";
 
 /**
  * The five agents of Orbit's assistant (T52 agentd, D87) as the person sees them: who each one is, the
@@ -24,16 +25,24 @@ export const AGENTS: AgentInfo[] = [
   { id: "planificador", name: "Planificador", role: "Propone las tareas, fechas y bloques para que tú confirmes." },
 ];
 
-/** Agents that are announced but not built (shown as "próximamente"). */
-export const COMING_AGENTS = [
-  { id: "redactor", name: "Redactor", role: "Escribirá borradores de respuestas y memoriales." },
-  { id: "verificador", name: "Verificador", role: "Revisará cada fecha con las reglas antes de crearla." },
-] as const;
-
 /** The agents a document goes through, in order (`POST /v1/run`). The Conversador answers chat. */
 export const DOCUMENT_CHAIN: AgentId[] = ["lector", "sintetizador", "clasificador", "planificador"];
 
 export const agentInfo = (id: string): AgentInfo | undefined => AGENTS.find((a) => a.id === id);
+
+export function usesDevelopmentAgents(kind: ProfileKind): boolean {
+  return kind === "developer";
+}
+
+export function agentRoles(vocabulary: ProfileVocabulary): Record<AgentId, string> {
+  return {
+    conversador: "Responde preguntas y te ayuda en tu espacio de trabajo.",
+    lector: `Lee lo que compartes y encuentra fechas y datos sobre tus ${pluralize(vocabulary.project)}.`,
+    sintetizador: "Resume lo importante en pocas líneas.",
+    clasificador: "Organiza lo que encuentra por asunto y por espacio.",
+    planificador: `Te propone ${pluralize(vocabulary.item)} y ${pluralize(vocabulary.event)} para que los revises.`,
+  };
+}
 
 // The stream shapes of agentd (T52). The real events arrive already validated by T55's client
 // (`lib/agent-client.ts`, zod); these structural types let the pure chain take them and the DEV demo.
@@ -287,12 +296,6 @@ export function outcomeNote(items: ProposedItem[], outcomes: AgentSnapshot["outc
   return `Creé ${created} de ${created + failed.length}: ${why}.`;
 }
 
-/** Pasted text that looks like a document rather than a request: long, or several lines. */
-export function isDocument(text: string): boolean {
-  const clean = text.trim();
-  if (clean.length >= 280) return true;
-  return clean.split(/\n+/).filter((l) => l.trim()).length >= 4 && clean.length >= 120;
-}
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
@@ -343,8 +346,6 @@ export function handoffTo(run: ChainRun, index: number): string {
   return run.steps[index - 1]?.summary ?? "Todavía nada: espera al agente anterior.";
 }
 
-export const formatMs = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(1).replace(".", ",")} s` : `${ms} ms`);
-export const formatTokens = (n: number): string => n.toLocaleString("es-CO");
 
 export const STATE_LABEL: Record<StepState, string> = {
   waiting: "En espera",
