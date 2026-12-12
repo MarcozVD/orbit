@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from "react";
 import { type ChainRun, applyEvent, chainFrom, countWords, failureFor, idleRun, startRun } from "../views/agent-chain.ts";
-import { type DemoScenario, demoScenario, simulatedEvents } from "../views/agent-demo.ts";
+import type { DemoScenario } from "../views/agent-demo.ts";
 import { useAssistant } from "./AssistantHost.tsx";
 
 /**
  * The document run as the views see it (T56), shared by the assistant panel and the Agents page.
  * The real chain is T55's (`useAssistantConversation().agent`: agentd stream, proposal, confirmation
- * through `prepareAgentActions`). A scripted demonstration exists **only in development builds**
- * and only when `orbit.agents.demo` is set; it can never write (P2 of #55).
+ * through `prepareAgentActions`). A scripted demonstration exists **only in development builds**:
+ * it is loaded with a dynamic `import()` behind `import.meta.env.DEV`, so a production bundle does
+ * not contain it at all (integrator gate of #55), and it can never write (P2 of #55).
  */
 
 interface Local {
@@ -36,10 +37,10 @@ const useLocal = () =>
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-async function playDemo(text: string, scenario: DemoScenario): Promise<void> {
+async function playDemo(text: string, scenario: DemoScenario, events: (scenario: DemoScenario, now: Date) => ReturnType<typeof import("../views/agent-demo.ts").simulatedEvents>): Promise<void> {
   const mine = ++token;
   set({ demo: startRun(text, true) });
-  for (const [delay, event] of simulatedEvents(scenario, new Date())) {
+  for (const [delay, event] of events(scenario, new Date())) {
     await wait(delay);
     if (mine !== token) return;
     set({ demo: applyEvent(local.demo, event) });
@@ -77,10 +78,14 @@ export function useDocumentRun(): DocumentRun {
   const read = async (text: string): Promise<boolean> => {
     const clean = text.trim();
     if (!clean) return false;
-    const scenario = demoScenario();
-    if (scenario) {
-      void playDemo(clean, scenario);
-      return true;
+    // Vite replaces `import.meta.env.DEV` with `false` in production, which drops this branch and the chunk.
+    if (import.meta.env.DEV) {
+      const demo = await import("../views/agent-demo.ts");
+      const scenario = demo.demoScenario(true);
+      if (scenario) {
+        void playDemo(clean, scenario, demo.simulatedEvents);
+        return true;
+      }
     }
     set({ words: countWords(clean), discarded: false, blocked: false, demo: idleRun() });
     if (!agent) {

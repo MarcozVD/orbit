@@ -13,7 +13,7 @@ export const assistantText = {
   transcribing: "Transcribiendo…",
   stop: "Detener",
   retry: "Reintentar",
-  empty: "Aún no hay nada. Pídele algo al asistente, por ejemplo: «me notificaron un auto en el proceso Pérez, tengo tres días».",
+  empty: "Aún no hay nada. Pídele algo al asistente, por ejemplo: «me notificaron un auto en el proceso López, tengo tres días».",
   thinking: "Pensando…",
   voiceUnsupported: "Este entorno no permite grabar audio. Escribe tu pedido.",
   micDenied: "No se pudo usar el micrófono. Revisa los permisos.",

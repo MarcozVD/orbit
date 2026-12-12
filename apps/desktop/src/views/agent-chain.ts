@@ -353,11 +353,14 @@ export const STATE_LABEL: Record<StepState, string> = {
   error: "Con error",
 };
 
-/** A fictitious notice for the demo (the seed's Pérez vs. Gómez case; no real data). */
-export const SAMPLE_DOCUMENT = `JUZGADO TERCERO CIVIL DEL CIRCUITO DE BOGOTÁ (ejemplo ficticio)
-Proceso: Pérez vs. Gómez · Radicado 2026-00123
-Auto del 9 de diciembre de 2026
+/**
+ * A fictitious notice to try the chain with (the seed's López vs. Rivas case; no real data). It is a
+ * sample *input*: it goes through the real agents like any pasted text, nothing is pre-answered.
+ */
+export const SAMPLE_DOCUMENT = `JUZGADO SEGUNDO CIVIL DEL CIRCUITO (ejemplo ficticio)
+Proceso: López vs. Rivas · Radicado 2026-00456
+Auto del 10 de diciembre de 2026
 
-Se admite la demanda presentada por Ana Pérez contra Luis Gómez. Se ordena notificar al demandado y correrle traslado por el término de diez (10) días hábiles para contestar.
-Se fija audiencia inicial para el 21 de enero de 2027 a las 9:00 a. m.
+Se admite la demanda presentada por Carlos López contra Marta Rivas. Se ordena notificar a la demandada y correrle traslado por el término de diez (10) días hábiles para contestar.
+Se fija audiencia inicial para el 14 de enero de 2027 a las 9:00 a. m.
 Las partes deberán aportar las pruebas documentales que pretendan hacer valer antes de la audiencia.`;

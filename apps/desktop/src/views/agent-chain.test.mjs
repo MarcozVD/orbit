@@ -165,3 +165,26 @@ test("a reminder that cannot be scheduled is flagged before confirming (and star
   assert.equal(items[1].problem, null);
   assert.match(items[2].problem, /ya pasó/);
 });
+
+test("the development demo is never imported statically, so a production bundle cannot contain it (gate of #55)", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const src = new URL("../", import.meta.url);
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = new URL(entry.name + (entry.isDirectory() ? "/" : ""), dir);
+      if (entry.isDirectory()) walk(path);
+      else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.includes("agent-demo")) files.push(path);
+    }
+  };
+  walk(src);
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    assert.doesNotMatch(text, /^import(?!\s+type)[^;]*agent-demo/m, `${file.pathname} imports the demo statically`);
+    // Comments are dropped by the minifier (and there are no source maps in release); code is what ships.
+    const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+    assert.doesNotMatch(code, /orbit\.agents\.demo|Pérez|Perez/, `${file.pathname} carries demo data`);
+  }
+  const run = readFileSync(new URL("../components/agent-run.ts", import.meta.url), "utf8");
+  assert.match(run, /if \(import\.meta\.env\.DEV\) \{\s*const demo = await import\("\.\.\/views\/agent-demo\.ts"\)/);
+});
