@@ -30,8 +30,12 @@ export interface AssistantArtifacts {
   projectId?: string;
   spaceId?: string;
   itemId?: string;
+  /** Title of the item the run wrote, so its notice can name it (T66). */
+  itemTitle?: string;
   blockId?: string;
   reminderId?: string;
+  /** When the reminder of the run fires (`YYYY-MM-DDTHH:MM:SS±HH:MM`), to say it honestly (T66). */
+  reminderAt?: string;
   calculation?: DeadlineResult;
   calculationId?: string;
   /** Items written in this run, so a repeated tool call does not duplicate them (H97). */

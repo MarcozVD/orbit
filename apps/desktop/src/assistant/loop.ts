@@ -8,8 +8,9 @@
  */
 
 import type { AssistantApi } from "./api.ts";
+import { honestReply } from "./honesty.ts";
 import { buildSystemPrompt } from "./prompts.ts";
-import { formatLocalDate, formatLocalTime } from "./tools.ts";
+import { ensureDeadlineReminder, formatLocalDate, formatLocalTime } from "./tools.ts";
 import type { AssistantTool, ToolContext } from "./tools.ts";
 import type { WorkflowStore } from "./workflows/store.ts";
 import type {
@@ -155,7 +156,19 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
 
     const calls = message.tool_calls ?? [];
     if (calls.length === 0) {
-      const answer = (message.content ?? "").trim();
+      // T66: the legal notice is scheduled even when the model forgot schedule_reminder, and the
+      // answer may only confirm what the tools did («lo notifiqué» becomes the real reminder day).
+      const reminder = await ensureDeadlineReminder(context);
+      if (reminder) {
+        emit({
+          tool: "schedule_reminder",
+          label: "Programando el recordatorio",
+          input: null,
+          result: reminder.spoken,
+          status: "ok",
+        });
+      }
+      const answer = honestReply((message.content ?? "").trim(), artifacts);
       emit({ tool: null, label: "Listo", input: null, result: answer, status: "ok" });
       return { answer, steps, artifacts };
     }
