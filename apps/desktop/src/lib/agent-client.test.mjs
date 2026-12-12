@@ -101,7 +101,7 @@ test("the pasted-document case: a reminder 41 days ahead fails alone and says wh
   assert.deepEqual(writes, ["Preparar la contestación", "Reunir las pruebas", "Audiencia inicial"]);
 });
 
-test("speech summarizes proposals without reading any model text", () => {
-  assert.match(spokenReply("answered", {}, 2, "Incluye el caso de María Pérez."), /Preparé 2 propuestas\. ¿Quieres agregarlas\?/);
+test("speech reads the proposals' answer and then asks (D98)", () => {
+  assert.equal(spokenReply("answered", {}, 2, "Incluye el caso de María Pérez."), "Incluye el caso de María Pérez. ¿Quieres agregarlas?");
   assert.match(spokenReply("failed", {}, 2), /No pude/);
 });

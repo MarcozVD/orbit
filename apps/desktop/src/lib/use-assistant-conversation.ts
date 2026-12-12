@@ -301,9 +301,10 @@ export function useAssistantConversation(options: ConversationOptions) {
     const outcome = status === "done" ? "answered" : "failed";
     const reply = outcome === "answered" ? answer : "No pude completar la solicitud.";
     if (!finish(active, outcome, reply) || active.source !== "talk") return;
-    const spoken = active.document ? "Ya revisé el documento. Puedes ver el resumen en pantalla." : reply;
+    // D98: the voice reads the real answer; for a document, the summary the assistant wrote.
+    const spoken = outcome === "answered" ? answer : (error ?? "");
     playback.speak(outcome, spoken, artifacts, agentSelected ? agent.result?.actions.length : undefined);
-  }, [active, agent.result, agentSelected, answer, artifacts, finish, playback.speak, profileId, settled, status]);
+  }, [active, agent.result, agentSelected, answer, artifacts, error, finish, playback.speak, profileId, settled, status]);
 
   const cancel = useCallback(() => {
     captureProfile.current = null;
