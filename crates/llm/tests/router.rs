@@ -315,9 +315,11 @@ async fn the_config_round_trips_and_never_carries_the_key() {
         .expect("valid test token")
         .with_config_path(path.clone());
 
+    // Keep the host unchanged. Switching hosts deletes the previous provider's key, which
+    // would touch the real OS keychain during this configuration round-trip test.
     let payload = json!({
         "kind": "openai",
-        "base_url": "http://127.0.0.1:11434/v1",
+        "base_url": "https://api.groq.com/v1",
         "model": "qwen3",
         "fallback_model": "qwen3-small",
         "requests_per_minute": 60,
@@ -346,7 +348,7 @@ async fn the_config_round_trips_and_never_carries_the_key() {
         .await
         .expect("response");
     let current = json_body(response).await;
-    assert_eq!(current["base_url"], json!("http://127.0.0.1:11434/v1"));
+    assert_eq!(current["base_url"], json!("https://api.groq.com/v1"));
     assert_eq!(current["fallback_model"], json!("qwen3-small"));
     assert!(current.get("key").is_none());
 
