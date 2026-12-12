@@ -21,6 +21,7 @@ pub mod config;
 pub mod guards;
 pub mod http;
 pub mod limits;
+pub mod local;
 pub mod observability;
 pub mod orchestrator;
 pub mod router;

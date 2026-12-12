@@ -6,11 +6,11 @@
 
 use std::path::PathBuf;
 
-use agentd::{config::Config, http, state::AppState};
+use agentd::{config::Config, http, local, state::AppState};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() -> Result<(), local::LocalError> {
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
@@ -18,7 +18,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .json()
         .init();
 
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args().skip(1).peekable();
+    let is_local = args.next_if(|arg| arg == "--local").is_some();
+    if is_local {
+        let directory = local::config_directory().ok_or("No se encontró la carpeta de usuario.")?;
+        let config = match (args.next(), args.next(), args.next()) {
+            (None, None, None) => local::configuration(&directory)?,
+            (Some(flag), Some(path), None) if flag == "--config" => {
+                Config::load(&PathBuf::from(path)).map_err(|_| "Revisa agentd.local.toml.")?
+            }
+            _ => return Err("uso: agentd --local [--config agentd.local.toml]".into()),
+        };
+        let secret = std::env::var("AGENTD_LOCAL_SECRET")
+            .map_err(|_| "Falta AGENTD_LOCAL_SECRET para ejecutar agentd por separado.")?;
+        let (listener, router, _) = local::prepare(config, &directory, &secret).await?;
+        tracing::info!(bind = %listener.local_addr()?, "agentd local listening");
+        axum::serve(listener, router)
+            .with_graceful_shutdown(shutdown_signal())
+            .await?;
+        return Ok(());
+    }
+
     let path = match (args.next(), args.next(), args.next()) {
         (None, None, None) => {
             PathBuf::from(std::env::var("AGENTD_CONFIG").unwrap_or_else(|_| "agentd.toml".into()))
@@ -31,6 +51,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let config = Config::load(&path)?;
+    if config.auth.alg.eq_ignore_ascii_case("HS256") {
+        return Err("HS256 requiere --local y escucha solo en 127.0.0.1.".into());
+    }
     // Compose publishes the port on host loopback and overrides the bind inside the container.
     let bind = std::env::var("AGENTD_BIND").unwrap_or_else(|_| config.bind.clone());
     let state = AppState::build(config)?;

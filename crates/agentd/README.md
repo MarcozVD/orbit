@@ -1,8 +1,7 @@
 # agentd — servicio de agentes de Orbit
 
-Servicio Rust (axum) diseñado para recibir peticiones de la app de escritorio desde el servidor
-Linux de la persona (D77–D81). **Las claves de los modelos viven solo en el servidor**, en variables
-de entorno.
+Servicio Rust (axum) con [arranque local en Orbit de escritorio](#uso-local-con-orbit-de-escritorio-t55)
+y modo servidor Linux (D77–D81). Las credenciales se leen en Rust y permanecen fuera del WebView.
 
 ## Qué hace
 
@@ -17,7 +16,7 @@ de entorno.
 - **Propone, no ejecuta:** el Planificador devuelve `acciones`; el servidor no toca los datos de
   la persona.
 
-## Arranque rápido (local, sin claves)
+## Ensayar el modo servidor en loopback (RS256, sin claves de modelo)
 
 ```bash
 # 1. Pruebas con proveedor simulado (sin red, sin claves)
@@ -194,3 +193,59 @@ positivos de entrada y salida en todos los modelos.
 - RAG: solo el documento de la petición y `rules/<perfil>.json`; no hay índice persistente.
 - La app aún no consume este servicio (otra rama); el contrato SSE de arriba es el acordado.
 - El build y el humo de Docker con Caddy quedan para T53. P2 se repite antes de desplegar.
+## Uso local con Orbit de escritorio (T55)
+
+Orbit de escritorio arranca `agentd` dentro del mismo proceso. Escucha en un puerto dinámico
+de `127.0.0.1` y termina al cerrar Orbit. La app guarda `agentd.token` en sus datos locales
+con permisos del usuario. El WebView pide tokens firmados que duran dos minutos y conserva
+el secreto de firma fuera de JavaScript.
+
+### Configurar los modelos
+
+1. Cierra Orbit. Abre `%USERPROFILE%\.config\orbit` en Windows o `~/.config/orbit` en macOS/Linux.
+   Crea la carpeta si falta.
+2. Usa el llavero de Configuración de Orbit o crea ahí `agentd.env`. Escribe una entrada por
+   línea, sin comillas, de las que tengas. Se aceptan comentarios en líneas que empiezan por `#`.
+   Guarda el archivo fuera del checkout y limita su lectura a tu usuario.
+
+   ```dotenv
+   TOKENHARBOR_API_KEY=
+   TOKENROUTER_API_KEY=
+   GROQ_API_KEY=
+   ```
+
+   Una credencial basta para cubrir los niveles del plantel predeterminado. Los cinco agentes
+   conservan funciones distintas si comparten modelo. El llavero de proveedores compatibles
+   se usa solo cuando Configuración apunta al endpoint de Tokenharbor o TokenRouter. Para
+   transcribir con Whisper, configura Groq en el asistente. La clave de Groq puede venir del
+   llavero o de `agentd.env`. Hablar usa el micrófono y una voz española instalada en el sistema.
+3. Reinicia Orbit. Para personalizar niveles o reglas, copia [agentd.local.toml](agentd.local.toml)
+   a la misma carpeta y edita esa copia. Los niveles personalizados respetan los destinos
+   configurados y las credenciales se limitan a sus endpoints conocidos.
+
+En el plantel local, Rápido, Medio y Largo usan DeepSeek de pago en Tokenharbor
+(`deepseek-v4.1-flash-1017`) con respaldo DeepSeek Free en TokenRouter
+(`deepseek/deepseek-v4.1-flash-1017-free`). Fuerte usa Groq
+(`openai/gpt-oss-120b`) con respaldo Tokenharbor.
+
+La coordinación y la aplicación de propuestas ocurren en el equipo. El texto de la petición
+viaja al proveedor de modelo configurado. La app avisa antes de enviarlo. El servicio propone
+acciones y la app las valida y aplica después de que la persona confirme.
+
+### Ejecutar el binario aparte
+
+`cargo run -p agentd -- --local` usa el mismo archivo de credenciales y escucha por defecto
+en `127.0.0.1:8787`. Defina `AGENTD_LOCAL_SECRET` en la sesión con un secreto aleatorio de
+al menos 32 bytes. Puede indicar otra plantilla con `--local --config <archivo>`. Para llamar
+al binario por HTTP, el cliente debe firmar con ese secreto y los claims
+`sub=orbit-desktop`, `plan=free`, `iss=orbit-local`, `aud=agentd-local`, `iat` y `exp`
+en segundos. Tauri administra su propio servicio y secreto. El binario separado se usa para
+pruebas o clientes locales.
+
+Con `Accept: text/event-stream`, `POST /v1/chat` emite la misma forma `step`/ `final`/
+`error` de `POST /v1/run`. El cliente JSON de chat sigue disponible. Para recorrer los cinco
+agentes por `/v1/run`, envía `profile`, `document` e `instruction`; la solicitud histórica de
+solo documento conserva cuatro pasos.
+
+Los tokens locales HS256 sirven únicamente en la instancia local explícita. El arranque
+de producción usa RS256 y su contrato de identidad existente.

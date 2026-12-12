@@ -108,6 +108,7 @@ impl ChainError {
             ChainError::Disconnected => 499,
             ChainError::Model(error) => match error {
                 RouterError::NoModel(_) => 503,
+                RouterError::ProviderQuota => 429,
                 RouterError::Limit(error) => error.status(),
                 RouterError::TooLong { .. } | RouterError::OutputBudget(_) => 422,
                 RouterError::AllFailed { .. } | RouterError::BadResponse => 502,
@@ -125,6 +126,9 @@ pub struct RunRequest {
     pub document: Option<String>,
     #[serde(default)]
     pub text: Option<String>,
+    /// When present, Conversador interprets the request before handing it to the document agents.
+    #[serde(default)]
+    pub instruction: Option<String>,
 }
 
 /// `POST /v1/chat`: one message for the Conversador.
@@ -146,6 +150,8 @@ pub struct ChatOutcome {
     pub tokens_in: u64,
     pub tokens_out: u64,
     pub cached: bool,
+    #[serde(skip)]
+    pub(crate) cost_usd: f64,
 }
 
 /// The profile name is a path segment when rules are loaded, so it is restricted to a safe shape.
@@ -171,6 +177,7 @@ pub fn normalize_profile(profile: &str) -> Result<String, GuardError> {
 struct Prepared {
     profile: String,
     text: String,
+    instruction: Option<String>,
 }
 
 impl RunRequest {
@@ -191,7 +198,16 @@ impl RunRequest {
             }
         };
         let text = guards::prepare_input(raw, guards.max_input_chars)?;
-        Ok(Prepared { profile, text })
+        let instruction = self
+            .instruction
+            .as_deref()
+            .map(|instruction| guards::prepare_input(instruction, 500))
+            .transpose()?;
+        Ok(Prepared {
+            profile,
+            text,
+            instruction,
+        })
     }
 }
 
@@ -207,8 +223,8 @@ pub(crate) fn check_run(
     Ok(state.concurrency.admit(&principal.sub)?)
 }
 
-// At most two events for each of the four steps, plus the final result or error.
-pub(crate) const RUN_EVENT_CAPACITY: usize = 9;
+// At most two events for each of the five steps, plus the final result or error.
+pub(crate) const RUN_EVENT_CAPACITY: usize = 11;
 
 /// Runs the chain and streams events. The final event is the last thing sent; on failure an
 /// `error` event is sent instead.
@@ -273,11 +289,32 @@ async fn run_chain_inner(
         cost_usd: 0.0,
     };
 
+    let intent = if let Some(instruction) = &prepared.instruction {
+        let outcome = runner
+            .step(
+                Agent::Conversador,
+                json!({
+                    "perfil": prepared.profile,
+                    "hoy": today,
+                    "delegar_documento": true,
+                    "mensaje": guards::wrap_document(instruction),
+                }),
+                false,
+            )
+            .await?;
+        outcome
+            .get("respuesta")
+            .and_then(Value::as_str)
+            .map(guards::wrap_document)
+    } else {
+        None
+    };
     let document = guards::wrap_document(&prepared.text);
     let input = json!({
         "perfil": prepared.profile,
         "hoy": today,
         "documento": document,
+        "encargo": intent,
         "reglas": rules,
         "vocabulario": vocabulary,
     });
@@ -305,16 +342,46 @@ async fn run_chain_inner(
         "hoy": today,
         "sintesis": sintesis,
         "clasificacion": clasificacion,
+        "encargo": intent,
+        "destino_local": prepared.instruction.as_ref().map(|_| "perfil-activo"),
         "reglas": rules,
         "vocabulario": vocabulary,
     });
-    let plan_output = runner.step(Agent::Planificador, input, true).await?;
-
+    let mut plan_output = runner.step(Agent::Planificador, input, true).await?;
     let actions = plan_output
         .get("acciones")
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
+    if prepared.instruction.is_some() {
+        if let Some(result) = plan_output.as_object_mut() {
+            result.insert("clasificacion".into(), clasificacion);
+            // The model can describe its suggested tool calls in the past tense. The desktop
+            // response reflects actual state and gets the explanation from the document summary.
+            let summary = sintesis
+                .get("resumen")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim();
+            let status = match actions.len() {
+                0 => "Terminé de revisar el documento.".to_string(),
+                1 => "Preparé una propuesta. Revísala y confirma para aplicarla.".to_string(),
+                count => {
+                    format!("Preparé {count} propuestas. Revísalas y confirma para aplicarlas.")
+                }
+            };
+            result.insert(
+                "respuesta".into(),
+                Value::String(
+                    [summary, &status]
+                        .into_iter()
+                        .filter(|line| !line.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n\n"),
+                ),
+            );
+        }
+    }
     Ok(FinalEvent {
         request_id: request_id.to_string(),
         result: plan_output,
@@ -333,12 +400,24 @@ pub async fn run_chat(
     principal: crate::auth::Principal,
     request: ChatRequest,
 ) -> Result<ChatOutcome, ChainError> {
+    run_chat_with_events(state, principal, request, None).await
+}
+
+pub(crate) async fn run_chat_with_events(
+    state: Arc<AppState>,
+    principal: crate::auth::Principal,
+    request: ChatRequest,
+    events: Option<&mpsc::Sender<Event>>,
+) -> Result<ChatOutcome, ChainError> {
     let plan = state.quotas.plan(&principal.plan)?;
     let _admission = state.concurrency.admit(&principal.sub)?;
     let deadline = Duration::from_secs(state.config.guards.total_timeout_seconds);
-    tokio::time::timeout(deadline, run_chat_inner(&state, &principal, &plan, request))
-        .await
-        .unwrap_or(Err(ChainError::Timeout))
+    tokio::time::timeout(
+        deadline,
+        run_chat_inner(&state, &principal, &plan, request, events),
+    )
+    .await
+    .unwrap_or(Err(ChainError::Timeout))
 }
 
 async fn run_chat_inner(
@@ -346,6 +425,7 @@ async fn run_chat_inner(
     principal: &crate::auth::Principal,
     plan: &Plan,
     request: ChatRequest,
+    events: Option<&mpsc::Sender<Event>>,
 ) -> Result<ChatOutcome, ChainError> {
     let profile = normalize_profile(&request.profile)?;
     let text = guards::prepare_input(&request.message, state.config.guards.max_input_chars)?;
@@ -356,7 +436,7 @@ async fn run_chat_inner(
         plan,
         request_id: &request_id,
         profile: &profile,
-        events: None,
+        events,
         step_index: 0,
         calls: 0,
         cached_steps: 0,
@@ -383,6 +463,7 @@ async fn run_chat_inner(
         tokens_in: runner.tokens_in,
         tokens_out: runner.tokens_out,
         cached: runner.cached_steps > 0,
+        cost_usd: runner.cost_usd,
     })
 }
 
@@ -717,9 +798,10 @@ fn summarize(agent: Agent, value: &Value) -> String {
     };
     match agent {
         Agent::Lector => format!(
-            "{} hechos, {} fechas, {} citas",
+            "{} hechos, {} fechas, {} partes, {} citas",
             list("hechos"),
             list("fechas"),
+            list("partes"),
             list("citas")
         ),
         Agent::Sintetizador => format!(
@@ -752,15 +834,20 @@ fn summarize(agent: Agent, value: &Value) -> String {
 /// so the file name cannot escape the directory. A missing file is simply no rules.
 fn load_rules(state: &AppState, profile: &str) -> Option<String> {
     let directory = state.config.rules_dir.as_ref()?;
-    let path = directory.join(format!("{profile}.json"));
-    match std::fs::read_to_string(&path) {
-        Ok(text) if text.len() <= 32_768 => Some(text),
-        Ok(_) => {
-            tracing::warn!(%profile, "rules file is too large; ignored");
-            None
-        }
-        Err(_) => None,
+    let mut paths = vec![directory.join(format!("{profile}.json"))];
+    if state.config.auth.issuer.as_deref() == Some(crate::local::ISSUER)
+        && matches!(profile, "lawyer" | "abogado")
+    {
+        paths.push(directory.join("co/lawyer/terms.json"));
     }
+    for path in paths {
+        match std::fs::read_to_string(&path) {
+            Ok(text) if text.len() <= 32_768 => return Some(text),
+            Ok(_) => tracing::warn!(%profile, "rules file is too large; ignored"),
+            Err(_) => {}
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -841,6 +928,7 @@ mod tests {
 
     fn request(document: &str) -> RunRequest {
         RunRequest {
+            instruction: None,
             profile: "abogado".into(),
             document: Some(document.into()),
             text: None,
