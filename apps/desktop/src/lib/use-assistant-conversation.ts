@@ -53,6 +53,8 @@ export function useAssistantConversation(options: ConversationOptions) {
   const captureProfile = useRef<string | null>(null);
   const agent = useAgentRun();
   const [agentSelected, setAgentSelected] = useState(false);
+  const [documentRun, setDocumentRun] = useState<{ profileId: string; words: number; discarded: boolean } | null>(null);
+  const failedDocument = useRef<Extract<AgentRequest, { kind: "document" }> | null>(null);
   const [routing, setRouting] = useState<AssistantRoutingNotice | null>(null);
   const pendingIntent = useRef<PendingIntent | null>(null);
   const attachment = useRef<symbol | null>(null);
@@ -134,9 +136,16 @@ export function useAssistantConversation(options: ConversationOptions) {
     };
     turn.current = current;
     setActive(current);
+    failedDocument.current = null;
+    if (request?.kind === "document") {
+      setDocumentRun({ profileId, words: request.document.split(/\s+/).length, discarded: false });
+    } else {
+      setDocumentRun(null);
+    }
     try {
       if (request) {
         const result = await agent.run(request);
+        if (turn.current === current && !result && request.kind === "document") failedDocument.current = request;
         if (turn.current === current && result && result.actions.length > 0) {
           appliedIndexes.current = [];
           pendingProposal.current = { profileId, result };
@@ -172,6 +181,24 @@ export function useAssistantConversation(options: ConversationOptions) {
       ...(task ? { instruction: task } : {}),
     });
   }, [canSubmit, notice, options.profileKind, submitTurn]);
+
+  const retryDocument = useCallback(() => {
+    const request = failedDocument.current;
+    return request ? runDocument(request.document, request.instruction) : Promise.resolve(false);
+  }, [runDocument]);
+
+  const discardDocument = useCallback(() => {
+    discard();
+    setDocumentRun((current) => current?.profileId === profileId ? { ...current, discarded: true } : current);
+  }, [discard, profileId]);
+
+  const resetDocument = useCallback(() => {
+    if (turn.current?.document || application.current) return;
+    discard();
+    failedDocument.current = null;
+    setDocumentRun(null);
+    agent.reset();
+  }, [agent.reset, discard]);
 
   const chatAgent = useCallback((message: string, source: TurnSource = "text") =>
     submitTurn(message, source, { kind: "chat", profile: options.profileKind ?? "personal", message }),
@@ -281,6 +308,7 @@ export function useAssistantConversation(options: ConversationOptions) {
   const cancel = useCallback(() => {
     captureProfile.current = null;
     attachment.current = null;
+    failedDocument.current = null;
     clearRouting();
     voice.cancel();
     playback.cancel();
@@ -298,6 +326,7 @@ export function useAssistantConversation(options: ConversationOptions) {
     cancel();
     run.reset();
     agent.reset();
+    setDocumentRun(null);
     setAgentSelected(false);
     setActionOutcomes([]);
     history.current = mergeConversation(readConversation(storage, profileId), history.current);
@@ -330,6 +359,7 @@ export function useAssistantConversation(options: ConversationOptions) {
     cancel();
     run.reset();
     agent.reset();
+    setDocumentRun(null);
     setAgentSelected(false);
     setActionOutcomes([]);
     try {
@@ -369,7 +399,11 @@ export function useAssistantConversation(options: ConversationOptions) {
     speaking: playback.speaking,
     speechError: playback.error,
     persistenceError,
-    agent: { ...agent, runDocument, chatAgent, documentProgress, proposal, confirm: confirmAgentActions, discard, applying, actionOutcomes },
+    agent: {
+      ...agent, runDocument, chatAgent, documentProgress, proposal, confirm: confirmAgentActions, discard, applying, actionOutcomes,
+      documentRun: documentRun?.profileId === profileId ? documentRun : null,
+      retryDocument, discardDocument, resetDocument,
+    },
     voice: { ...voice, start, cancel, transcript: voice.transcript?.mode === "dictate" ? voice.transcript : null },
   };
 }

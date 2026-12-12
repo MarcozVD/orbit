@@ -1,7 +1,9 @@
 /** T56: the five agents' chain, the proposal from the planner and the honest failures. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, chainFrom, failureFor, failureFromMessage, outcomeNote, handoffTo, isDocument, proposalFrom, SAMPLE_DOCUMENT, startRun } from "./agent-chain.ts";
+import { readFileSync } from "node:fs";
+import { classifyAssistantIntent } from "../lib/assistant-intent.ts";
+import { agentRoles, applyEvent, chainFrom, failureFor, failureFromMessage, outcomeNote, handoffTo, proposalFrom, SAMPLE_DOCUMENT, startRun, usesDevelopmentAgents } from "./agent-chain.ts";
 import { demoScenario, simulatedEvents } from "./agent-demo.ts";
 
 const play = (scenario) => simulatedEvents(scenario, new Date(2026, 11, 11)).reduce((run, [, event]) => applyEvent(run, event), startRun(SAMPLE_DOCUMENT, true));
@@ -69,10 +71,23 @@ test("the planner's actions are validated before they can become items (L4.2)", 
   assert.equal(many.items.length, 12);
 });
 
-test("long or multi-line pasted text is a document; a short request is not", () => {
-  assert.ok(isDocument(SAMPLE_DOCUMENT));
-  assert.ok(!isDocument("audiencia el martes a las 9"));
-  assert.ok(isDocument("Línea uno del auto que llega\nLínea dos con la fecha del traslado\nLínea tres con las partes\nLínea cuatro con la audiencia"));
+test("the example and pasted excerpts use the same classifier as the main composer", () => {
+  assert.equal(classifyAssistantIntent(SAMPLE_DOCUMENT, "paste").kind, "document");
+  assert.equal(classifyAssistantIntent("audiencia el martes a las 9").kind, "chat");
+  assert.equal(classifyAssistantIntent("Línea uno del auto que llega\nLínea dos con la fecha del traslado\nLínea tres con las partes\nLínea cuatro con la audiencia", "paste").kind, "clarification");
+});
+
+test("only the engineering profile sees the development team; the student stays with the assistant", () => {
+  const catalog = JSON.parse(readFileSync(new URL("../../../../crates/store/data/profiles.json", import.meta.url), "utf8"));
+  const profiles = catalog.filter(({ profile }) => profile.available).map(({ profile }) => profile);
+  assert.deepEqual(profiles.filter(({ kind }) => usesDevelopmentAgents(kind)).map(({ id }) => id), ["profile:developer"]);
+  for (const [id, expected] of [["lawyer", /procesos/], ["student", /materias/], ["accountant", /clientes/], ["doctor", /pacientes/]]) {
+    const profile = profiles.find((profile) => profile.id === `profile:${id}`);
+    assert.equal(usesDevelopmentAgents(profile.kind), false);
+    const roles = agentRoles(profile.vocabulary);
+    assert.equal(Object.keys(roles).length, 5);
+    assert.match(roles.lector, expected);
+  }
 });
 
 test("late events after the run stopped are ignored", () => {
@@ -166,7 +181,7 @@ test("a reminder that cannot be scheduled is flagged before confirming (and star
   assert.match(items[2].problem, /ya pasó/);
 });
 
-test("the development demo is never imported statically, so a production bundle cannot contain it (gate of #55)", async () => {
+test("the scripted demo is isolated from the application import graph (gate of #55)", async () => {
   const { readFileSync, readdirSync } = await import("node:fs");
   const src = new URL("../", import.meta.url);
   const files = [];
@@ -180,11 +195,9 @@ test("the development demo is never imported statically, so a production bundle 
   walk(src);
   for (const file of files) {
     const text = readFileSync(file, "utf8");
-    assert.doesNotMatch(text, /^import(?!\s+type)[^;]*agent-demo/m, `${file.pathname} imports the demo statically`);
+    assert.doesNotMatch(text, /["'][^"'\n]*agent-demo\.ts["']/, `${file.pathname} imports the demo`);
     // Comments are dropped by the minifier (and there are no source maps in release); code is what ships.
     const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
     assert.doesNotMatch(code, /orbit\.agents\.demo|Pérez|Perez/, `${file.pathname} carries demo data`);
   }
-  const run = readFileSync(new URL("../components/agent-run.ts", import.meta.url), "utf8");
-  assert.match(run, /if \(import\.meta\.env\.DEV\) \{\s*const demo = await import\("\.\.\/views\/agent-demo\.ts"\)/);
 });

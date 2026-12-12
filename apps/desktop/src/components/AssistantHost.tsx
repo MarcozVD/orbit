@@ -25,7 +25,11 @@ interface AssistantView {
   /** Sends a typed turn. Kept for callers that only need to ask (Flujos). */
   onSubmit?: (text: string) => void;
   /** Sends a turn; resolves false when the assistant cannot take it now (busy, speaking, listening). */
-  submit?: (text: string, source?: TurnSource) => Promise<boolean>;
+  submit?: ReturnType<typeof useAssistantConversation>["submit"];
+  submitAttachment?: ReturnType<typeof useAssistantConversation>["submitAttachment"];
+  routing: ReturnType<typeof useAssistantConversation>["routing"];
+  resolveIntent?: ReturnType<typeof useAssistantConversation>["resolveIntent"];
+  dismissRouting: () => void;
   /** Finished turns of the conversation, per profile and persisted on this device (T49/T50 Q22). */
   turns: ConversationTurn[];
   /** The turn in progress, if any. Its steps and answer are the fields below. */
@@ -68,6 +72,8 @@ const IDLE: AssistantView = {
   thinking: false,
   turns: [],
   active: null,
+  routing: null,
+  dismissRouting: noop,
   steps: [],
   answer: "",
   error: null,
@@ -113,6 +119,8 @@ function orbStateFor(
 
 function Connected({ api, provider, children }: { api: OrbitApiClient; provider: OrbitChatProvider; children: ReactNode }) {
   const { reload, profile, spaces, projects } = useOrbit();
+  const profileSpaces = spaces.filter((space) => space.profile_id === profile?.id);
+  const profileSpaceIds = new Set(profileSpaces.map((space) => space.id));
   const [status, setStatus] = useState<AssistantStatus | null>(null);
   const connected = status === null ? null : status.connected;
   const voiceEnabled = connected !== false && status?.transcribes !== false;
@@ -125,8 +133,8 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
     profileId: profile?.id,
     profileKind: profile?.kind,
     ruleIds: profile?.rule_ids,
-    spaces: spaces.map((space) => ({ id: space.id, name: space.name })),
-    projects: projects.map((project) => ({ id: project.id, name: project.name })),
+    spaces: profileSpaces.map((space) => ({ id: space.id, name: space.name })),
+    projects: projects.filter((project) => profileSpaceIds.has(project.space_id)).map((project) => ({ id: project.id, name: project.name })),
     // The queue paces itself with the limits of the provider the person connected (T43);
     // before the status arrives it uses the measured Groq defaults.
     ...(status && status.connected
@@ -172,8 +180,14 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
       unavailable: connected === false ? "Asistente sin conectar · configúralo en Configuración" : undefined,
       onSubmit: (text) => void convo.submit(text),
       submit: convo.submit,
-      turns: convo.turns,
-      active: convo.active ? { id: convo.active.id, prompt: convo.active.prompt, source: convo.active.source, document: Boolean(convo.active.document) } : null,
+      submitAttachment: convo.submitAttachment,
+      routing: convo.routing,
+      resolveIntent: convo.resolveIntent,
+      dismissRouting: convo.dismissRouting,
+      turns: convo.turns.filter((turn) => turn.profileId === profile?.id),
+      active: !convo.routing && convo.active?.profileId === profile?.id && convo.active
+        ? { id: convo.active.id, prompt: convo.active.prompt, source: convo.active.source, document: Boolean(convo.active.document) }
+        : null,
       steps: convo.steps.map((s) => ({ id: s.id, label: s.label, status: s.status })),
       answer: convo.answer,
       error: convo.error,
@@ -210,7 +224,7 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
         cancel: voice.cancel,
       },
     }),
-    [convo, connected, status, voice],
+    [convo, connected, profile?.id, status, voice],
   );
   return <Ctx.Provider value={view}>{children}</Ctx.Provider>;
 }

@@ -42,6 +42,10 @@ const PANEL_WIDTH = 380;
 
 function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; onSetDark: (dark: boolean) => void; themeMode: ThemeMode; onSetTheme: (mode: ThemeMode) => void }) {
   const { phase, offline, profile, profiles, spaces, projects, items, reload, selectProfile } = useOrbit();
+  const profileId = profile?.id ?? null;
+  const activeSpaceIds = useMemo(() => profileId === null ? null : new Set(
+    spaces.filter((space) => space.profile_id === profileId).map((space) => space.id),
+  ), [profileId, spaces]);
   const toast = useToast();
   const position = useNoticePosition();
   const board = useRef<ViewHandle | null>(null);
@@ -244,7 +248,7 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
   let body: React.ReactNode = null;
   if (blocked) body = <div className="h-full overflow-auto p-6">{blocked}</div>;
   else if (section === "home") body = <HomeView onGo={(id) => go({ section: id })} onOpenItem={openItem}/>;
-  else if (profile && section === "agents") body = <AgentsPage questionId={questionId} selectedId={itemSheet?.item?.id} openItem={openItem} />;
+  else if (profile && section === "agents") body = <AgentsPage profile={profile} questionId={questionId} selectedId={itemSheet?.item?.id} openItem={openItem} />;
   else if (profile && section === "workflows") body = <WorkflowsModule page />;
   else if (profile && isBoardSection(section)) body = <ViewScreen key={`${profile.id}:${section}`} section={section} handleRef={board} onNavigate={(id) => go({ section: id })} />;
   else if (section === "settings") body = <SettingsView themeMode={themeMode} onSetTheme={onSetTheme} />;
@@ -333,7 +337,7 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} onRun={runCommand} />
       <Kiosk />
       <ItemSheet item={itemSheet?.item ?? null} open={itemSheet !== null} onOpenChange={(open) => { if (!open) setItemSheet(null); }} />
-      <NoticeBridge boardRef={board} navigate={goFromNotice} section={section} />
+      <NoticeBridge boardRef={board} navigate={goFromNotice} section={section} profileId={profileId} activeSpaceIds={activeSpaceIds} />
       <NoticeHost dark={dark} position={position} titleBar />
     </TooltipProvider>
   );

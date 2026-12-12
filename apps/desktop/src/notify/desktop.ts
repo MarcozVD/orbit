@@ -16,6 +16,7 @@ export interface DesktopNotice {
   key: string;
   title: string;
   body: string;
+  canShow?: () => boolean;
   /** Called when the person taps the toast. */
   onOpen: () => void;
 }
@@ -64,7 +65,7 @@ async function ensureTapListener(): Promise<void> {
 export async function showDesktopNotice(notice: DesktopNotice): Promise<boolean> {
   // HUECO: an unpackaged dev build shows the toast under the console's name (Windows
   // PowerShell); an installed build shows Orbit. Only affects the dev demo label.
-  if (!insideTauri()) return false;
+  if (!insideTauri() || notice.canShow?.() === false) return false;
   try {
     const { isPermissionGranted, requestPermission, sendNotification } = await import(
       "@tauri-apps/plugin-notification"
@@ -73,6 +74,7 @@ export async function showDesktopNotice(notice: DesktopNotice): Promise<boolean>
     if (!granted) granted = (await requestPermission()) === "granted";
     if (!granted) return false;
     await ensureTapListener();
+    if (notice.canShow?.() === false) return false;
     const id = numericId(notice.key);
     actions.set(id, notice.onOpen);
     sendNotification({ id, title: notice.title, body: notice.body });

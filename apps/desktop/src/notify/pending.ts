@@ -49,7 +49,7 @@ export function usePendingNotices(): PendingNotice[] {
   return useSyncExternalStore(subscribe, pendingNotices, pendingNotices);
 }
 
-/** Only tests need to start from a clean slate. */
+/** Drop cards from the previous profile when the workspace switches. */
 export function resetPendingNotices(): void {
   items = [];
   emit();

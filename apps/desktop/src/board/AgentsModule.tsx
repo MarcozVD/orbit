@@ -4,10 +4,13 @@ import { Badge, Button, Input, Select, Sheet, SheetContent, SheetHeader, SheetTi
 import { Activity, Bot, ListTodo, MessageSquare } from "lucide-react";
 import { createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
+import { useOrbit } from "../data/OrbitProvider.tsx";
 import { ErrorBlock, LoadingBlock } from "../components/States.tsx";
 import { activityTasks, agentScopes, filterAgentActivity, kanbanTasks, questionsByAgent, runsByAgent } from "../lib/agents.ts";
 import { clockOf, dayOf } from "../lib/dates.ts";
 import { t, tDynamic } from "../i18n.ts";
+import { AgentChainView } from "../views/AgentChainView.tsx";
+import { usesDevelopmentAgents } from "../views/agent-chain.ts";
 import { useBoard } from "./BoardContext.tsx";
 
 const POLL_MS = 10_000;
@@ -83,6 +86,9 @@ function QuestionCard({ question, onAnswered, focus }: { question: Question; onA
 /** Adapter for any previously saved boards containing an Agents module. */
 export function AgentsModule({ questionId }: { questionId?: string } = {}) {
   const { selectedId, openItem } = useBoard();
+  const { profile } = useOrbit();
+  if (!profile) return null;
+  if (!usesDevelopmentAgents(profile.kind)) return <AgentChainView profile={profile} />;
   return <AgentsView questionId={questionId} selectedId={selectedId} openItem={openItem} />;
 }
 

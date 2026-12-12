@@ -13,7 +13,8 @@ test("each trade starts with its own menu", () => {
   const store = memory();
   assert.deepEqual(loadMenu(store, "p1", "personal"), ["home", "today", "inbox", "calendar"]);
   assert.ok(loadMenu(store, "p2", "developer").includes("agents"));
-  assert.ok(!loadMenu(store, "p3", "accountant").includes("agents"));
+  assert.ok(loadMenu(store, "p3", "accountant").includes("agents"));
+  assert.ok(loadMenu(store, "profile:doctor", "custom").includes("agents"));
   assert.deepEqual(loadMenu(store, "p4", "unknown"), ["home", "today", "inbox", "calendar"]);
 });
 
