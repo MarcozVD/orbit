@@ -51,7 +51,7 @@ test("aborting a pending SSE reader cancels the underlying stream", async () => 
   assert.equal(released, true);
 });
 
-test("only explicit document requests leave the usual assistant path", () => {
+test("an explicit document request separates its instruction from the pasted text", () => {
   assert.equal(documentIntent("Planifica mi semana"), null);
   assert.deepEqual(documentIntent("Lee esto y propón tareas:\nEntrega el 15 de diciembre."), {
     instruction: "Lee esto y propón tareas", document: "Entrega el 15 de diciembre.",
@@ -102,6 +102,6 @@ test("the pasted-document case: a reminder 41 days ahead fails alone and says wh
 });
 
 test("speech summarizes proposals without reading any model text", () => {
-  assert.match(spokenReply("answered", {}, 2), /propuse 2 acciones/);
+  assert.match(spokenReply("answered", {}, 2, "Incluye el caso de María Pérez."), /Preparé 2 propuestas\. ¿Quieres agregarlas\?/);
   assert.match(spokenReply("failed", {}, 2), /No pude/);
 });

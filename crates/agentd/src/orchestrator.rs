@@ -337,13 +337,15 @@ async fn run_chain_inner(
     });
     let clasificacion = runner.step(Agent::Clasificador, input, false).await?;
 
+    let desktop_proposal = prepared.instruction.is_some()
+        || state.config.auth.issuer.as_deref() == Some(crate::local::ISSUER);
     let input = json!({
         "perfil": prepared.profile,
         "hoy": today,
         "sintesis": sintesis,
         "clasificacion": clasificacion,
         "encargo": intent,
-        "destino_local": prepared.instruction.as_ref().map(|_| "perfil-activo"),
+        "destino_local": desktop_proposal.then_some("perfil-activo"),
         "reglas": rules,
         "vocabulario": vocabulary,
     });
@@ -353,7 +355,7 @@ async fn run_chain_inner(
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    if prepared.instruction.is_some() {
+    if desktop_proposal {
         if let Some(result) = plan_output.as_object_mut() {
             result.insert("clasificacion".into(), clasificacion);
             // The model can describe its suggested tool calls in the past tense. The desktop
@@ -981,6 +983,34 @@ mod tests {
             matches!(events.last(), Some(Event::Final(_))),
             "final goes last"
         );
+    }
+
+    #[tokio::test]
+    async fn a_local_document_without_an_instruction_still_targets_the_profile_and_reports_a_proposal(
+    ) {
+        let provider = ScriptedProvider::new(vec![
+            Ok(lector_answer()),
+            Ok(sintetizador_answer()),
+            Ok(clasificador_answer()),
+            Ok(planificador_answer()),
+        ]);
+        let mut config = test_config();
+        config.auth.issuer = Some(crate::local::ISSUER.into());
+        let state = state_with(provider.clone(), config);
+        let (sender, _receiver) = mpsc::channel(RUN_EVENT_CAPACITY);
+        let result = run_chain(
+            state,
+            principal("orbit-desktop", "free"),
+            request("Auto notificado el 12 de diciembre."),
+            sender,
+        )
+        .await
+        .expect("local chain");
+
+        assert_eq!(provider.calls(), 4);
+        assert_eq!(result.actions.len(), 1);
+        let reply = result.result["respuesta"].as_str().expect("written reply");
+        assert!(reply.contains("Preparé una propuesta. Revísala y confirma para aplicarla."));
     }
 
     #[tokio::test]

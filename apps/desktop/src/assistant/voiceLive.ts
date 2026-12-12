@@ -41,6 +41,24 @@ export function mergeSamples(chunks: Float32Array[]): Float32Array {
   return merged;
 }
 
+/** Keep quiet consonants near speech but drop silent tails and silent-only chunks. */
+export function trimSpeechSilence(samples: Float32Array, sampleRate: number): Float32Array {
+  const frameSize = Math.max(1, Math.round(sampleRate * 0.02));
+  const padding = Math.round(sampleRate * 0.16);
+  const speechRms = 0.007;
+  let first = -1;
+  let last = 0;
+  for (let start = 0; start < samples.length; start += frameSize) {
+    const end = Math.min(start + frameSize, samples.length);
+    let energy = 0;
+    for (let index = start; index < end; index += 1) energy += samples[index] ** 2;
+    if (energy < (end - start) * speechRms ** 2) continue;
+    if (first < 0) first = start;
+    last = end;
+  }
+  return first < 0 ? samples.subarray(0, 0) : samples.subarray(Math.max(0, first - padding), last + padding);
+}
+
 /** Mono 16-bit PCM WAV; Whisper accepts it without ffmpeg. */
 export function encodeWav(samples: Float32Array, sampleRate: number): Blob {
   const buffer = new ArrayBuffer(44 + samples.length * 2);
@@ -151,7 +169,9 @@ export async function startLiveVoice(options: LiveVoiceOptions): Promise<LiveVoi
     const milliseconds = (samples.length / sampleRate) * 1000;
     if (!final && milliseconds < (options.minChunkMs ?? 600)) return queue;
     buffered = [];
-    const blob = encodeWav(samples, sampleRate);
+    const speech = trimSpeechSilence(samples, sampleRate);
+    if (speech.length === 0) return queue;
+    const blob = encodeWav(speech, sampleRate);
     queue = queue.then(() => transcribeChunk(blob));
     return queue;
   };

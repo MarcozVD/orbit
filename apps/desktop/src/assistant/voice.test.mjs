@@ -155,6 +155,29 @@ test("stop closes the microphone immediately and waits for the short final chunk
   assert.equal(partial.mock.calls[0].arguments[0], "un plazo");
 });
 
+test("live capture keeps final speech and drops its trailing silence and silent-only chunks", async (t) => {
+  const mic = microphone(t);
+  const calls = [];
+  const voice = await startLiveVoice({
+    transcribe: async (audio) => { calls.push(audio); return "¿Qué tengo hoy? Gracias."; },
+    onPartial: () => {},
+  });
+  mic.frame(new Float32Array(8_000));
+  mic.frame(new Float32Array(4_000).fill(0.15));
+  mic.frame(new Float32Array(8_000));
+  const text = await voice.stop();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].size, 44 + (4_000 + 2 * 1_280) * 2);
+  assert.equal(text, "¿Qué tengo hoy? Gracias.");
+
+  const silent = await startLiveVoice({
+    transcribe: () => assert.fail("silence was sent to Whisper"),
+    onPartial: () => assert.fail("silence became a transcript"),
+  });
+  mic.frame(new Float32Array(12_800).fill(0.002));
+  assert.equal(await silent.stop(), "");
+});
+
 test("cancel aborts the active transcription and discards a late response", async (t) => {
   const mic = microphone(t);
   const response = Promise.withResolvers();

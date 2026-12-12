@@ -59,6 +59,17 @@ test("speech picks a local Spanish voice and never includes names from results",
   assert.doesNotMatch(spokenReply("answered", { itemId: "NAME-BLACKLIST-123" }), /BLACKLIST/);
 });
 
+test("talk reads short answers aloud and keeps sensitive details on screen", () => {
+  const agenda = "Hoy tienes dos tareas y una reunión a las 10.";
+  assert.equal(spokenReply("answered", {}, 0, agenda), agenda);
+  const sensitive = `${agenda} A las 11 recibes a la paciente María Pérez. Su cédula es 123456789.`;
+  assert.equal(spokenReply("answered", {}, 0, sensitive), `${agenda} El detalle está por escrito.`);
+  assert.doesNotMatch(spokenReply("answered", {}, 0, "María Pérez viene mañana."), /María|Pérez/);
+  assert.equal(spokenReply("answered", {}, 0, "Encontré tres fechas. ¿Quieres agregarlas?"), "Encontré tres fechas. ¿Quieres agregarlas?");
+  assert.equal(spokenReply("answered", {}, 0, `${agenda} Hay un recordatorio. Ya puedes verlo. Puedes cambiarlo.`),
+    `${agenda} Hay un recordatorio. El detalle está por escrito.`);
+});
+
 test("playback uses the selected local voice and abort stops the engine", async (t) => {
   const selected = { localService: true, lang: "es-MX" };
   const started = Promise.withResolvers();

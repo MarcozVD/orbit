@@ -53,7 +53,7 @@ export interface AgentInfo {
 }
 
 export type AgentRequest =
-  | { kind: "document"; profile: string; document: string; instruction: string }
+  | { kind: "document"; profile: string; document: string; instruction?: string }
   | { kind: "chat"; profile: string; message: string };
 
 export class AgentRequestError extends Error {
