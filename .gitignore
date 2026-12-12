@@ -37,3 +37,34 @@ Desktop.ini
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# --- Herramientas de agentes y archivos de la sesión (nunca se suben) ---
+.claude/
+.opencode/
+.codex/
+.cursor/
+.agents/
+.gemini/
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+
+# --- Scripts y comandos provisionales de PowerShell, Python y shell ---
+*.ps1
+*.psm1
+*.bat
+*.cmd
+*.py
+!/scripts/*.mjs
+.team/probar.ps1
+.team/scripts/*
+!.team/scripts/.gitkeep
+
+# --- Registros, copias de seguridad y temporales ---
+.team/telegram-salida.log
+.team/backups/
+*.log
+*.bak
+*.bak-*
+*.jsonl
+*.tmp

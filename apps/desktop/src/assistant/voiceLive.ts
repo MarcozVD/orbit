@@ -10,11 +10,12 @@
 import { assistantText } from "./messages.ts";
 
 export interface LiveVoiceOptions {
-  transcribe: (audio: Blob) => Promise<string>;
+  transcribe: (audio: Blob, signal: AbortSignal) => Promise<string>;
   /** Accumulated text after each chunk, for the live preview. */
   onPartial: (text: string) => void;
-  /** A chunk could not be transcribed; the dictation continues but the person must know. */
-  onChunkError?: () => void;
+  /** Ends the take if a chunk fails, so an incomplete command cannot be sent. */
+  onError?: (error: unknown) => void;
+  signal?: AbortSignal;
   intervalMs?: number;
   minChunkMs?: number;
 }
@@ -80,17 +81,42 @@ export async function startLiveVoice(options: LiveVoiceOptions): Promise<LiveVoi
     throw new Error(assistantText.voiceUnsupported);
   }
 
+  options.signal?.throwIfAborted();
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const context = new AudioContext();
-  const source = context.createMediaStreamSource(stream);
-  const processor = context.createScriptProcessor(4096, 1, 1);
+  const stopTracks = () => {
+    for (const track of stream.getTracks()) track.stop();
+  };
+  let context: AudioContext;
+  try {
+    options.signal?.throwIfAborted();
+    context = new AudioContext();
+  } catch (error) {
+    stopTracks();
+    throw error;
+  }
+  const closeCapture = () => {
+    stopTracks();
+    void context.close().catch(() => undefined);
+  };
+  let processor: ScriptProcessorNode;
+  try {
+    const source = context.createMediaStreamSource(stream);
+    processor = context.createScriptProcessor(4096, 1, 1);
+    source.connect(processor);
+    processor.connect(context.destination);
+    await resumeCapture(context, options.signal);
+  } catch (error) {
+    closeCapture();
+    throw error;
+  }
   const sampleRate = context.sampleRate;
-  void context.resume().catch(() => undefined);
   const startedAt = Date.now();
+  const controller = new AbortController();
   let buffered: Float32Array[] = [];
   let text = "";
   let levelValue = 0;
   let released = false;
+  let failure: { error: unknown } | undefined;
   let queue: Promise<void> = Promise.resolve();
 
   processor.onaudioprocess = (event) => {
@@ -102,28 +128,29 @@ export async function startLiveVoice(options: LiveVoiceOptions): Promise<LiveVoi
     for (const value of frame) sum += value * value;
     levelValue = Math.sqrt(sum / frame.length);
   };
-  source.connect(processor);
-  processor.connect(context.destination);
-
   const transcribeChunk = async (blob: Blob) => {
+    if (controller.signal.aborted) return;
     try {
-      const partial = (await options.transcribe(blob)).trim();
-      if (partial && !released) {
+      const partial = (await options.transcribe(blob, controller.signal)).trim();
+      if (partial && !controller.signal.aborted) {
         text = `${text} ${partial}`.trim();
         options.onPartial(text);
       }
-    } catch {
-      // Keep recording, but never lose a chunk silently: the view shows what happened.
-      options.onChunkError?.();
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      failure = { error };
+      release();
+      controller.abort();
+      options.onError?.(error);
     }
   };
 
-  const flush = () => {
+  const flush = (final = false) => {
     if (released || buffered.length === 0) return queue;
     const samples = mergeSamples(buffered);
-    buffered = [];
     const milliseconds = (samples.length / sampleRate) * 1000;
-    if (milliseconds < (options.minChunkMs ?? 600)) return queue;
+    if (!final && milliseconds < (options.minChunkMs ?? 600)) return queue;
+    buffered = [];
     const blob = encodeWav(samples, sampleRate);
     queue = queue.then(() => transcribeChunk(blob));
     return queue;
@@ -135,25 +162,22 @@ export async function startLiveVoice(options: LiveVoiceOptions): Promise<LiveVoi
     if (released) return;
     released = true;
     window.clearInterval(timer);
-    try {
-      processor.disconnect();
-      source.disconnect();
-    } catch {
-      // Already detached; nothing to undo.
-    }
-    for (const track of stream.getTracks()) track.stop();
-    void context.close().catch(() => undefined);
+    processor.onaudioprocess = null;
+    buffered = [];
+    closeCapture();
   };
 
   return {
     async stop() {
-      await flush();
-      await queue;
+      flush(true);
       release();
-      return text.trim();
+      await queue;
+      if (failure) throw failure.error;
+      return controller.signal.aborted ? "" : text.trim();
     },
     cancel() {
       release();
+      controller.abort();
     },
     level() {
       return levelValue;
@@ -162,4 +186,23 @@ export async function startLiveVoice(options: LiveVoiceOptions): Promise<LiveVoi
       return Date.now() - startedAt;
     },
   };
+}
+
+async function resumeCapture(context: AudioContext, signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  try {
+    await Promise.race([
+      context.resume(),
+      new Promise<never>((_, reject) => {
+        onAbort = () => reject(signal?.reason);
+        signal?.addEventListener("abort", onAbort, { once: true });
+        timeout = setTimeout(() => reject(new Error(assistantText.micStartFailed)), 5_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+    if (onAbort) signal?.removeEventListener("abort", onAbort);
+  }
 }

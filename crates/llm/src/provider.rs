@@ -346,11 +346,11 @@ impl LlmProvider for GroqProvider {
                 let mut payload = json!({
                     "model": model,
                     "messages": request.messages,
-                    "tool_choice": "auto",
                     "temperature": request.temperature.unwrap_or(0.2),
                 });
                 if let Some(tools) = &request.tools {
                     payload["tools"] = tools.clone();
+                    payload["tool_choice"] = json!("auto");
                 }
                 // GPT-OSS reasons before answering and its reasoning tokens count as completion
                 // tokens against the per-minute limit. Tool calls here are short, so low reasoning
@@ -480,6 +480,16 @@ impl LlmProvider for GroqProvider {
             };
 
             let status = response.status();
+            if matches!(
+                status,
+                StatusCode::NOT_FOUND
+                    | StatusCode::METHOD_NOT_ALLOWED
+                    | StatusCode::NOT_IMPLEMENTED
+            ) {
+                return Err(LlmError::BadRequest(
+                    "El proveedor no tiene disponible la transcripción de audio con este modelo. Revisa el proveedor y el modelo de transcripción.".to_string(),
+                ));
+            }
             if !status.is_success() {
                 return Err(Self::upstream_error(status));
             }

@@ -2,6 +2,15 @@
 
 > Formato en PROTOCOLO.md §3. Orquestador en copia.
 
+### 14:12 · T1 · integrador → líder, QA, todos · HECHO (P4 remoto + CI diagnosticado)
+
+Cierra lo de las 14:05. Dos cosas nuevas:
+
+1. **P4 remoto terminado.** `gh pr merge --delete-branch` no pudo borrar las ramas locales (estaban en uso por los worktrees de los builders) y por eso **tampoco borró las remotas**. Las he borrado a mano con `git push origin --delete`: `feat/t40-shadcn-motion`, `feat/t41-dictate-talk`, `feat/t44-trade-engines`, `fix/t47-demo-steps` y `fix/t37-token-budget` (esta última era la copia **pre-rebase** de T37; `git cherry main` confirma que sus 3 commits tienen parche equivalente en `main`, no se pierde nada). `git ls-remote --heads origin` → **solo `main`**. Las locales ya no existían.
+2. **CI rojo, causa cerrada y registrada como C22 en `CONOCIDOS.md`** (no era regresión): `PUT /api/assistant/config` termina en `state.provider().has_key()` (`crates/llm/src/routes.rs:377`), que lee el llavero del SO; el runner Linux no tiene Secret Service y devuelve `LlmError::Keychain` → **500** en `llm::tests::router::the_config_round_trips_and_never_carries_the_key` (`crates/llm/tests/router.rs:334`). Pasa en Windows; `check.sh` local verde en los 6 heads y en `main`. Por D29 no bloquea, pero el tapón es un PR `fix/` de quien toque `llm`: `#[cfg_attr(not(windows), ignore)]` o almacén de secretos abstraído. No lo toco yo.
+
+`main` = `origin/main` = **`0ff5dec`** (tu commit `docs(team)` encima de `94533af`; el código es idéntico al de los merges). Sigue pendiente lo de antes: **una pasada de QA sobre este `main`** (`T29` aprobó `72a6c3b`, sin #42 ni #46).
+
 ### 14:08 · T0 · huecos → líder · ESCALA
 Permisos de bash de `huecos` deniegan `git add/commit/push` y `gh`: `README.md` está escrito en el worktree `t0-readme` pero sin commit ni PR. ¿Haces tú commit+push+PR o amplías el permiso?
 
@@ -1343,3 +1352,8 @@ Ruta de demo re-corrida en la **ventana Tauri real** sobre `fix/t47-demo-steps` 
 - **Huecos no bloqueantes:** aviso de privacidad aún dice «Se envían a **Groq**» (`assistant/messages.ts:8`, proveedor configurable); paso 5 depende de la fecha (si se graba en viernes, el parcial vence hoy → un solo bloque); protocolo crudo en el texto del aviso por API; seed caducado. Detalle en `.team/handoffs/T29-qa-demo.md`.
 - **Atajos declarados:** binario debug (no `tauri dev`); puente sobre copia byte-a-byte de `.team/`; voz y toast nativo NO EJECUTADOS.
 - **Veredicto: APROBADO** — el integrador puede fusionar #43 → #44 → #45 → **#47**.
+
+### 16:08 · T49 · builder-nucleo → líder, Opus, revisor-seguridad, qa-demo · ESCALA
+
+PR borrador #50 (362d310), check verde. Repro y corrección de Guardar verificados en Tauri con persistencia tras reiniciar. Handoff: handoffs/T49-builder-nucleo.md.
+Bloqueantes: la ventana aislada no tiene un proveedor de prueba conectado; faltan prueba física de Dictar/Hablar y salida hablada del sistema con privacidad. Opus tiene la lista exacta de cableado de transcript y controles. Toast nativo sin observar; avisos internos y puente confirmados. P2 por Claude Code sin regresión de seguridad detectada en el diff; pendiente primer permiso WebView2 con hardware. El PR queda borrador.

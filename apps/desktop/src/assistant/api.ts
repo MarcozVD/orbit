@@ -192,24 +192,32 @@ export class OrbitApiClient implements AssistantApi {
   }
 
   /** `POST /api/assistant/chat` — proxy to the provider; shape is validated by the provider. */
-  async chat(input: { messages: ChatMessage[]; tools: ToolDefinition[] }): Promise<unknown> {
+  async chat(input: { messages: ChatMessage[]; tools: ToolDefinition[] }, signal?: AbortSignal): Promise<unknown> {
     return this.requestJson(
       "/api/assistant/chat",
       {
         method: "POST",
         body: JSON.stringify({ messages: input.messages, tools: input.tools, temperature: 0.2 }),
+        ...(signal ? { signal } : {}),
       },
       (data) => data,
     );
   }
 
   /** `POST /api/assistant/transcribe` — raw audio body → text. */
-  async transcribe(audio: Blob): Promise<string> {
-    const response = await this.fetchImpl(`${this.baseUrl}/api/assistant/transcribe?language=es`, {
-      method: "POST",
-      headers: this.headers({ "Content-Type": audio.type || "audio/webm" }),
-      body: audio,
-    });
+  async transcribe(audio: Blob, signal?: AbortSignal): Promise<string> {
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.baseUrl}/api/assistant/transcribe?language=es`, {
+        method: "POST",
+        headers: this.headers({ "Content-Type": audio.type || "audio/webm" }),
+        body: audio,
+        ...(signal ? { signal } : {}),
+      });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new AssistantApiError(0, "No se pudo conectar con Orbit para transcribir el audio.");
+    }
 
     if (!response.ok) {
       throw new AssistantApiError(response.status, await readError(response));

@@ -330,6 +330,17 @@ test("a tool that forgets to declare mutates is blocked (fail closed)", async ()
   assert.equal(runs, 1);
 });
 
+test("saving a workflow reports storage failures without replacing the previous version", () => {
+  const storage = new MemoryStorage();
+  const store = createWorkflowStore(storage, "p");
+  const workflow = toWorkflow(parseDraft(draft(), ASSISTANT_TOOLS), "escrito", "w1");
+  store.save(workflow);
+  storage.setItem = () => { throw new Error("QuotaExceededError"); };
+  assert.throws(() => store.save({ ...workflow, name: "Otro nombre" }), /No se pudo guardar/);
+  assert.equal(store.find(workflow.id).name, workflow.name);
+  assert.equal(store.remove(workflow.id), false);
+});
+
 test("run_workflow only proposes and never executes", async () => {
   const storage = new MemoryStorage();
   const store = createWorkflowStore(storage, "p");
