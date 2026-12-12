@@ -1,5 +1,5 @@
 export * from "./types";
-export { cn } from "./lib/utils";
+export { cn, nativeField } from "./lib/utils";
 // shadcn components (Base UI), added with the shadcn CLI into src/ui (D62).
 export { Button, buttonVariants } from "./ui/button";
 export { Input } from "./ui/input";

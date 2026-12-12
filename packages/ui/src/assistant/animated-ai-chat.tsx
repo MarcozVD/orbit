@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpIcon, BookMarked, CalendarPlus, Calculator, Command, ListChecks, LoaderIcon, Mic, Paperclip, Sparkles, Square, Workflow, XIcon } from "lucide-react";
 import type { OrbState } from "thinking-orbs";
-import { cn } from "../lib/utils";
+import { cn, nativeField } from "../lib/utils";
 import { AssistantTalkPanel } from "./AssistantTalkPanel";
 
 /**
@@ -298,6 +298,7 @@ export function AnimatedAIChat({ onClose = () => undefined, onSubmit, thinking =
 
           <div className="p-4">
             <textarea
+              {...nativeField}
               ref={ref}
               value={talking ? "" : value}
               onChange={(e) => {

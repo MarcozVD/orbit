@@ -42,9 +42,10 @@ export function contextActions(target: ContextTarget): ContextAction[] {
     if (target.hasSelection) actions.push({ id: "copy", label: "Copiar" });
     actions.push({ id: "paste", label: "Pegar" });
     actions.push({ id: "selectAll", label: "Seleccionar todo" });
-  } else {
-    if (target.hasSelection) actions.push({ id: "copy", label: "Copiar" });
-    actions.push({ id: "selectAll", label: "Seleccionar todo" });
+  } else if (target.hasSelection) {
+    // Outside text fields only selected text (a message, a document) offers Copiar (T77); the app's
+    // chrome gets no menu at all.
+    actions.push({ id: "copy", label: "Copiar" });
   }
   return actions;
 }

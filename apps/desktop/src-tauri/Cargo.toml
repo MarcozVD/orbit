@@ -26,6 +26,11 @@ agentd = { path = "../../../crates/agentd" }
 store = { workspace = true }
 tokio = { workspace = true }
 
+# T77: WebView2 settings and silent permissions on Windows (same versions Tauri already uses).
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+
 [lints]
 workspace = true
 

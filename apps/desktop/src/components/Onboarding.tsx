@@ -38,7 +38,6 @@ export function IdentityStep({ initial, onSave }: { initial: Identity; onSave: (
             placeholder={t("identity.name.placeholder")}
             autoFocus
             maxLength={60}
-            autoComplete="name"
           />
         </div>
         <div className="space-y-1.5">
