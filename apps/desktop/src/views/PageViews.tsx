@@ -11,9 +11,8 @@ import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
 import { QuietHoursSettings } from "../notify/QuietHoursSettings.tsx";
 import { AssistantSettings } from "../assistant/AssistantSettings.tsx";
+import { PLAN_IDS, PLAN_LABEL, PROFILE_LIMIT, entitlements, releaseProfile, usePlan } from "../shell/plan.ts";
 import { ProfileHeader, RecentActivity } from "./ProfileHeader.tsx";
-
-const NAME_KEY = "orbit.name";
 
 /** The page takes the width (T50 Q30: it looked empty at 90 %): up to three columns on wide windows. The view title lives in the bar above. */
 function Page({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
@@ -136,6 +135,39 @@ function AppearanceSettings({ themeMode, onSetTheme }: { themeMode: ThemeMode; o
   );
 }
 
+/** Name and form of address (T60): the first-run answers stay editable here. */
+function IdentitySettings() {
+  const { identity, setIdentity } = usePlan();
+  const toast = useToast();
+  const [name, setName] = useState(identity.name);
+  const [callMe, setCallMe] = useState(identity.callMe);
+  const dirty = name.trim() !== identity.name || callMe.trim() !== identity.callMe;
+  return (
+    <Card title={t("settings.identity")} hint={t("settings.identity.body")}>
+      <div className="space-y-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="settings-name">{t("settings.identity.name")}</Label>
+          <Input id="settings-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="name" />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="settings-callme">{t("settings.identity.callme")}</Label>
+          <Input id="settings-callme" value={callMe} onChange={(e) => setCallMe(e.target.value)} maxLength={40} />
+        </div>
+        <Button
+          size="sm"
+          disabled={!name.trim() || !dirty}
+          onClick={() => {
+            setIdentity({ name, callMe });
+            toast(t("settings.identity.saved"));
+          }}
+        >
+          {t("action.save")}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 /** Settings: only what exists. Appearance, notices, integrations, boards and the connected assistant (never the key). */
 export function SettingsView({ themeMode, onSetTheme }: { themeMode: ThemeMode; onSetTheme: (mode: ThemeMode) => void }) {
   const { profile } = useOrbit();
@@ -145,6 +177,7 @@ export function SettingsView({ themeMode, onSetTheme }: { themeMode: ThemeMode; 
     <Page title={t("section.settings")} className="lg:grid-cols-2 2xl:grid-cols-3">
       <div className="flex min-w-0 flex-col gap-4">
         <AppearanceSettings themeMode={themeMode} onSetTheme={onSetTheme} />
+        <IdentitySettings />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <QuietHoursSettings />
@@ -180,7 +213,11 @@ export function SettingsView({ themeMode, onSetTheme }: { themeMode: ThemeMode; 
 /** About me (T42 Q13): the Contact Card of 21st.dev with what Orbit knows of you; the side holds what you can change. */
 export function AboutView({ onChangeTrade }: { onChangeTrade: () => void }) {
   const { profile, spaces } = useOrbit();
-  const [name, setName] = useState(() => window.localStorage.getItem(NAME_KEY) ?? "");
+  const { identity, setIdentity } = usePlan();
+  // T60: the name lives with the form of address; the field is local while typing (spaces are
+  // cleaned when saving) and lands in storage on blur.
+  const [name, setName] = useState(identity.name);
+  const saveName = (value: string) => setIdentity({ ...identity, name: value });
   return (
     <div className="orbit-scroll h-full px-6 py-6" aria-label={t("section.about")}>
       <div className="mx-auto flex max-w-[1500px] flex-col gap-4" data-reveal>
@@ -201,10 +238,8 @@ export function AboutView({ onChangeTrade }: { onChangeTrade: () => void }) {
               <Input
                 id="about-name"
                 value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  window.localStorage.setItem(NAME_KEY, e.target.value);
-                }}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={(e) => saveName(e.target.value)}
                 placeholder={t("about.name.placeholder")}
               />
               <p className="text-xs text-muted-foreground">{t("about.name.hint")}</p>
@@ -224,18 +259,24 @@ export function AboutView({ onChangeTrade }: { onChangeTrade: () => void }) {
   );
 }
 
-// Plans from D49 / IDEA §23. HUECO: no billing in the API, so the current plan is always Gratis.
+// Plans from D49 / IDEA §23. HUECO: no billing in the API, so the plan is a **local preview** (T60).
 const TEAM_PRICE = 7;
 
-/** Account → Planes (T42 Q10): the Pricing Section of 21st.dev with the plans as they are today. Informative only. */
+/** Account → Planes (T42 Q10, T60): the pricing section plus a labelled local preview of each plan. */
 export function AccountView() {
   const [people, setPeople] = useState(10);
+  const { plan, chosen, identity, setPlan, setChosen } = usePlan();
+  const { profiles, profile } = useOrbit();
+  const toast = useToast();
+  const active = profile?.id ?? null;
   const open = () => window.open(LANDING_URL, "_blank", "noopener,noreferrer");
   const change = (
     <Button variant="outline" className="w-full" disabled={!LANDING_URL} onClick={open}>
       {t("account.change")} <ExternalLink />
     </Button>
   );
+  // T60: the card of the plan being previewed says so; «Plan actual» would claim a real account.
+  const previewed = t("plan.preview.current");
   const plans: PricingPlan[] = [
     {
       id: "free",
@@ -243,7 +284,7 @@ export function AccountView() {
       description: t("account.plan.free.body"),
       price: 0,
       unit: "USD",
-      note: t("account.plan.current"),
+      note: plan === "free" ? previewed : undefined,
       features: [
         { text: t("account.f.local"), icon: HardDrive },
         { text: t("account.f.twoProfiles"), icon: Users },
@@ -251,11 +292,7 @@ export function AccountView() {
       ],
       includesTitle: t("account.inc.free"),
       includes: [t("account.i.views"), t("account.i.rules"), t("account.i.agents")],
-      action: (
-        <Button variant="secondary" className="w-full" disabled>
-          {t("account.plan.yours")}
-        </Button>
-      ),
+      action: change,
     },
     {
       id: "pro",
@@ -263,6 +300,7 @@ export function AccountView() {
       description: t("account.plan.pro.body"),
       price: 10,
       unit: t("account.perMonth"),
+      note: plan === "pro" ? previewed : undefined,
       highlight: true,
       features: [
         { text: t("account.f.orbitModel"), icon: Sparkles },
@@ -279,7 +317,7 @@ export function AccountView() {
       description: t("account.plan.teams.body"),
       price: TEAM_PRICE * people,
       unit: t("account.perMonth"),
-      note: `${TEAM_PRICE} USD ${t("account.perPerson")} · ${t("account.plan.teams.note")}`,
+      note: `${TEAM_PRICE} USD ${t("account.perPerson")} · ${t("account.plan.teams.note")}${plan === "team" ? ` · ${previewed}` : ""}`,
       extra: (
         <label className="flex items-center justify-between gap-3 rounded-control border border-border bg-surface px-3 py-2 text-[13px] relief-inset">
           <span className="text-muted-foreground">{t("account.people")}</span>
@@ -308,7 +346,7 @@ export function AccountView() {
     <div className="orbit-scroll h-full px-6 py-6" aria-label={t("section.account")}>
       <div className="mx-auto max-w-[1500px]">
         <div className="mb-5">
-          <ProfileHeader name={window.localStorage.getItem(NAME_KEY) ?? ""} aside={<span className="rounded-field border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium">{t("account.plan.free")} · {t("account.plan.current")}</span>} />
+          <ProfileHeader name={identity.name} aside={<span className="rounded-field border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium">{PLAN_LABEL[plan]} · {t("plan.preview.current")}</span>} />
         </div>
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3" data-reveal>
           <div>
@@ -317,6 +355,72 @@ export function AccountView() {
           </div>
           {!LANDING_URL ? <span className="text-xs text-muted-foreground">{t("account.change.off")}</span> : null}
         </div>
+
+        {/* T60: the plan is chosen locally and labelled as a preview; nothing here charges or fakes an account. */}
+        {/* HUECO: Equipos (shared spaces and owner/editor/reader roles) does not exist in the product yet; it is listed as «próximamente», never simulated. */}
+        <section data-reveal className="panel mb-5 p-4" aria-labelledby="plan-preview-title">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div>
+              <h2 id="plan-preview-title" className="label-mono">{t("plan.preview.title")}</h2>
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">{t("plan.preview.body")}</p>
+            </div>
+            <Segmented
+              label={t("plan.preview.title")}
+              value={plan}
+              options={PLAN_IDS.map((id) => ({ value: id, label: PLAN_LABEL[id] }))}
+              onChange={(id) => {
+                setPlan(id);
+                toast(`${t("plan.preview.saved")}: ${PLAN_LABEL[id]}`);
+              }}
+            />
+          </div>
+          <ul className="mt-4 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+            {entitlements(plan).map((row) => (
+              <li key={row.labelKey} className="flex items-baseline justify-between gap-3 border-b border-border pb-1 text-sm">
+                <span className="text-muted-foreground">{t(row.labelKey)}</span>
+                <span className="flex items-center gap-2 text-right">
+                  {t(row.valueKey)}
+                  {row.soon ? (
+                    <span className="rounded-field border border-border px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+                      {t("plan.soon")}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 border-t border-border pt-3">
+            <p className="label-mono">
+              {t("plan.preview.profiles")} · {chosen.length} / {Number.isFinite(PROFILE_LIMIT[plan]) ? PROFILE_LIMIT[plan] : "∞"}
+            </p>
+            {chosen.length === 0 ? (
+              <p className="mt-2 text-xs text-muted-foreground">{t("plan.profiles.free")}</p>
+            ) : (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {chosen.map((id) => {
+                  const name = profiles.find((candidate) => candidate.id === id)?.name ?? id;
+                  return (
+                    <li key={id} className="flex items-center gap-2 rounded-field border border-border bg-surface-2 px-2 py-1 text-xs">
+                      {name}
+                      {id === active ? (
+                        <span className="text-muted-foreground">· {t("plan.preview.active")}</span>
+                      ) : (
+                        <Button
+                          size="icon-xs"
+                          variant="ghost"
+                          aria-label={`${t("plan.preview.release")} ${name}`}
+                          onClick={() => setChosen(releaseProfile(chosen, id, active))}
+                        >
+                          ×
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
         <PricingSection plans={plans} />
       </div>
     </div>

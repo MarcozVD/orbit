@@ -42,6 +42,8 @@ export interface RunAssistantOptions {
   onWorkflowProposal?: (proposal: import("./workflows/model.ts").WorkflowProposal) => void;
   /** Spaces of the active profile (id + name) for `create_item` (T25). */
   spaces?: Array<{ id: string; name: string }>;
+  /** How the person wants to be addressed (T60), so the assistant uses it in its replies. */
+  address?: string;
   /** Called as each timeline row is completed, so the UI can paint it live. */
   onStep?: (step: AssistantStep) => void;
   signal?: AbortSignal;
@@ -103,6 +105,7 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
           trigger: workflow.trigger,
         })),
         spaces: options.spaces,
+        address: options.address,
       }),
     },
     { role: "user", content: options.prompt },

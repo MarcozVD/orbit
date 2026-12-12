@@ -15,6 +15,7 @@ import { assistantText } from "./messages.ts";
 import { requestNavigation } from "./navigation.ts";
 import { resolveLocalNavigation } from "./localNavigation.ts";
 import { createRateLimitedProvider, dailyUsageIn, type RateLimitInfo } from "./rateLimit.ts";
+import { addressName, readIdentity } from "../shell/plan.ts";
 import { ASSISTANT_TOOLS, formatLocalDate, selectTools } from "./tools.ts";
 import type { AssistantArtifacts, AssistantStep, ChatProvider } from "./types.ts";
 import { planWorkflow, createIntent } from "./workflows/plan.ts";
@@ -270,6 +271,7 @@ export function useAssistantRun(options: UseAssistantRunOptions) {
           signal: current.signal,
           workflowStore: store,
           spaces,
+          address: addressName(readIdentity()),
           onWorkflowProposal: (proposal) => {
             const workflow = store.find(proposal.workflow.id);
             if (!workflow) return;

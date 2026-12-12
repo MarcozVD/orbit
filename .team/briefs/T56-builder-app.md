@@ -1,0 +1,9 @@
+# T56 — Interfaz de los 5 agentes (cadena visible) y flujo "pega un documento" → builder-app (Opus)
+
+**Decisión de la persona (D87):** todo en local; los 5 agentes son el plus de la demo. **Rama:** `feat/t56-agentes-ui` desde `origin/main` · **Worktree:** `orbit-wt/t4b-app` (cambia de rama) · **Timebox:** 120 min. Skills: `impeccable`, `gsap`, `genjutsu`; shadcn y el estilo Mono ya acordado.
+Codex (T55) hace la lógica en `crates/` y `apps/desktop/src/lib` (cliente SSE, hook `useAgentRun`, tipos); **tú solo `views`, `components`, estilos**. Mientras su hook no esté, trabaja con eventos simulados del contrato real (`.team/handoffs/T52-builder-conexiones.md`, sección "Eventos SSE": `step` running/done/error con agente, resumen, modelo, tokens, ms; `final` con acciones y totales; `error`).
+## Hacer
+1. **Vista Agentes:** muestra la cadena de los 5 agentes (Conversador, Lector, Sintetizador, Clasificador, Planificador) con el estado de cada paso en vivo (esperando, trabajando, listo, error), lo que cada uno hizo en una línea, modelo, tokens y tiempo; al abrir un paso se ve lo que se pasaron entre sí (el resumen, nunca el documento). Dos tarjetas "próximamente" discretas: Redactor y Verificador. Que sea claro para quien no es técnico.
+2. **Flujo "pega un documento"** en el asistente (el panel/Inicio ya existentes): pegar texto → "Lector" entra animado → propuesta "¿Crear estos 3?" con confirmar/editar/descartar; transiciones suaves (la persona pidió que se vea cómo entra y se acomoda lo que hace el agente), skeletons mientras corre, el botón del asistente con la pista "también puedes hacerlo con el agente" ya pedida (D73) si no está.
+3. **Estados honestos:** sin claves, cuota agotada, servicio apagado: mensajes claros y la forma de arreglarlo, sin jerga.
+4. Pruebas de componentes y capturas claro/oscuro (`.team/capturas/T56-*`), `bash scripts/check.sh` verde. Avisa al líder por hc al terminar (D86).

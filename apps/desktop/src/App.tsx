@@ -12,10 +12,11 @@ import { MODULE_TITLES, isBoardSection, projectOf, spaceOf, type ModuleKey } fro
 import { ASSISTANT_OPEN_EVENT, AssistantProvider, useAssistant } from "./components/AssistantHost.tsx";
 import { ItemSheet } from "./components/ItemSheet.tsx";
 import { NewProjectDialog } from "./components/NewProjectDialog.tsx";
-import { Onboarding } from "./components/Onboarding.tsx";
+import { IdentityStep, Onboarding } from "./components/Onboarding.tsx";
 import { LoadingBlock, gate } from "./components/States.tsx";
 import { OrbitProvider, useOrbit } from "./data/OrbitProvider.tsx";
 import { t } from "./i18n.ts";
+import { addressName, chooseProfile, needsIdentity, usePlan } from "./shell/plan.ts";
 import { currentEntry, prune, pushEntry, startHistory, type NavEntry } from "./lib/nav-history.ts";
 import { loadMenu, saveMenu, type MenuView } from "./lib/menu.ts";
 import type { Command } from "./lib/palette.ts";
@@ -46,6 +47,7 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
   const activeSpaceIds = useMemo(() => profileId === null ? null : new Set(
     spaces.filter((space) => space.profile_id === profileId).map((space) => space.id),
   ), [profileId, spaces]);
+  const { plan, chosen, identity, setChosen, setIdentity } = usePlan(profile?.id ?? null);
   const toast = useToast();
   const position = useNoticePosition();
   const board = useRef<ViewHandle | null>(null);
@@ -76,8 +78,15 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
   // `choosing`: the onboarding is open on purpose (re-choosing a trade).
   const [choosing, setChoosing] = useState(false);
 
-  const choose = (id: string) =>
-    selectProfile(id).then(
+  const choose = (id: string) => {
+    // T60: the free plan opens two trades; the rest stay locked with the reason shown.
+    const next = chooseProfile(plan, chosen, id, profile?.id ?? null);
+    if (!next.access.allowed) {
+      toast(next.access.reason ?? t("onboarding.locked"), "error");
+      return;
+    }
+    setChosen(next.chosen);
+    return selectProfile(id).then(
       () => {
         setChoosing(false);
         setSection("home");
@@ -85,6 +94,7 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
       },
       () => toast(t("toast.failed"), "error"),
     );
+  };
 
   // The assistant navigates while it works: switch the view and light up what it touched (T34).
   useEffect(
@@ -237,10 +247,25 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
   const blocked = gate(phase, offline, () => void reload()) ?? (profile && !spacesMatch ? <LoadingBlock /> : null);
 
   if (!blocked && (choosing || (phase === "ready" && !profile))) {
+    // T60: on the very first run Orbit asks who you are before the trade; «choose a trade again»
+    // keeps the name and only shows the trades.
+    const firstRun = !profile && needsIdentity(identity);
+    const address = addressName(identity);
     return (
       <div className="flex h-full flex-col bg-background">
         <HeaderStrip minimal title="" assistantOpen={false} onToggleAssistant={() => undefined} notices={null} />
-        <Onboarding profiles={profiles} onChoose={(id) => void choose(id)} />
+        {firstRun ? (
+          <IdentityStep initial={identity} onSave={(next) => setIdentity(next)} />
+        ) : (
+          <Onboarding
+            profiles={profiles}
+            onChoose={(id) => void choose(id)}
+            plan={plan}
+            chosen={chosen}
+            active={profile?.id ?? null}
+            greeting={address ? `${t("onboarding.greeting")}, ${address}.` : undefined}
+          />
+        )}
       </div>
     );
   }

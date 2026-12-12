@@ -414,6 +414,52 @@ export const es = {
   "workflows.step.running": "En curso",
   "workflows.step.done": "Completado",
   "workflows.step.failed": "Con error",
+
+  // Primer arranque: nombre y trato (T60).
+  "identity.title": "Hola, ¿cómo te llamas?",
+  "identity.body": "Orbit te saluda y el asistente se dirige a ti con este nombre. Se guarda solo en este equipo y lo cambias cuando quieras en Configuración.",
+  "identity.name": "Tu nombre",
+  "identity.name.placeholder": "Por ejemplo: Ana María Restrepo",
+  "identity.callme": "¿Cómo quieres que te llame?",
+  "identity.callme.placeholder": "Por ejemplo: Ana, o Dra. Restrepo",
+  "identity.callme.hint": "Si lo dejas vacío, uso tu primer nombre.",
+  "identity.continue": "Continuar",
+  "identity.greeting": "Hola",
+  "identity.incomplete": "Escribe tu nombre para continuar.",
+  "onboarding.greeting": "Hola",
+
+  // Límite de perfiles por plan (T60).
+  "onboarding.allowance": "Perfiles del plan",
+  "onboarding.chosen": "Elegido",
+  "onboarding.locked": "Bloqueado",
+  "plan.limit.reason": "Tu plan Gratis incluye 2 perfiles. Quita uno en Cuenta → Planes o cambia a Pro.",
+  "plan.profiles": "Perfiles",
+  "plan.profiles.free": "2 de los 4 oficios",
+  "plan.profiles.all": "Todos los oficios",
+  "plan.assistant": "Asistente",
+  "plan.assistant.own": "Con tu propio modelo de IA (tu clave)",
+  "plan.assistant.included": "Modelo de Orbit incluido",
+  "plan.data": "Tus datos",
+  "plan.data.local": "En tu equipo, sin nube",
+  "plan.sync": "Sincronización entre equipos",
+  "plan.sync.value": "Calendarios y dispositivos",
+  "plan.team": "Espacios compartidos y roles",
+  "plan.team.value": "Dueño, editor y lector",
+  "plan.soon": "Próximamente",
+  "plan.preview.title": "Vista previa del plan",
+  "plan.preview.body": "Elige un plan para ver la app como se vería. Es local y no hay cobro: la cuenta en la nube todavía no está disponible.",
+  "plan.preview.current": "Vista previa",
+  "plan.preview.profiles": "Perfiles abiertos",
+  "plan.preview.release": "Liberar",
+  "plan.preview.active": "En uso",
+  "plan.preview.saved": "Plan de la vista previa guardado",
+
+  // Nombre y trato en Configuración y Sobre mí (T60).
+  "settings.identity": "Nombre y trato",
+  "settings.identity.body": "Así te saluda Orbit y así te llama el asistente.",
+  "settings.identity.name": "Tu nombre",
+  "settings.identity.callme": "Cómo te llamo",
+  "settings.identity.saved": "Nombre guardado",
 } as const;
 
 export type MessageKey = keyof typeof es;

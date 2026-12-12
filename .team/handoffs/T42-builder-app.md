@@ -1,6 +1,6 @@
-# T42 — builder-app (refactor completo de la app) — HECHO
+# T42 — builder-app (refactor completo de la app) — HECHO (+ T50 visual, pendiente del visto bueno de la persona)
 
-**Tiempo usado:** ~1 jornada, dentro del límite acordado (hoy 23:59, Q14) · **Rama / commit:** `feat/t42-refactor-app` @ `3fa543d` (PR #49) (desde main `0ff5dec`) · Worktree `C:/Users/mvale/Documents/orbit-wt/t4b-app`
+**Tiempo usado:** ~1 jornada, dentro del límite acordado (hoy 23:59, Q14) · **Rama / commit:** `feat/t42-refactor-app` @ `b879c3d` (PR #49; T42 hasta `3fa543d`, T50 después) (desde main `0ff5dec`) · Worktree `C:/Users/mvale/Documents/orbit-wt/t4b-app`
 
 Plan acordado con la persona (grilling, 19 decisiones): `.team/briefs/T42-plan-acordado.md`.
 
@@ -52,6 +52,67 @@ Tres bloques, como en Q14: sistema, luego shell, luego vistas.
 - Lo funcional (voz que no responde, guardar…) es de Codex en T49. Aquí no se tocó lógica de `crates/` ni de `lib/`.
 - Las pruebas `board.test.mjs` y `trade.test.mjs` vuelven a esperar `chat` en Hoy. `trade.test.mjs` queda idéntico a main.
 
+## Añadido 3 · T50 (D72/D73, Q22–Q31 acordadas; Q23 elegida por la persona: panel lateral)
+
+Rama `feat/t42-refactor-app`. Fusioné `feat/t49-funcional` (PR #50, Codex) para cablear su lógica; el merge no tuvo conflictos. Sigue en PR #49.
+
+- **Conversación (T49 cableado).** `AssistantHost` usa `useAssistantConversation` una sola vez. Cada perfil conserva su historial al cambiar de perfil (Q22), y el panel tiene «Borrar historial de este perfil» con confirmación. Si falla guardar el historial, se avisa.
+- **Modo Hablar sin caja (Q25).** En el panel, la caja de texto se oculta. Queda el orbe grande, que muestra si escucha, piensa o habla, con los subtítulos y los botones Detener y Escribir. La voz local del sistema responde. Hablar vive siempre en el panel; el botón Hablar de Inicio abre el panel.
+- **Bloqueos entre escribir, dictar y hablar.** Antes, una sesión de Hablar abierta rechazaba sin aviso lo que se escribía, y los botones quedaban muertos mientras el asistente trabajaba o hablaba. Ahora:
+  - el texto escrito espera, se cierra el micrófono y después se envía;
+  - se dice por qué no se puede, por ejemplo «Espera a que el asistente termine o pulsa Detener»;
+  - Enviar pasa a ser Detener mientras el asistente trabaja;
+  - lo dictado se suma a lo ya escrito;
+  - Enter usa `isComposerSubmit` de T49 (respeta el IME y Shift+Enter).
+- **Inicio (Q23/Q24).**
+  - La caja y las cuatro tarjetas comparten la primera fila. Debajo, sin hueco, van Hechos/Vencimientos y Recientes, y al final los proyectos.
+  - La respuesta se abre en el panel lateral y no empuja la página. La persona comparó con una tarjeta bajo la caja y eligió el panel, así que la variante de prueba se retiró.
+- **Hoy (Q26).**
+  - El bloque Chat se quitó. Un tablero guardado que aún lo tenga recibe Detalle en su lugar, sin duplicarlo.
+  - El semáforo pasa debajo del plan del día (franja inferior).
+  - Abrir una tarea ya no salta: la causa era el `autoFocus` del título del Detalle en línea, que desplazaba la página. Medido: scroll 0 antes y 0 después.
+  - Las cuatro cifras van en una franja compacta y la Agenda parte en tamaño pequeño.
+- **Espacios con el asistente abierto** (pedido de la persona durante la tarea).
+  - La columna lateral solo aparece si hay sitio (container query ≥ 1100 px). Con el asistente abierto, Detalle y los demás bloques laterales bajan debajo de las 3 columnas, a todo el ancho, y el formulario se reparte en filas.
+  - Cada columna del Kanban muestra como máximo 5 tarjetas, con «Ver N más»; la seleccionada siempre se ve.
+- **Aviso «También lo puedes hacer con el asistente» (Q29).**
+  - Sale tras crear, editar, mover o poner fecha a mano, 1,2 s después del aviso propio de la acción. El botón Asistente brilla 6 s.
+  - «Probar» abre el panel con el comienzo del pedido ya escrito. «No volver a mostrar» lo apaga en este equipo.
+  - Reglas en `shell/nudge.ts`, con pruebas: una vez por tipo y sesión, al menos 10 min entre avisos.
+- **Crear flujo (Q8 del pedido):** ventana centrada con el fondo difuminado (blur `sm`, aplicado a todos los diálogos). Borrar un flujo cierra si sale bien y avisa si falla (nota de T49).
+- **Configuración (Q30).**
+  - Ocupa todo el ancho: dos columnas, tres en pantallas grandes.
+  - Nueva sección **Apariencia**: tema (claro, oscuro o como el sistema), acento con 6 presets (tokens en `styles.css`), tipografía (Geist, del sistema o con serifa) y **tamaño de la app**: 80, 90 (por defecto), 100, 110 o 125 %.
+  - El acento y la tipografía se guardan con `desktop-preferences` de T49.
+  - El zoom es CSS sobre el nativo: en Tauri suma solo la diferencia sobre el 90 % que ya aplica T49; en el navegador aplica el factor entero, así que la web también sale al 90 %.
+- **Sobre mí y Cuenta como perfil (Q31).**
+  - Cabecera con banda, iniciales, nombre, oficio y espacios, y cuatro cifras: hechas este mes, vencen en 7 días, abiertas y espacios.
+  - Sobre mí añade «Actividad reciente» a dos columnas. Cuenta muestra el plan actual en la cabecera.
+- **Más vistas (Q28).** Los espacios y proyectos tienen ahora las pestañas **Tabla** (orden por columna y filtro por palabras sin acentos) y **Cronograma** (6 semanas, barras, línea de hoy, Hoy y flechas). La vista que encaja con el oficio lleva la marca «sugerida»: Cronograma para abogado y estudiante, Tabla para contador. Se conserva la pestaña por defecto.
+- **Nuevo espacio (Q27).** Nombre más tipo (Tablero o Lista), con miniatura de cada uno. Queda como **Borrador** etiquetado en el menú (`custom-space-drafts` de T49) y explica que aún no guarda tareas.
+- **Cambio de tema sin bordes negros (punto 13).** El relieve (box-shadow) cambiaba de golpe mientras los colores hacían un fundido de 320 ms. Ahora toda la pantalla funde como una sola imagen (View Transitions). Con movimiento reducido el cambio es inmediato.
+- **Teclado (punto 1).** Hay un contorno de foco visible en todo control; antes, `relief` tapaba el anillo de shadcn. Las tarjetas de vencimiento y del Kanban se alcanzan con Tab y se abren con Enter. Las filas de Tabla y las barras del Cronograma también.
+- **Detalle:** botón **Borrar** con confirmación (`deleteItem` de T49). Si guardar falla, se muestra el mensaje de la API.
+- **Avisos:** el aviso nativo del sistema muestra el texto limpio de la tarjeta, sin el protocolo de respuesta (nota de T49).
+- **Pruebas nuevas.** `shell/nudge`, `shell/appearance`, `views/table-timeline`, cifras del perfil en `dashboard` y el Chat retirado de Hoy en `board`. Las expectativas de `board`/`trade` cambian de `chat` a `detail` en Hoy y añaden `table` y `timeline` a las pestañas, porque es lo que pidió la persona; no se bajó ningún listón.
+- **Evidencia T50.**
+  - Rama en `b153e25`; incluye el merge de `feat/t49-funcional` @ `bd9d28b`.
+  - `scripts/check.sh` sale verde, incluidas todas las pruebas de `apps/desktop` (**251 pass / 0 fail**), y `pnpm lint` está limpio. El check corrió con `CARGO_TARGET_DIR` temporal porque `target/debug/orbit.exe` del worktree está bloqueado por un `orbit demo --ui` abierto a las 16:26 que no inicié yo y no detuve; es el mismo check completo.
+  - Ventana Tauri real (`tauri build --debug --no-bundle`) con una base sembrada aparte, puerto 8766 y perfil WebView2 temporal, manejada por CDP en loopback:
+    - zoom nativo al 90 % sin CSS añadido;
+    - Hoy con Detalle;
+    - espacio con el asistente abierto y Detalle debajo;
+    - cambio de tema sin bordes negros;
+    - 0 errores de consola.
+  - Capturas: `T50-escritorio-*`.
+- **Cierre del refactor (D76).**
+  - Cuenta → Planes: las tres tarjetas comparten filas (CSS subgrid), así que el botón queda a la misma altura y con el mismo tamaño, y las listas también se alinean.
+  - Inicio → «Hechos y vencimientos»: la gráfica crece hasta llenar la caja (antes tenía 220 px fijos).
+  - Commit `b879c3d`. Pasaron typecheck, lint y las pruebas de la app (251/0). No volví a correr `check.sh` completo porque el cambio es de estilos en dos archivos y no toca Rust.
+  - Capturas: `T50-cuenta-planes-alineados`, `T50-inicio-grafica-completa`.
+- **NO EJECUTADO.** Hablar de punta a punta con micrófono y proveedor reales. Se vio con un micrófono simulado, bloqueando el envío de audio a la nube: el escenario sin caja, el orbe, Detener y Escribir. La voz del asistente es la de Codex (T49).
+- **Capturas** en `.team/capturas/T50-*`: inicio, hoy, espacio con el asistente abierto, tabla, cronograma, nuevo flujo, nuevo espacio, configuración, sobre mí, cuenta y hablar.
+
 ## Evidencia
 - `pnpm typecheck` → limpio (desktop, ui, shared).
 - `pnpm lint` → limpio.
@@ -95,7 +156,10 @@ Tres bloques, como en Q14: sistema, luego shell, luego vistas.
 | `packages/ui/CREDITS.md` (`HUECO: confirm`) | La licencia de Contact Card (5689) y de Pricing Section (6247) no figura en lo descargado; tampoco el autor de 6247 | La descarga de 21st.dev no lo trae | Confirmar en la página de 21st.dev |
 | `apps/desktop/test/design.test.mjs` | Las anclas pasan de Sky a Mono y el chequeo de hex sueltos ignora los selectores de atributo `[stroke='#ccc']` de shadcn Chart | Cambio de paleta acordado (Q1). Los hex están dentro de selectores de recharts, no son colores de Orbit | — (las pruebas AA no cambiaron) |
 | `test/board.test.mjs`, `test/trade.test.mjs`, `test/scroll.test.mjs`, `test/home.test.mjs` | Las expectativas cambian a «Hoy sin módulo chat», `pt-5` y el saludo neutro | Decisiones Q6 y Q8 y la corrección del texto. No se bajó ningún listón | — |
-| `ChatModule` | Un tablero guardado con «chat» muestra un aviso que abre el panel | El asistente ahora vive en el panel (Q6) | — |
+| Bloque Chat | Retirado de Hoy y de «Añadir módulo»; un tablero guardado con él recibe Detalle | La persona lo pidió (T50, revierte Q20) | — |
+| `apps/desktop/src/shell/CustomSpaces.tsx` (`HUECO:`) | Los espacios personalizados son borradores locales sin tareas | No hay contrato para crear un espacio en el núcleo (Codex lo pidió al integrador el 12-11 16:48) | Contrato `POST /api/spaces` + `space.created`; convertir el borrador en espacio real |
+| Zoom de la app | Se aplica con CSS `zoom` sobre el 90 % nativo de Tauri, no con `set_zoom` | Cambiarlo en caliente con la API nativa necesita el permiso `core:webview:allow-set-webview-zoom` en `src-tauri` (área de Codex) | Añadir el permiso y llamar `getCurrentWebview().setZoom()` |
+| Tamaño de texto (Q30) | No hay control aparte; lo cubre «Tamaño de la app» | Gran parte de la interfaz usa px fijos: un tamaño de texto por rem solo cambiaría una parte | Pasar los tamaños a rem si se quiere separar |
 
 ## Preguntas abiertas
 - Fuente: impeccable marca Geist como «overused». ¿Se mantiene (D de T27) o se cambia en la landing?

@@ -13,12 +13,11 @@ import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t, tDynamic } from "../i18n.ts";
 import { dueLabel, isoDay } from "../lib/dates.ts";
 import { SPACE_DOT } from "../shell/AppSidebar.tsx";
+import { readIdentity } from "../shell/plan.ts";
 import { dashboardStats, projectProgress, recentItems, weeklySeries } from "./dashboard.ts";
 import { buildHomeBrief } from "./home.ts";
 import { templatesFor } from "./templates.ts";
 import { AssistantConversation } from "../shell/AssistantPanel.tsx";
-
-const NAME_KEY = "orbit.name";
 
 /** One figure beside the assistant box: compact, the whole card is the link (T50 Q24). */
 function Stat({ label, value, hint, icon: Icon, tone, onClick }: { label: string; value: number; hint: string; icon: ComponentType<{ className?: string; strokeWidth?: number }>; tone?: "danger" | "warn"; onClick: () => void }) {
@@ -173,7 +172,16 @@ function Projects({ onGo }: { onGo: (section: string) => void }) {
 
 export function HomeView({ onGo, onOpenItem }: { onGo: (section: string) => void; onOpenItem: (item: Item | null) => void }) {
   const { items, projects, spaces, profile } = useOrbit();
-  const brief = buildHomeBrief({ name: window.localStorage.getItem(NAME_KEY), now: new Date(), items, projects, spaces, vocabulary: profile?.vocabulary });
+  const identity = readIdentity();
+  const brief = buildHomeBrief({
+    name: identity.name,
+    callMe: identity.callMe,
+    now: new Date(),
+    items,
+    projects,
+    spaces,
+    vocabulary: profile?.vocabulary,
+  });
   const stats = dashboardStats(items, new Date());
 
   return (
