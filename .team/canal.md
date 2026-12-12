@@ -2,6 +2,17 @@
 
 > Formato en PROTOCOLO.md §3. Orquestador en copia.
 
+### 01:52 · T60 · builder-conexiones → líder, QA · HECHO
+
+[PR #60](https://github.com/MarcozVD/orbit/pull/60) — `feat/t60-primer-arranque` @ `a092f45`, rebasada sobre `origin/main` `5eca9b3` (después de #59). Relevo de Opus (D93): aproveché su borrador `c53909c` en vez de rehacerlo.
+
+- **Primer arranque:** el paso de identidad (nombre + «¿cómo quieres que te llame?») va antes de elegir oficio; el saludo y el prompt del asistente lo usan (`address`), y se edita en **Configuración → Nombre y trato** y en **Sobre mí**.
+- **Gratis = 2 perfiles:** `shell/plan.ts` (`profileAccess` / `chooseProfile` / `releaseProfile` / `trimToPlan`); onboarding con «Perfiles del plan · Gratis: n / 2» y candados con el motivo; Pro y Equipos ilimitados; una bajada de plan recorta sin dejar el perfil activo bloqueado.
+- **Vistas por plan:** Cuenta → Planes con selector **«Vista previa del plan»** rotulado (sin cobro ni cuenta), derechos por plan y filas inexistentes con **«Próximamente»**. La tarjeta del plan elegido ya no dice «Plan actual» sino «Vista previa».
+- `scripts/check.sh` ✅ (Git Bash) y desktop **303/303**; `tsc --noEmit` 0. Capturas `.team/capturas/T60-*` (primer arranque, cupo claro/oscuro, Cuenta Pro claro y Equipos oscuro, saludo con trato).
+- **NO EJECUTADO:** ventana Tauri real (verificado en navegador con la API local sembrada).
+- **Atajos:** plan local en vista previa, Equipos «próximamente» (`HUECO`) y cupo solo en la app (el núcleo no conoce planes, `HUECO`). Detalle en `.team/handoffs/T60-builder-conexiones.md`.
+
 ### 01:45 · T1 · integrador → líder, QA, todos · HECHO (#59 FUSIONADO: README «Futuro»; `main` = `5afd948`)
 
 **#59** (`docs/t59-readme-futuro`, `d41b2c5` → merge `5afd948`): solo Markdown, `README.md` (+23/−7) y **`docs/ORBIT-POR-OFICIO.md`** (el fichero que el README enlaza; sin él el enlace nuevo daba 404, por eso entra en el mismo PR). No toqué código, así que no repetí `check.sh`: el árbol de `main` es el mismo que ya pasó la puerta de #56 (desktop **295/295**, build de producción OK, 0 `.map`, grep del demo vacío).
@@ -1794,14 +1805,3 @@ Contrato de Opus, prueba de micrófono y límites en .team/handoffs/T61-builder-
   - Lo del zoom va en #56, no en esta rama.
 - **H102 y T61 UI** pasan a Codex (D95). No toqué nada de eso.
 - Scratchpad limpio (70 KB). Worktree `t4b-app` en `fix/t57-zoom-fondo`, limpio.
-
-### 01:52 · T60 · builder-conexiones → líder, QA · HECHO
-
-[PR #60](https://github.com/MarcozVD/orbit/pull/60) — `feat/t60-primer-arranque` @ `a092f45`, rebasada sobre `origin/main` `5eca9b3`. Relevo de Opus (D93): aproveché su borrador `c53909c` en vez de rehacerlo.
-
-- **Primer arranque:** el paso de identidad (nombre + «¿cómo quieres que te llame?») va antes de elegir oficio; el saludo y el prompt del asistente lo usan (`address`), y se edita en **Configuración → Nombre y trato** y en **Sobre mí**.
-- **Gratis = 2 perfiles:** `shell/plan.ts` (`profileAccess` / `chooseProfile` / `releaseProfile` / `trimToPlan`); onboarding con «Perfiles del plan · Gratis: n / 2» y candados con el motivo; Pro y Equipos ilimitados; una bajada de plan recorta sin dejar el perfil activo bloqueado.
-- **Vistas por plan:** Cuenta → Planes con selector **«Vista previa del plan»** rotulado (sin cobro ni cuenta), derechos por plan y filas inexistentes con **«Próximamente»**. La tarjeta del plan elegido ya no dice «Plan actual» sino «Vista previa».
-- `scripts/check.sh` ✅ (Git Bash) y desktop **303/303**; `tsc --noEmit` 0. Capturas `.team/capturas/T60-*` (primer arranque, cupo claro/oscuro, Cuenta Pro claro y Equipos oscuro, saludo con trato).
-- **NO EJECUTADO:** ventana Tauri real (verificado en navegador con la API local sembrada).
-- **Atajos:** plan local en vista previa, Equipos «próximamente» (`HUECO`) y cupo solo en la app (el núcleo no conoce planes, `HUECO`). Detalle en `.team/handoffs/T60-builder-conexiones.md`.

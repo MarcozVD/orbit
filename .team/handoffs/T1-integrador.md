@@ -719,3 +719,29 @@ Relevo del integrador tras agotarse la cuota DeepSeek `:free` (C16). QA relevada
 - **HUECO (README de otro agente):** el `--ff-only` de `main` falló porque `README.md` estaba modificado sin commitear por otro agente. Guardé su copia en `%TEMP%\README.local.md`, restauré el fichero, fusioné y **reapliqué sus 21 líneas**, sustituyendo solo el párrafo «Simulado o limitado» por la versión nueva de #58. Queda como modificación local sin commitear (suya, no mía).
 - **HUECO (lote-1 nunca usado):** el líder cambió a fusiones manuales; la rama `integr/lote-1` no llegó a crearse, así que no hubo nada que descartar.
 - **Pendiente de otro dueño:** borrar las tres remotas fusionadas con worktrees vivos y la local `fix/t57-zoom-fondo` cuando esos agentes suelten sus worktrees.
+
+---
+
+## Ronda 2026-12-12 01:30–01:50 · T59 (README «Futuro») + documentación de equipo
+
+**Rama / commit:** `main` @ `5afd948` (local = `origin`).
+
+### Qué se hizo
+
+1. Saqué del árbol principal el `README.md` pendiente (`+23/−7`) a una rama limpia `docs/t59-readme-futuro` desde `origin/main` (`5eca9b3`), junto con `docs/ORBIT-POR-OFICIO.md`, que el README enlaza desde «Documentación» (sin ese fichero el enlace nuevo daba 404). Commit `d41b2c5`; PR **#59**; `gh pr merge 59 --merge --delete-branch` → `5afd948`.
+2. Revisé, contra el código de `main`, cada afirmación del README: cadena de 5 agentes (`crates/agentd/src/agents.rs:18-22`), Redactor/Verificador sin motor y como «Próximamente» (`views/agent-chain.ts:27-30`, `AgentChain.tsx:263`), Dictar con Whisper de Groq (`crates/llm/src/provider.rs:34`, `POST /api/assistant/transcribe`), Hablar con voz local y resumen filtrado (`lib/speech.ts`: `NAME_LIKE`/`SENSITIVE_DETAIL`), landing con planes a la beta (`apps/landing/src/sections/Plans.tsx:15,59`), `apps/cloud` 13 pruebas verdes, D87 en `DECISIONES.md`, `IDEA.md` §16/§18, flujos «Escrito»/«Aprendido» (`i18n.ts:373-374`), `crates/sandbox` placeholder.
+3. Corregí lo que ya no era cierto: cabecera `bd474b2`/271-271/T56 `e9c2864` (head que falló el gate del bundle) → `5eca9b3` y **295/295**; y las dos balas de «Limitaciones conocidas» que contradecían el párrafo de la demo (seed anclado a 2026-12-04, pasos 3–6 bloqueados) → H100 cerrado, pasos 3 y 5 ejecutados, restan H101/H102/H69.
+4. PR de documentación de equipo con los ficheros pendientes de `.team/` (briefs, handoffs, decisiones, log, canal, capturas) y los dos `.gitignore`, tras escaneo de secretos y excluyendo `.team/scripts`, `.team/backups` y todo lo ignorado.
+
+### Criterio de aceptación
+
+- [x] Rama desde `origin/main` con SOLO `README.md` (+ el fichero que enlaza).
+- [x] Nada del futuro presentado como hecho; cada fila con estado.
+- [x] `main` actualizado por `--ff-only`; remota y local del PR de README borradas.
+- [x] Árbol principal sin `README.md` modificado ni `docs/ORBIT-POR-OFICIO.md` sin seguimiento.
+
+### HUECO / atajos
+
+- **HUECO (docs sin `check.sh`):** el PR #59 es Markdown puro y el árbol era idéntico al de la puerta de #56 (295/295, build de producción y grep vacío); no repetí `check.sh` y lo dejo escrito en el canal.
+- **HUECO (commit de `.team/` desde el clon principal):** la documentación de equipo se commitea desde el clon principal porque ahí viven los ficheros pendientes; otros agentes escriben en `.team/` a la vez, así que el commit es una foto del momento.
+- **Atajo aceptado:** las capturas nuevas (45 PNG, ~6 MB) entran en el commit de documentación; son evidencia citada por los handoffs y el patrón ya existe (308 capturas versionadas). Revisé la de Configuración: la clave sale enmascarada (`····uLCh`).
