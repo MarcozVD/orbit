@@ -1,0 +1,8 @@
+# T58 — Cerrar los 11 huecos que afectan la demo → builder-conexiones
+
+**Decisión de la persona (D89):** "vamos a cerrar los 11 huecos que afectan la demo". **Rama:** `fix/t58-huecos-demo` desde `origin/main` · **Worktree:** `orbit-wt/t58-huecos` · **Timebox:** 120 min.
+Los 11 (HUECOS.md, "bloquea la grabación" y "en la ruta del video"): **H96, H97, H100, H101, H103, H72, H99, H98, H102, H71, H69**. Varios ya se arreglaron después de escribirse (H96/H97 con T47, H103 con #43/#44/#47, T29 aprobada, nuevo flujo de agentes #54): **verifica cada uno contra `main` actual** con evidencia (prueba, captura o ejecución real) y marca cerrado, o arréglalo.
+## Hacer
+1. Por hueco: estado actual en `main` (cerrado con evidencia / abierto), causa y arreglo. Los que sean de lógica, seed, `crates/` o `apps/desktop/src/lib`, los arreglas tú con prueba. Los que sean de **interfaz** (views, components, estilos) NO los toques: déjalos en una lista para Opus con archivo, causa y cambio mínimo.
+2. Atención especial: **H100** (seed caducado: que los datos de ejemplo no queden vencidos al grabar el 12-12; fechas relativas a hoy), **H101** (toast nativo de Windows: observarlo y que el clic abra Orbit en el sitio correcto; hoy Windows lo atribuye a PowerShell en el build de desarrollo), **H72** (decide el disparador del aviso proactivo "tick"), **H99** (protocolo crudo visible), **H102** (avisos sin filtrar por perfil), **H69** (solo paso 6b de Deska: ver `apps/deska`).
+3. Actualiza `.team/HUECOS.md` (resumen y estado de esos 11 con evidencia). `bash scripts/check.sh` verde. P2 si tocas claves, red o notificaciones. Avisa por hc a t8h al terminar. No toques `apps/landing` ni los views/components/estilos (Opus).

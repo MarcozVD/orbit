@@ -1,0 +1,18 @@
+# P2 · T56 (#55 @ 99df62d) · revisor-seguridad · RECHAZADO (1 MAYOR)
+
+## MAYOR
+- `apps/desktop/src/components/agent-run.ts:59-68` y `:51-54` · L4.2/L3.4 · la cadena **simulada** es la única ruta de ejecución en producción: `runDocument` siempre usa `simulatedEvents` y `startRun(text, true)`, sin bandera `import.meta.env.DEV` ni comprobación de servicio conectado. Pegar cualquier texto produce siempre el caso inventado "Pérez vs. Gómez" con 3 acciones fijas (`:112-116`); al pulsar «Crear» (`AgentChain.tsx:161-171`) `createItem` guarda esos elementos inventados en el espacio real de la persona y el texto pegado se descarta. La insignia «Simulado» dice "no se envió nada" (cierto para el envío, no para el guardado); `ProposalCard` no avisa de que lo que se crea es de ejemplo. `localStorage["orbit.agents.demo"]` (`keys|quota|offline`) tampoco está limitado a desarrollo.
+- Arreglo mínimo: en `runDocument` usar los eventos simulados solo si `import.meta.env.DEV`; si no, ejecutar la cadena real con `useAgentRun`/`agent` de T55 y sin servicio mostrar `failureFor(503)`. Alternativa: con `run.simulated`, «Crear» desactivado o la propuesta dice "ejemplo, no viene de tu documento"; leer `orbit.agents.demo` solo en DEV.
+
+## Verificado sin hallazgos
+1) Confirmación explícita: `createItem` solo en `confirm()` (`AgentChain.tsx:161`), invocado solo por el `onClick` de «Crear» (`:214`); el evento `final` no escribe (`agent-chain.ts:150-159`); reintentar y abrir la vista no escriben; Enter en el textarea es envío de chat, no dispara «Crear»; «Editar»/«Descartar» no escriben; `proposalFrom` valida (herramienta conocida, título, fechas, ≤ 12 elementos) e ignora el `space_id` de la IA. 2) Todo se pinta como texto React (sin `dangerouslySetInnerHTML`, markdown, enlaces ni imágenes remotas; resúmenes ≤ 240, títulos ≤ 160). 3) `handoffTo` solo cuenta palabras; los errores salen de `failureFor` con texto fijo; sin `console.*` ni claves o rutas. 5) «Crear» es `<Button>` nativo, con `disabled` y `role="alert"`.
+
+## Menores (no bloquean)
+- `AgentChain.tsx:175`: tras un fallo parcial, volver a pulsar «Crear» recrea todos, incluidos los ya creados (retirar los creados de `items`).
+- `AgentChain.tsx:158`: el espacio destino se elige con regex sobre el nombre y cae en `spaces[0]`; al conectar el hook real usar `prepareAgentActions` de T55 (`agent-proposals.ts`), que valida espacio y proyecto del perfil activo y rechaza `source_item_id`.
+- `lastDocument` (ref en `AssistantPanel`) retiene el texto en memoria para reintentar. El foco no se mueve a la tarjeta de propuesta.
+
+No verificado: pruebas ni app (leído con `git show`).
+
+## Ronda 2 · #55 @ e9c2864 · APROBADO (2026-12-12 ~00:20)
+Sin BLOQUEANTES ni MAYORES. Simulación solo con `import.meta.env.DEV` (`agent-demo.ts:15-19`; `orbit.agents.demo` se lee después de esa comprobación) y aunque corriera no escribiría (`confirm` lanza si `demoActive`; «Crear» bloqueado con `run.simulated`). «Crear» solo por clic en `proposal-confirm` → `confirmAgentActions` (mismo perfil y `request_id`) → `prepareAgentActions` (zod, herramienta conocida, espacio/proyecto/regla del perfil activo, rechaza `source_item_id`). Fallo parcial: cada acción en su `try`, reintento sin duplicar (`appliedIndexes`, «Eso ya se creó.», `chainFrom` deja solo lo faltante); mensajes sin texto del documento ni claves. Sin `dangerouslySetInnerHTML`, sin `console.*` nuevos. Pendiente de comprobar por QA/integrador: `grep` sobre el `dist` de producción para confirmar que `orbit.agents.demo` y el caso "Pérez vs. Gómez" NO están en el bundle (el revisor no pudo construir).

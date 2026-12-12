@@ -540,3 +540,182 @@ Relevo del integrador tras agotarse la cuota DeepSeek `:free` (C16). QA relevada
 - Borradas: ramas locales `feat/t41-dictate-talk`, `feat/t44-trade-engines`, `feat/t40-shadcn-motion`, `fix/t47-demo-steps`, `integr/queue`, restos `feat/t33-views`, `feat/t35-agents-flows`, `fix/t37-token-budget`; **ramas remotas** `feat/t40-shadcn-motion`, `feat/t41-dictate-talk`, `feat/t44-trade-engines`, `fix/t47-demo-steps`, `fix/t37-token-budget` (esta última redundante: `git cherry main` sin ningún `+`); worktree `orbit-wt/integr`; `target/` de `t2-core`, `t4b-app`, `t5-assistant`; copias `%TEMP%\opencode\qa-{r2,t29b,t41,t47}`. `git ls-remote --heads origin` → **solo `main`**.
 - Intactos: `target/` del clon principal, `t23-preview` (app viva de la persona, PID 27660 + vite 23720 en 1420), `orbit-wt/qa`, `t1-base`.
 - `git status` del clon principal: solo `.team/`, `LINEAMIENTOS.md`, `README.md`, `docs/`, `agentes/` sin commitear (estado preexistente de otros agentes); **cero cambios míos en código, tipos o `Cargo.lock`**.
+
+---
+
+## Ronda 2026-12-11 20:20–20:48 · merges #50 y #48 (orden del líder; #49 intacto)
+
+**Rama / commit:** `main` @ `94712fa` (local = `origin`).
+
+### Qué se hizo
+
+1. **#50** (`feat/t49-funcional`, borrador → listo): merge de `origin/main` `e7492ff` en la rama sin conflictos → `bb65655`; `check.sh` verde en ese árbol (desktop 218/218); push normal; `gh pr merge --match-head-commit bb65655` → merge `0c2ffec`. `check.sh` en `main` → verde.
+2. **#48** (`feat/t48-cloud`, borrador, P2 r2 aprobado): rama `integr/t48` desde `feat/t48-cloud` + merge de `origin/main` `0c2ffec` sin conflictos → `7af358c`; `check.sh` verde (desktop 218/218, cloud en memoria incluida) y **suite PostgreSQL repetida 13/13** (postcondición de P2), con la salida pegada en `canal.md`; push `integr/t48:feat/t48-cloud` (fast-forward); `gh pr merge --match-head-commit 7af358c` → merge `94712fa`. `check.sh` en `main` → verde.
+3. **PostgreSQL:** sin Docker ni Postgres de sistema; usé el paquete embebido 18.3 que dejó T48 (`@embedded-postgres/windows-x64`, bin sin `psql`): `initdb -U orbit -A trust`, certs del clúster anterior, `ssl=on` en 127.0.0.1:56449, base `orbit_cloud_test` creada con el `pg` de `apps/cloud`. Como `src/postgres.ts` fuerza `ssl:{rejectUnauthorized:true}` y el cert es autofirmado, hay que pasar `NODE_EXTRA_CA_CERTS=<data>/server.crt`; sin eso, 12/13 fallan con `DEPTH_ZERO_SELF_SIGNED_CERT` (entorno, no código).
+
+### Evidencia
+
+- `check.sh` verde en `main` tras #50 (`%TEMP%\check-main-50.log`) y tras #48 (`%TEMP%\check-main-48.log`); verde también en `integr/t48` (`%TEMP%\check-48.log`, 218 desktop).
+- Suite PG: `%TEMP%\pg-suite-48.log` → `# pass 13 / # fail 0`. Copiada íntegra en `canal.md` 20:48.
+- `git rev-parse HEAD origin/main` → `94712fa…` en ambos.
+
+### Criterio de aceptación
+
+- [x] #50 fusionado en el orden pedido, listo de borrador, `check` verde.
+- [x] #48 fusionado con `integr/*`, `check` verde y suite PostgreSQL repetida y adjunta.
+- [x] #49 no tocado (sigue en borrador).
+- [x] P4 de ambas ramas, `target/` de `t49-funcional` y `t48-cloud`, y temporales de PostgreSQL.
+
+### Limpieza
+
+- Remotas borradas: `feat/t49-funcional`, `feat/t48-cloud`. Locales: `feat/t49-funcional`, `integr/t48`. Worktrees `t49-funcional` y `t48-cloud` → *detached* en `origin/main`. `target/` de ambos borrado (4,7 + 4,0 GB). `%TEMP%\orbit-integ-pg` y `%TEMP%\orbit-t48-pg-571b50de-…` borrados.
+- Intactas: `feat/t42-refactor-app` (#49) y `feat/t52-agentd` (#52) con sus worktrees; `target/` del clon principal; `t23-preview`.
+- `C:` = 26,2 GB libres. Cero cambios míos en código, tipos o `Cargo.lock`.
+
+---
+
+## Ronda 2026-12-11 20:55–21:07 · merge #49 (refactor de app)
+
+**Rama / commit:** `main` @ `48584ec` (local = `origin`).
+
+### Qué se hizo
+
+1. `integr/t42` desde `feat/t42-refactor-app` (`b879c3d`) + merge de `origin/main` `94712fa` → `fc2a93c`. **Sin conflictos**: el head de Opus ya contenía #50 (`0c2ffec` es ancestro), así que no hubo `apps/desktop/src/lib` que resolver; la unión de lógicas (#50 y Opus) es por construcción.
+2. Verificación de contenido en el árbol fusionado: presentes y cableados `records.ts`, `speech.ts`, `desktop-preferences.ts`, `keyboard.ts`, `nav-history.ts`, `use-assistant-conversation.ts`; apariencia (acento/tipografía/zoom) en `App.tsx`, historial y foco (`questionId`).
+3. `check.sh` en `integr/t42` → **verde, desktop 251/251** (`%TEMP%\check-49.log`; el primer intento falló por `orbit.exe` vivo desde `t4b-app/target`, cerrado el proceso y repetido). Push `integr/t42:feat/t42-refactor-app` y `gh pr merge 49 --match-head-commit fc2a93c` → `48584ec`.
+4. `check.sh` en `main` → verde, desktop 251/251, cloud 13, deska 10, shared 3, Rust 0 fallos (`%TEMP%\check-main-49.log`).
+
+### Criterio de aceptación
+
+- [x] #49 fusionado, actualizado con `origin/main` en `integr/*`.
+- [x] Ambas lógicas verificadas presentes y con sus pruebas (no solo build).
+- [x] `check.sh` verde antes y después; pruebas del escritorio 251/251.
+- [x] P4 (rama, `target/` de `t4b-app`, temporales).
+- [x] #51 intacto.
+
+### Limpieza
+
+- Remota `feat/t42-refactor-app` y local `integr/t42` borradas; worktree `t4b-app` → *detached* en `origin/main`; `target/` de `t4b-app` borrado (4,0 GB); `%TEMP%\orbit-qa-t4`, `%TEMP%\orbit-t44-qa-…` y los dos `%TEMP%\orbit-t49-…` borrados.
+- `git ls-remote --heads origin` → `main`, `feat/t52-agentd` (ajena). `C:` = 29,9 GB libres. Cero cambios míos en código, tipos o `Cargo.lock`.
+
+---
+
+## Ronda 2026-12-11 21:10–22:00 · merge #51 (agentd, T52b)
+
+**Rama / commit:** `main` @ `4f05179` (local = `origin`).
+
+### Qué se hizo
+
+1. `integr/t52` desde `feat/t52-agentd` (`866c336`, el commit aprobado por P2) + merge de `origin/main` `48584ec` → `3f37c0a`, **sin conflictos**. El diff de #51 es aditivo (`crates/agentd/**` nuevo, `crates/llm/**` ajustado, Docker/Caddy/prompts/README de ejemplo) y no toca `apps/desktop/src/lib`.
+2. `pnpm install --frozen-lockfile` en el worktree (el merge trajo `pnpm-lock.yaml` de #48/#49; resuelto sin cambios de lock).
+3. `check.sh` en `integr/t52` → **verde** (`%TEMP%\check-51.log`): desktop 251/251, cloud 13/13, deska 10/10, shared 3/3, `cargo` workspace con **agentd 88/88** (`test result: ok. 88 passed; 0 failed`).
+4. Push `integr/t52:feat/t52-agentd` (fast-forward `866c336..3f37c0a`) y `gh pr merge 51 --match-head-commit 3f37c0a` → `4f05179`.
+5. `check.sh` en `main` → **verde** (`%TEMP%\check-main-51.log`): mismos números (251 / 13 / 10 / 3 / 88).
+
+### Criterio de aceptación
+
+- [x] #51 fusionado tras actualizar con `origin/main` en rama `integr/*`.
+- [x] `check.sh` verde en el árbol fusionado y en `main`.
+- [x] P4: rama remota/local, `target/` de `t52-agentd`, temporales.
+- [x] `feat/t54-agent-token` (T54, en curso) intacta.
+
+### Limpieza
+
+- Remota `feat/t52-agentd` borrada por GitHub; local `integr/t52` borrada; worktree `t52-agentd` → *detached* en `origin/main`; `target/` borrado (6,3 GB; antes comprobé con `Win32_Process` que ningún `cargo`/`rustc` usaba `t52-agentd`). Sin temporales propios.
+- `git ls-remote --heads origin` → `main`, `feat/t54-agent-token` (ajena). `C:` = 26,9 GB libres.
+
+### HUECO / atajos
+
+- **HUECO (procedimiento, resuelto sin pérdida):** al hacer `git merge --ff-only origin/main` en el clon principal, abortó porque `.team/handoffs/T52b-builder-nucleo.md` existía como *untracked* y el merge quería crearlo. Verifiqué identidad byte a byte (`git hash-object` vs `git rev-parse origin/main:<path>` → `035cc09a` en ambos), borré el untracked y repetí el merge. Queda la lección: cuando un merge de `main` trae ficheros de `.team/` que otro agente dejó sin commitear, comprobar hash antes de borrar y **nunca** `stash`/`reset`.
+- **No verificado por mí:** `agentd` no se ejecutó como servicio en esta ronda (solo build + tests + compose/Caddy de ejemplo). El despliegue real es de la persona, como ya recogía el handoff de T52b.
+
+---
+
+## Ronda 2026-12-11 22:56–23:30 · merge #54 (T55 agentes locales)
+
+**Rama / commit:** `main` @ `bd474b2` (local = `origin`).
+
+### Qué se hizo
+
+1. `gh pr ready 54`; `integr/t55` desde `feat/t55-agentes-locales` `7b9e0d2` (ya contenía `origin/main` `4f05179`, `merge --no-ff` sin nada que hacer).
+2. Primer `check.sh` verde sobre `7b9e0d2` (desktop 258, agentd 95, llm 45+17, cloud 13) **pero** a las 23:02:53 el builder commiteó `27d362a` sobre mi rama (compartía worktree) y lo empujó: el head del PR cambió. **No fusioné**: P2 aprobaba hasta `5cc1cd0`. `ESCALA`/`PREGUNTA` al líder y entrada de canal 23:05.
+3. Líder lanzó P2 incremental `5cc1cd0..27d362a` → `APROBADO` en `T55-seguridad.md` (solo `local.rs`, `agentd.local.toml` de ejemplo, README/handoff; modelo de respaldo `deepseek/deepseek-v4.1-flash-1017-free`).
+4. `check.sh` repetido **sobre `27d362a`** → verde, mismos números (`%TEMP%\check-54-r2.log`). `gh pr merge 54 --merge --delete-branch --match-head-commit 27d362a` → `bd474b2`.
+5. `git merge --ff-only origin/main` en el clon principal (hubo que apartar `.team/handoffs/T55-builder-nucleo.md` untracked; ver HUECO) y `check.sh` en `main` → verde (`%TEMP%\check-main-54.log`).
+
+### Criterio de aceptación
+
+- [x] Fusionado solo el head aprobado por P2 (`27d362a`), con `check.sh` verde en ese árbol y en `main`.
+- [x] P4: worktree a *detached*, `integr/t55` borrada, remota `feat/t55-agentes-locales` borrada, temporales, `target/` (ya inexistente).
+- [x] `#53`, `#55`/`#56`, `#57` sin tocar.
+
+### Limpieza
+
+- `git worktree prune` (había una entrada muerta `t55-nucleo-publicacion`); `t55-agentes` → *detached* en `origin/main`; `integr/t55` borrada; remota `feat/t55-agentes-locales` borrada; `%TEMP%\orbit-t55-hablar-5cc1cd0` borrado. `C:` = 29,4 GB libres.
+
+### HUECO / atajos
+
+- **HUECO (concurrencia):** creé `integr/t55` en el worktree del builder, que seguía activo; su commit `27d362a` cayó en mi rama durante el check. Repetí el check, pero la lección es firme: **`integr/*` en worktree propio**.
+- **HUECO (rama con commit local sin subir):** `feat/t55-agentes-locales` tenía `b53d3e3` (solo `T55-builder-nucleo.md`) que no estaba en `origin`; al borrarla lo detecté y **restauré la rama local en `b53d3e3`**. Pendiente decidir si ese doc va a `main` (no lo fusiono yo: fuera de mi área).
+- **HUECO (untracked en `main`):** `.team/handoffs/T55-builder-nucleo.md` untracked bloqueó el `--ff-only`; lo aparté a `%TEMP%`, fusioné y dejé la versión más reciente del builder en el working tree (sin commitear), coincidente con `b53d3e3`.
+
+---
+
+## Ronda 2026-12-12 00:30–01:20 · gate de `main` + #56 (T57 zoom/fondo)
+
+**Rama / commit:** `main` @ `5eca9b3` (local = `origin`).
+
+### Qué se hizo
+
+1. **Gate del bundle** sobre el `main` que dejaron los merges manuales (`dc349af`): `check.sh` verde (desktop 294/294, agentd 96, llm 47+17, cloud 13) + `pnpm --filter desktop build` + grep: dist con **0 `.map`** y **vacío** de `orbit.agents.demo`, `Pérez`, `Perez`, `SAMPLE_DOCUMENT`. Evidencia: `%TEMP%\check-gate-main.log`, `%TEMP%\bgate.log`.
+2. **#56** (`fix/t57-zoom-fondo@07e48d6`): `integr/t57` + merge de `origin/main` → `b96f5a8`, **sin conflictos** (Opus rebaseó antes). Verificado que `src-tauri/src/lib.rs` conserva las dos lógicas (agents + zoom/fondo) y que no quedan marcadores.
+3. `check.sh` → verde, desktop **295/295**. Build de producción → OK, 0 `.map`, las cuatro cadenas vacías.
+4. Push `integr/t57:fix/t57-zoom-fondo` y `gh pr merge 56 --match-head-commit b96f5a8` → `5eca9b3` (#56 MERGED 06:17Z). `main` local actualizado por `--ff-only`.
+
+### Criterio de aceptación
+
+- [x] Gate sobre el `main` vigente antes de tocar nada (check + build + grep + sin `.map`).
+- [x] #56 fusionado con check y gate propios; ambas lógicas de zoom (nativo único) y agentes presentes.
+- [x] P4 de lo mío (rama, worktree, `target/`, `dist`).
+- [x] Cola de PRs vacía; `git ls-remote --heads origin` sin la rama de #56.
+
+### Limpieza
+
+- Remota `fix/t57-zoom-fondo` borrada; locales `integr/t57`, `integr/t56`, `integr/gate-main`; worktree `integr-t56` → *detached* en `origin/main`; `target/` 4,3 GB y `dist` fuera. `C:` = 19,6 GB.
+- **No tocado:** `t4b-app` (Opus, rama `fix/t57-zoom-fondo` local viva), `t58-huecos`, `t61-ruteo`, `t60-primer-arranque`; remotas de #55/#57/#58 (fusionadas pero con worktrees ajenos vivos).
+
+### HUECO / atajos
+
+- **HUECO (doc ajena, resuelto):** el `--ff-only` del clon principal estaba bloqueado por `README.md` modificado (trabajo del documentador). Guardé copia, restauré el fichero, fusioné y **volví a aplicar sus 21 líneas**, sustituyendo solo el párrafo «Simulado o limitado en la demo» por el que introdujo #57. `README.md` queda modificado y sin commitear, como estaba. Si otro agente reintenta el `--ff-only`, misma receta: copia a `%TEMP%`, `git checkout -- <fichero>`, merge, reaplicar.
+- **HUECO (rama local retenida):** `gh pr merge --delete-branch` no puede borrar la rama local de un worktree ajeno; borro la remota a mano y dejo la local a su dueño.
+
+---
+
+## Ronda 2026-12-12 00:00–02:20 · gate de #55 y merge #56
+
+**Rama / commit:** `main` @ `5eca9b3` (local = `origin`).
+
+### Qué se hizo
+
+1. **#55 (T56):** dos intentos de gate. El primero (head `e9c2864`) **falló**: `orbit.agents.demo` y los literales del demo (`Admiten la demanda…`, `Pérez`) estaban en `dist/assets/index-*.js`, porque `agent-run.ts` importaba `views/agent-demo.ts` de forma estática (`simulatedEvents`) y `vite build` tenía `sourcemap: true`. Reportado con evidencia y opciones; **no fusioné**.
+2. Opus corrigió (`58b255c`: `import()` dinámico detrás de `import.meta.env.DEV` y `sourcemap` solo con `TAURI_ENV_DEBUG`). Repetí gate sobre `cdb21bb` (head + `main` `bd474b2`): check verde (272/272) y **grep vacío, 0 `.map`**. La persona fusionó #55 a mano (`0c9eac4`).
+3. **Gate de `main` `dc349af`** (tras #55 + #57 + #58, estos dos también a mano): `check.sh` verde (desktop **294/294**, cloud 13, agentd 96), build de producción OK, **0 `.map`**, grep vacío de `orbit.agents.demo` / `Pérez` / `Perez` / `SAMPLE_DOCUMENT`.
+4. **#56 (T57 zoom nativo + fondo por tema):** `integr/t57` desde `origin/fix/t57-zoom-fondo` `07e48d6` + `origin/main` `dc349af` → `b96f5a8`, **sin conflictos** (Opus ya había rebasado; `lib.rs` auto-fusionó dejando `mod agents`, `agents::start`, `agent_session`/`agent_registry` y `set_app_zoom`/`set_app_background`). `check.sh` verde (**295/295**), build + grep vacío, push fast-forward y `gh pr merge 56 --merge --delete-branch --match-head-commit b96f5a8` → `5eca9b3`.
+
+### Criterio de aceptación
+
+- [x] Gate pedido (check + build de producción + grep vacío + sin `.map`) ejecutado sobre `main` y sobre el árbol de #56.
+- [x] #56 fusionado con ambas lógicas (zoom nativo único y fondo por tema + agentes de T55/T56).
+- [x] `main` local = `origin`.
+- [x] P4 y avisos `hc` tras cada paso.
+
+### Limpieza
+
+- Remota `fix/t57-zoom-fondo` borrada; locales `integr/t57`, `integr/t56`, `integr/gate-main` borradas; `integr-t56` → *detached* en `origin/main`; `target/` (4,3 GB) y `dist/` borrados. `C:` = 19,6 GB libres.
+- **No borradas a propósito:** `fix/t57-zoom-fondo` local (en uso por `t4b-app`) y remotas `feat/t56-agentes-ui`, `feat/t61-ruteo-intencion`, `fix/t58-huecos-demo` (fusionadas pero con worktrees vivos de otros agentes).
+
+### HUECO / atajos
+
+- **HUECO (README de otro agente):** el `--ff-only` de `main` falló porque `README.md` estaba modificado sin commitear por otro agente. Guardé su copia en `%TEMP%\README.local.md`, restauré el fichero, fusioné y **reapliqué sus 21 líneas**, sustituyendo solo el párrafo «Simulado o limitado» por la versión nueva de #58. Queda como modificación local sin commitear (suya, no mía).
+- **HUECO (lote-1 nunca usado):** el líder cambió a fusiones manuales; la rama `integr/lote-1` no llegó a crearse, así que no hubo nada que descartar.
+- **Pendiente de otro dueño:** borrar las tres remotas fusionadas con worktrees vivos y la local `fix/t57-zoom-fondo` cuando esos agentes suelten sus worktrees.

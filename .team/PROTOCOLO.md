@@ -183,3 +183,6 @@ El líder envía con `bash .team/scripts/avisar.sh "<proyecto>" "texto"`:
 - congelamiento, con huecos de severidad alta y lo simulado.
 
 Formato: `[<proyecto>] T<n> ✅ <qué> · Probar: <cómo> · Demo: 🟢 1-5 🔴 6`. Si el envío falla, se sigue trabajando.
+
+## Aviso al líder al terminar (D86, 2026-12-11)
+Todo agente, al terminar una tarea, quedar bloqueado o necesitar una decisión de la persona, escribe en `.team/canal.md` **y** avisa al líder por hc: `hc send t8h "<agente>: <TERMINÓ|BLOQUEADO|PREGUNTA> <tarea> · <resumen de una línea> · detalle en canal.md"` seguido de `hc keys t8h enter`. Además el líder corre un vigilante (`.team/scripts/vigila-terminan.sh`) que avisa cuando un agente pasa de trabajando a reposo.

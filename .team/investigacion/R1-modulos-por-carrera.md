@@ -510,6 +510,290 @@ El cuerpo del documento es de cuando los pasos 3/4/5 estaban 🔴. Mientras lo e
 2. **Renderer A (radar por entidad) y B (documentos con vigencia) — parcialmente cubiertos por T26 (#27).** El catálogo real ya tiene `Ficha 360`, `Semáforo`, `Semana académica`, `Matriz de obligaciones` y `Calculadora de oficio` (`sections.ts:71`). Cubren «qué vence y de quién es» por cliente/paciente/materia, pero **no** la agrupación por proceso con «días sin movimiento» ni la renovación de documentos; esa parte sigue como post.
 3. **§5.2 #2 (Plan por bloques) — matiz.** La caja `Plan del día` ya existía (`modules.tsx:56`) desde antes de este informe; lo que faltaba y llega con T36 (`plan_blocks`, PR #40, aún abierto al escribir esto) es que el **asistente** reparta los bloques. La caja no hay que crearla; hay que mostrar lo que la herramienta produzca.
 4. **§5.2 #1 (etiqueta «Creando la actuación») — SIGUE ABIERTO** en `main`: `apps/desktop/src/assistant/tools.ts:127`. Es el arreglo de 10 minutos con mejor relación impacto/esfuerzo del documento, y sigue siendo el primero de la lista.
-5. **Nota necesaria (nota mínima de aprobación)** — no existe aún; `tradecalc` es otra cosa (OEE, caída de tensión, dosificación). Si el líder retoma el paso 5, esta calculadora sigue siendo S y sigue sin datos nuevos.
+5. **Nota necesaria (nota mínima de aprobación)** — no existía al escribir esto; `tradecalc` es otra cosa (OEE, caída de tensión, dosificación). **Superado el 12 dic: `required-grade` ya está construida** (ver §10.1).
 
 *Sin datos personales. Sin claves. Sin envíos. Este documento no cambia el producto: propone.*
+
+---
+
+## 10. Actualización 12 dic — módulos que solo tienen sentido en su oficio
+
+> **Por qué existe esta sección.** El cuerpo de arriba (11 dic) clasifica por *renderers* (radar, vigencia, calculadora…). La persona dijo que eso **no basta** (D64, brief R2): quiere módulos **propios del oficio**, no una caja genérica con otro nombre. R2 ya cubrió menú y 8 perfiles; aquí no repito menú. Aquí queda: (a) qué de lo propuesto ya se construyó, (b) un test para saber si un módulo es de oficio o genérico, (c) los módulos que siguen faltando en las carreras que R2 no tocó, (d) orden de construcción y el `profiles.json` de los 3 perfiles siguientes.
+>
+> **Límite de fuentes:** la búsqueda web volvió a fallar (`websearch` HTTP 402; `webfetch` con error de transporte). Las normas nuevas van marcadas `[?]` y **no se presentan como verificadas**. `[P]` = ya citado en `docs/PERFILES.md`; `[V]` = verificado el 11 dic (Decreto 1290 de 2009).
+
+### 10.1 Reconciliación con el código (12 dic)
+
+El catálogo real tiene 27 módulos (`apps/desktop/src/board/sections.ts:40-69`). Estos son los que ya existen; **no hay que volver a proponerlos**:
+
+| Propuesto en R1 | Estado real hoy | Módulo en la app |
+|---|---|---|
+| Radar de términos | **Existe** (agrupado por proceso, con "Ver cálculo") | `judicial-terms` |
+| Ficha del proceso | **Existe** | `case-file` |
+| Audiencias y preparación | **Existe** (checklist de dependencias) | `hearing-prep` |
+| Plan por bloques | **Existe** | `study-blocks` |
+| Carga y choques | **Existe** (minutos, choques, entregas) | `study-load` |
+| Nota necesaria | **Existe** | `required-grade` |
+| Calendario DIAN | **Existe** (tabla 2026 embebida, con aviso de validación) | `dian-calendar` |
+| Semáforo por cliente | **Existe** | `client-status` |
+| Controles por paciente | **Parcial**: agenda + recordatorio 15 min + seguimiento | `control-agenda`, `patient-followup` |
+| Semáforo / Ficha 360 / Semana / Matriz | **Existen** (T26) | `semaphore`, `entity`, `week`, `matrix` |
+| Calculadora de oficio | **Existe** con 3 fórmulas (OEE, caída de tensión, dosis por peso) | `tradecalc` |
+
+**Sigue sin construirse:** documentos con vigencia (B), autorizaciones EPS, cierre mensual del contador, UVT/retención, turnos de enfermería, ensayos de cilindros, prórroga de licencia, paquetes de sesiones, cierre de periodo docente, costeo industrial, calendario editorial, incidentes, certificados TLS/dominios, malla/prerrequisitos.
+
+**Hallazgo que sigue abierto y es el arreglo más barato del informe:** el timeline del asistente dice **"Creando la actuación"** en todos los perfiles (`apps/desktop/src/assistant/tools.ts:131`). En el perfil estudiante o médica se lee mal. Cambiar la etiqueta a un sustantivo neutro o al vocabulario del perfil: **S, ~15 min**. No lo toqué (soy investigador).
+
+### 10.2 El test de los 4 tiros (para no llamar "de oficio" a lo genérico)
+
+Un módulo es **propio del oficio** solo si responde sí a 1–3 y **no** a 4:
+
+1. **Dato propio:** usa un dato que solo existe en esa profesión (NIT y dígito, término y tipo de providencia, cilindro y edad de ensayo, turno y jornada, rúbrica y peso, autorización y EPS, UVT, periodo de carencia).
+2. **Regla o fórmula propia:** aplica una norma, una fórmula técnica o una convención del gremio, y puede mostrar de dónde sale.
+3. **Reemplaza un artefacto:** sustituye un Excel, un cuaderno, una hoja de cálculo o una llamada que hoy se hace a mano.
+4. **Renombrable:** si al cambiarle el nombre sigue sirviendo en otra carrera sin tocar su lógica, es un renderer genérico. Está bien tenerlo, pero **no cuenta** como "Orbit se siente hecho para ese oficio".
+
+Aplicado a lo ya construido: `judicial-terms` pasa el test (tipo de providencia, días hábiles, vacancia). `semaphore` no (es "lo que vence, por proyecto"). `matrix` tampoco (es una tabla de meses). `dian-calendar` sí (NIT, periodicidad, tabla anual). `control-agenda` a medias: agenda genérica + recordatorio; le falta la autorización EPS, que es el dato propio.
+
+### 10.3 Los que faltan y sí son de oficio
+
+Formato: módulo · dato propio · regla/fórmula · cómo lo alimenta el asistente · caja · esfuerzo. Todos usan `items`/`projects` + `tags` o una tabla JSON; **ninguno pide entidad nueva** salvo donde se dice.
+
+#### Derecho (abogado litigante)
+
+| Módulo | Dato propio | Regla / fórmula | Asistente | Caja | Esf. |
+|---|---|---|---|---|---|
+| **Liquidación de crédito** | Capital, fecha de corte, abonos, tasa moratoria del periodo | Interés moratorio = capital × tasa × días / 360; indexación con IPC. Cada periodo con su tasa y fuente; el resultado muestra la fórmula y los periodos | Hoy **ninguna**: no hay herramienta de cálculo monetario. El asistente puede crear la nota con el resultado dictado, no calcularlo | L (tabla de periodos + total) | **M** |
+| **Cuantía y competencia** | Pretensiones, cuantía, SMLMV del año | Suma de pretensiones; mínima / menor / mayor cuantía; única instancia para mínima. Umbrales en tabla con año y fuente | Ninguna; formulario (2–3 campos) | S (resultado + "por qué") | **S** |
+| **Bitácora de notificación** | Fecha, canal (estado, mensaje de datos, personal), providencia | La fecha de notificación es el **inicio** del término; cada canal tiene su regla. Enlaza al cálculo del motor | *"Me notificaron por estado ayer"* → `create_item` con la fecha y `compute_deadline` | M (lista por proceso) | **S/M** |
+
+**Por qué no es genérico:** los umbrales de cuantía y las tasas de mora no existen fuera de derecho; y la notificación por estado es el dato que hoy obliga al abogado a abrir otra pestaña.
+**Fuentes:** interés moratorio 1,5 × interés bancario corriente (art. 884 C.Co.) y certificación de la Superfinanciera `[?]`; cuantía arts. 17 y 25 del CGP `[?]`; notificación por estado y por mensaje de datos, Ley 2213 de 2022 `[P]`.
+**Riesgo:** una tasa mal cargada produce una liquidación falsa. La tabla va como dato con fuente, fecha y aviso; no se publica sin revisión de un abogado (L5.1).
+
+#### Contaduría pública
+
+| Módulo | Dato propio | Regla / fórmula | Asistente | Caja | Esf. |
+|---|---|---|---|---|---|
+| **Cierre mensual por cliente** | Cliente, mes, documentos recibidos, pasos del cierre | Checklist instanciado por cliente y mes; % de avance; bloqueo si falta un documento | *"Crea el cierre de noviembre para mis clientes"* → hoy exige una llamada por cliente; lote = **M** | M (tabla cliente × estado) | **S/M** |
+| **UVT y retención** | UVT del año, concepto, base, tarifa | UVT ↔ COP; retención básica; sanción mínima. Tabla del año con fuente | Ninguna; formulario | S | **M** |
+| **Conciliaciones pendientes** | Cliente, cuenta, fecha del extracto | Lista de conciliaciones abiertas por antigüedad; aviso a X días | `create_item` con tag `conciliacion` | S | **S** |
+
+**Por qué no es genérico:** el cierre y la UVT son obligaciones del estatuto tributario, no tareas de proyecto.
+**No hacer:** cartera con montos. No hay campo de dinero (`packages/shared/types/Item.ts`): exigiría entidad + migración + sync (**L**).
+
+#### Medicina (lado administrativo, nada clínico)
+
+| Módulo | Dato propio | Regla / práctica | Asistente | Caja | Esf. |
+|---|---|---|---|---|---|
+| **Autorizaciones EPS** | Entidad, número de autorización, fecha de emisión, vigencia, estado | La autorización vence y hay que repetir el trámite; aviso con margen. **Sin diagnóstico ni procedimiento clínico**: solo "autorización", número y fechas | *"La autorización de la señora X vence el 20"* → `create_item` con tag `autorizacion` | S (3–5 filas) | **S** |
+| **Certificaciones y educación continua** | Curso, créditos, entidad, vencimiento | Vigencia de cursos obligatorios y certificaciones; créditos acumulados vs. meta | `create_item` con fecha | S | **S** |
+| **Controles administrativos** | Paciente (iniciales), próxima cita, autorización asociada | "Control en 30 días" es práctica, no norma; configurable | `schedule_reminder` + `compute_deadline` | M | **S/M** |
+
+**Límite duro:** Orbit no guarda historia clínica ni RIPS (`PERFILES.md` §2.5). La autorización se guarda como documento administrativo, no como dato de salud.
+**Ojo con una contradicción existente:** `tradecalc` ya incluye "dosificación por peso" (`apps/desktop/src/data/trade-formulas.json`), que es apoyo clínico aritmético aunque no guarde datos. Para sostener "nada clínico", esa fórmula se oculta en perfiles de salud o el perfil dice explícitamente que es una calculadora de apoyo y no reemplaza la ficha del medicamento. Decisión del líder, no mía.
+**Fuente:** habilitación de servicios, Res. 3100 de 2019 `[?]`; RIPS cambió en 2026 (Res. 948 de 2026, ya citada `[P]`) → fuera de alcance.
+
+#### Enfermería
+
+| Módulo | Dato propio | Regla / práctica | Asistente | Caja | Esf. |
+|---|---|---|---|---|---|
+| **Turnos de la semana** | Turno (día/noche), servicio, cambio de turno | Rejilla semanal; horas por turno; descanso entre turnos y tope de jornada como **configuración**, no como ley inventada | *"Cambio mi turno del jueves"* → `create_item:event` con tag `turno` | M (rejilla 7 × 3) | **M** |
+| **Horas del mes** | Turnos registrados vs. jornada del contrato | Suma de horas; alerta si pasa el tope. Jornada de 42 h desde jul-2026 (Ley 2101 de 2021) `[?]` | Ninguna; deriva de turnos | S | **S** |
+| **Certificaciones** | RCP/BLS, curso, vigencia | Aviso con margen antes del vencimiento | `create_item` | S | **S** |
+
+Boceto del primero:
+
+```
+┌ Turnos · semana del 14 ─────────────── M 520×340 ┐
+│        lun   mar   mié   jue   vie   sáb   dom   │
+│ Día     —     —    ⬛     —    ⬛     —     —    │
+│ Noche   ⬛    ⬛    —     ⬛    —     —     ⬛    │
+│ 40 h programadas · tope 42 h · 2 cambios         │
+└──────────────────────────────────────────────────┘
+```
+
+**Por qué no es genérico:** la rejilla de turnos, el conteo de horas y los cambios son el trabajo real de enfermería; un calendario normal no los cuenta.
+
+#### Arquitectura / ingeniería civil
+
+| Módulo | Dato propio | Regla / fórmula | Asistente | Caja | Esf. |
+|---|---|---|---|---|---|
+| **Ensayos de cilindros** | Fecha de fundida, edad de ensayo, f'c, resultado | Programa 7 / 14 / 28 días; aviso del ensayo que toca; compara resultado vs. f'c. Al registrar la fundida se crean los 3 hitos | *"Se fundió la placa del piso 3 hoy"* → `create_item` de la fundida + `compute_deadline` en días calendario | M (lista + cuenta atrás) | **S/M** |
+| **Prórroga de licencia y pólizas** | Licencia, fecha de vencimiento, estado de la obra | La prórroga se pide dentro de los 30 días previos y certificando que la obra empezó; aviso al abrir la ventana | `compute_deadline` en meses/días | S | **S** |
+| **Cortes de obra** | Programado vs. ejecutado, periodo | % de avance por corte; curva S simple. Requiere línea base | `create_item` de corte y avance | M | **M** |
+
+**Fuentes:** NSR-10 (Ley 400 de 1997 / Decreto 926 de 2010) y NTC 673 para ensayos `[?]`; prórroga de licencias urbanísticas, concepto MinVivienda (ya citado `[P]`).
+**No hacer:** APU con precios de mercado. Sin entidad de precios es **L** y el jurado no lo distingue en 2 minutos.
+
+#### Psicología / terapia
+
+| Módulo | Dato propio | Regla / práctica | Asistente | Caja | Esf. |
+|---|---|---|---|---|---|
+| **Paquetes de sesiones** | Paquete (4/8/10), sesiones usadas, vigencia | Saldo de sesiones; aviso cuando quedan 1–2 o vence el paquete | `create_item` de sesión con tag `paquete:<id>` | S | **S** |
+| **Inasistencias** | Sesión, cancelada por el consultante, aviso | Contador de inasistencias; política del consultorio (cobrar / reagendar) como configuración | `create_item` + cambio de estado | S | **S** |
+| **Horas de supervisión** | Sesión de supervisión, horas, supervisor | Horas acumuladas vs. meta del programa de formación | Ninguna; deriva de sesiones | S | **S** |
+
+**Límite:** nada de notas clínicas ni evolución (Ley 1090 de 2006 `[?]`). El paquete es administrativo, no clínico.
+
+#### Docencia
+
+| Módulo | Dato propio | Regla / práctica | Asistente | Caja | Esf. |
+|---|---|---|---|---|---|
+| **Cierre de periodo** | Curso, periodo, actividades por calificar | Fecha de cierre por curso; cuenta actividades sin nota; aviso antes del cierre | `create_item` con tag `calificar:<curso>` | M | **S/M** |
+| **Definitiva por curso** | Pesos del SIEE, notas por estudiante | Definitiva = suma ponderada; "cuánto falta". Cada colegio define sus pesos: el módulo **no trae** porcentajes por defecto | Ninguna; formulario | S | **S** |
+| **Riesgo académico** | Estudiante, nota acumulada, umbral | Lista de estudiantes por debajo del mínimo. Requiere lista de estudiantes (dato de menores): **L** y con permiso | — | M | **L** |
+
+**Fuente:** Decreto 1290 de 2009 da autonomía de evaluación a cada establecimiento `[V]`; por eso los pesos se piden, nunca se asumen.
+
+#### Ingeniería industrial
+
+| Módulo | Dato propio | Regla / fórmula | Asistente | Caja | Esf. |
+|---|---|---|---|---|---|
+| **Costeo por producto** | BOM, precio de materia prima, volumen | Costo unitario, margen, punto de equilibrio. Precios como dato con fecha | Ninguna; formulario | M | **M** |
+| **Reorden y ABC** | Consumo, lead time, stock | Punto de reorden, stock de seguridad, EOQ, clasificación ABC | — | M | **M** |
+| **Acciones 5S / Kaizen** | Hallazgo, responsable, fecha, estado | Seguimiento de acciones con vencimiento | `create_item` con tag `5s` | S | **S** |
+
+OEE ya está en `tradecalc`; **no duplicarlo**.
+
+#### Diseño y marketing
+
+| Módulo | Dato propio | Regla / práctica | Asistente | Caja | Esf. |
+|---|---|---|---|---|---|
+| **Rondas de cambios** | Encargo, rondas incluidas, rondas usadas | Contador por entregable; aviso al agotar la ronda | `create_item` con tag `ronda` | S | **S** |
+| **Licencias de fuentes e imágenes** | Recurso, alcance de uso, vencimiento | Aviso antes de vencer; sin licencia no se publica | `create_item` | S | **S** |
+| **Calendario editorial** | Canal, pieza, estado (idea → borrador → revisión → publicada) | Fechas por canal; aviso de pieza sin aprobar. Usa las columnas del espacio, no una entidad nueva | `create_item` con `due_date` | M | **S/M** |
+
+#### Ingeniería de sistemas / desarrollador (profesional)
+
+| Módulo | Dato propio | Regla / práctica | Asistente | Caja | Esf. |
+|---|---|---|---|---|---|
+| **Incidentes** | Severidad, servicio, inicio, cierre | Tiempo abierto y MTTR por severidad; reincidencia por servicio | `create_item` con tag `sev:1..4` | M | **S/M** |
+| **Certificados y dominios** | Dominio, TLS, cuenta de servicio, vencimiento | Aviso 30/7 días; un dominio vencido tumba la demo | `create_item` con fecha | S | **S** |
+| **Costos de nube** | Servicio, entorno, gasto del mes, presupuesto | Gasto vs. presupuesto; alerta al pasar el umbral. Sin integración: carga manual | — | M | **M/L** |
+
+**No hacer:** CVEs y dependencias. Exige escáner externo (**L**). El perfil "estudiante de ingeniería de sistemas" ya tiene `study-load`, `study-blocks` y `required-grade`; el profesional necesita **otro** perfil (hoy no existe: `profiles.json` solo tiene el de materias).
+
+#### Finanzas / economía (analista)
+
+| Módulo | Dato propio | Regla / fórmula | Asistente | Caja | Esf. |
+|---|---|---|---|---|---|
+| **Panel de variables** | TRM, IBR, IPC, tasa de política, fuente y fecha | Serie con umbral y aviso; si el dato está viejo, se marca | — | M | **M** |
+| **Valoración** | Flujos, tasa, periodo | VPN, TIR, amortización, conversión efectiva ↔ nominal | Ninguna; formulario | S | **S** |
+| **Calendario de publicaciones** | DANE, BanRep, informes | Fechas de publicación que la persona sigue | `create_item` con fecha | S | **S** |
+
+**Fuente:** TRM de la Superfinanciera / datos.gov.co (ya citada `[P]`). Las fechas de publicación no son ley: se cargan como dato `[?]`.
+
+### 10.4 Orden recomendado (impacto / esfuerzo)
+
+**Antes de grabar: cero módulos nuevos.** El documento original ya decía que el mejor módulo es el que no se construye; sigue vigente. Lo único permitido es el arreglo de 15 min de la etiqueta "Creando la actuación", si el líder lo aprueba.
+
+**Después de la demo, en este orden:**
+
+| # | Módulo | Carrera | Esf. | Por qué primero |
+|---|---|---|---|---|
+| 1 | **Autorizaciones EPS** | medicina | S | Reusa el patrón de vencimientos; dolor real; no hay dato clínico; perfil Médica ya existe y está habilitado |
+| 2 | **Ensayos de cilindros** | arquitectura | S/M | Alimenta el motor desde una fecha de fundida; muy visual; nadie lo tiene en una app de productividad |
+| 3 | **Liquidación de crédito** | derecho | M | Es lo que más tiempo ahorra al abogado, pero exige tabla de tasas validada: no antes de tener un abogado que la revise |
+| 4 | **Cierre mensual** | contaduría | S/M | Se repite cada mes, que es lo que hace valioso un módulo; hoy el contador ya tiene calendario DIAN |
+| 5 | **Turnos e horas** | enfermería | M | Oficio totalmente ausente del catálogo; la rejilla y el tope de jornada son un demo propio |
+
+**Descartar por ahora:** malla/prerrequisitos (M, poco video), cartera y costos con dinero (L, sin campo de montos), APU (L), riesgo académico (L, datos de menores), CVEs (L), RIPS (regulatorio y clínico).
+
+### 10.5 Próximos perfiles en `profiles.json`
+
+Tres perfiles nuevos, con `kind: "custom"` (no tocar `ProfileKind`; el perfil Médica ya usa ese atajo) y `available: false` hasta que existan sus espacios, su seed y sus módulos. El wrapper es el de siempre: `profile`, `trade_modules`, `default_menu`, `spaces`. **`trade_modules` y `default_menu` van fuera de `profile`** (así los lee `trade-catalog.ts`).
+
+```json
+[
+  {
+    "profile": {
+      "id": "profile:architect",
+      "kind": "custom",
+      "name": "Arquitecta",
+      "space_ids": ["space:obras", "space:cortes", "space:documentos-obra"],
+      "vocabulary": { "project": "obra", "item": "actividad", "event": "comité" },
+      "pre_actions": [
+        { "id": "pre:pour", "label": "Registrar fundida", "action": "create_item:event", "conversational": true },
+        { "id": "pre:cut", "label": "Nuevo corte", "action": "create_item:task", "conversational": true }
+      ],
+      "rule_ids": [],
+      "default_view": "today",
+      "available": false
+    },
+    "trade_modules": ["ensayos", "prorroga"],
+    "default_menu": ["today", "space:space:obras", "space:space:cortes", "calendar"],
+    "spaces": ["… tres espacios con columnas Pendiente / En curso / Hecho …"]
+  },
+  {
+    "profile": {
+      "id": "profile:nurse",
+      "kind": "custom",
+      "name": "Enfermera",
+      "space_ids": ["space:turnos", "space:certificaciones"],
+      "vocabulary": { "project": "servicio", "item": "turno", "event": "turno" },
+      "pre_actions": [
+        { "id": "pre:shift", "label": "Nuevo turno", "action": "create_item:event", "conversational": true },
+        { "id": "pre:swap", "label": "Cambiar turno", "action": "create_item:event", "conversational": false }
+      ],
+      "rule_ids": [],
+      "default_view": "today",
+      "available": false
+    },
+    "trade_modules": ["turnos", "horas-turno", "certificaciones"],
+    "default_menu": ["today", "space:space:turnos", "calendar"],
+    "spaces": ["… dos espacios …"]
+  },
+  {
+    "profile": {
+      "id": "profile:psychologist",
+      "kind": "custom",
+      "name": "Psicóloga",
+      "space_ids": ["space:consultantes", "space:sesiones", "space:paquetes"],
+      "vocabulary": { "project": "consultante", "item": "sesión", "event": "sesión" },
+      "pre_actions": [
+        { "id": "pre:session", "label": "Nueva sesión", "action": "create_item:event", "conversational": true },
+        { "id": "pre:package", "label": "Nuevo paquete", "action": "create_item:task", "conversational": false }
+      ],
+      "rule_ids": [],
+      "default_view": "today",
+      "available": false
+    },
+    "trade_modules": ["paquetes", "inasistencias", "supervision"],
+    "default_menu": ["today", "space:space:consultantes", "space:space:sesiones", "calendar"],
+    "spaces": ["… tres espacios …"]
+  }
+]
+```
+
+**Dos avisos de honestidad:** `pre_actions` y `default_menu` están declarados pero **nadie los lee todavía** (H109, H110); incluirlos no cambia la app, es contrato para cuando T45 los pinte. Y los IDs de módulo (`ensayos`, `prorroga`, `turnos`, `paquetes`…) son nombres nuevos: no existen en `ModuleKey` hasta implementarlos.
+
+**Requisitos antes de poner `available: true`** (si no, se repite el error que R1 advirtió: perfil visible con tablero vacío):
+
+1. Los módulos existen en `ModuleKey`, `MODULE_TITLES`, `MODULE_META` y `ModuleBody` (4 sitios; `sections.ts:2-69`, `view-layout.ts:30-60`, `modules.tsx:187-244`).
+2. Cada `trade_modules` va también en `addableModules` (hoy `view-layout.ts:82-84` ya une `ADDABLE` + los del perfil, así que sale gratis).
+3. Seed ficticio en `crates/cli` (H4: nada de datos demo dentro del componente).
+4. Columnas de los espacios con `status` válidos (`todo`, `in_progress`, `done`).
+5. Si un módulo necesita un dato nuevo (tasas, UVT, resultados de ensayo), la tabla va en JSON con `source`, `reviewed_on` y `validation`, como `trade-formulas.json` ya hace.
+
+**Deuda de datos que no se debe disfrazar:** sin campo de dinero ni entidad de documento, "cartera", "costos de nube", "APU" y "honorarios" van con `tags` (`monto:…`, `vigencia:…`). Es un `HUECO` consciente para la hackatón; presentarlo como feature pulida sería mentir (H4).
+
+### 10.6 Fuentes de esta actualización
+
+- Código leído el 12 dic: `apps/desktop/src/board/sections.ts`, `view-layout.ts`, `modules.tsx`, `TradeModules.tsx`, `JudicialModules.tsx`, `AcademicModules.tsx`, `AccountingModules.tsx`, `MedicalModules.tsx`, `lib/trade-engines.ts`, `lib/trade-modules.ts`, `crates/store/data/profiles.json`, `packages/shared/types/Item.ts`, `Profile.ts`, `ProfileKind.ts`, `apps/desktop/src/assistant/tools.ts`.
+- `docs/PERFILES.md` Parte 2 y su lista de fuentes del 3 dic 2026 (citadas como `[P]`).
+- `[V]` Decreto 1290 de 2009 (verificado el 11 dic en Función Pública / MinEducación).
+- `[?]` sin verificar hoy: art. 884 C.Co. y tasa de usura; arts. 17 y 25 CGP; NSR-10 / NTC 673; Ley 2101 de 2021 (42 h); Ley 1090 de 2006; Ley 266 de 1996 y Ley 911 de 2004; Res. 3100 de 2019; calendario de publicaciones DANE/BanRep. **No se publica ninguna regla sin validación del oficio** (L5.1).
+
+### 10.7 Resumen de 10 líneas (12 dic)
+
+1. R1 sigue siendo el mapa de 23 carreras, pero la persona tiene razón: varios "módulos" eran renderers genéricos con otro nombre.
+2. El código ya construyó una docena larga de los 35 propuestos: términos, ficha, audiencias, bloques, carga, nota necesaria, DIAN, semáforo por cliente, controles y los de T26 (semáforo, Ficha 360, semana, matriz, calculadora). No hay que repetirlos.
+3. Un módulo es de oficio si usa un dato que solo existe ahí (NIT, cilindro, turno, autorización, cuantía) y reemplaza un Excel o una llamada.
+4. Faltan y sí son propios: liquidación y cuantía (derecho), autorizaciones EPS (medicina), turnos (enfermería), ensayos y prórroga (arquitectura), cierre y UVT (contaduría), paquetes (psicología), cierre y definitiva (docencia), costeo (industrial), rondas y editorial (diseño), incidentes y certificados (sistemas).
+5. Casi todos son S/M porque usan `items` + `tags` + el motor de fechas; los de dinero o estudiantes son L y no van.
+6. Antes de grabar: cero módulos nuevos. Solo el arreglo de 15 min de "Creando la actuación" (`assistant/tools.ts:131`, sigue abierto).
+7. Después, en orden: autorizaciones EPS, ensayos de cilindros, liquidación, cierre contable, turnos.
+8. El asistente solo puede crear ítems, calcular fechas y agendar bloques/recordatorios: **no llena calculadoras**. Eso hace que cuantía, UVT y liquidación sean formulario, no voz, hasta que exista una herramienta de cálculo (M).
+9. `profiles.json` puede añadir Arquitecta, Enfermera y Psicóloga con `kind:"custom"`; mantener `available:false` hasta tener módulos, seed y espacios. Contador y Médica ya están habilitados y no necesitan perfil nuevo.
+10. Lo que no se construye se dice como roadmap. Lo que se construye, con fuente, validación pendiente y "Ver cálculo". Sin eso, "hecho para tu oficio" es marketing.
