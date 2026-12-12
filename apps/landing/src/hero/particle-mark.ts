@@ -31,6 +31,8 @@ export interface ParticleMark {
   pointer: (ndc: { x: number; y: number } | null) => void;
   resize: () => void;
   dispose: () => void;
+  /** Particles drawn right now (the adaptive budget), for measuring. */
+  drawn: () => number;
 }
 
 const vertex = /* glsl */ `
@@ -79,13 +81,13 @@ const vertex = /* glsl */ `
     // The pointer pushes glyphs away, out of the plane, and they spring back as it moves on.
     vec2 d = p.xy - uMouse.xy;
     float dist2 = dot(d, d);
-    float push = uMouseOn * exp(-dist2 / 0.9) * (1.0 - b);
-    p.xy += normalize(d + 0.0001) * push * 0.9;
-    p.z += push * 1.2;
+    float push = uMouseOn * exp(-dist2 / 0.28) * (1.0 - b);
+    p.xy += normalize(d + 0.0001) * push * 0.55;
+    p.z += push * 0.8;
 
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    float size = aPart > 2.5 ? 0.7 : (aPart > 1.5 ? 1.25 : 1.0);
+    float size = aPart > 2.5 ? 0.7 : (aPart > 1.5 ? 1.25 : (aPart < 0.5 ? 1.15 : 1.0));
     gl_PointSize = uSize * uPixel * size * (1.0 + push * 0.8) / -mv.z;
 
     // Glyphs flicker through the set, faster near the pointer: ASCII that is alive.
@@ -136,15 +138,21 @@ function tiltMatrix(): Matrix3 {
   return new Matrix3().setFromMatrix4(m);
 }
 
-export function createParticleMark(canvas: HTMLCanvasElement, opts: { count: number; ink: string; accent: string }): ParticleMark {
+/**
+ * Budget: the mark starts with `start` particles and grows towards `max` only while frames stay
+ * fast; slow frames shrink it again. Pixel ratio is capped at 1.5 (fill rate is the real cost).
+ */
+export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: number; max: number; ink: string; accent: string }): ParticleMark {
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "high-performance" });
-  const pixel = Math.min(window.devicePixelRatio || 1, 2);
+  const pixel = Math.min(window.devicePixelRatio || 1, 1.5);
   renderer.setPixelRatio(pixel);
   const scene = new Scene();
   const camera = new PerspectiveCamera(34, 1, 0.1, 100);
   camera.position.set(0, 0, 12);
 
-  const data = sampleMark(opts.count);
+  const data = sampleMark(opts.max);
+  const floor = Math.min(1200, opts.start);
+  let drawn = Math.min(opts.start, data.count);
   const geometry = new BufferGeometry();
   // `position` is required by three for bounds; the shader uses the target/scatter pair.
   geometry.setAttribute("position", new BufferAttribute(data.target, 3));
@@ -167,7 +175,7 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { count: num
       uBreak: { value: 0 },
       uMouse: { value: new Vector3(99, 99, 0) },
       uMouseOn: { value: 0 },
-      uSize: { value: 150 },
+      uSize: { value: 125 },
       uPixel: { value: pixel },
       uTilt: { value: tiltMatrix() },
       uRing: { value: MARK.ring },
@@ -176,10 +184,13 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { count: num
       uAccent: { value: new Color(opts.accent) },
     },
   });
+  geometry.setDrawRange(0, drawn);
   const points = new Points(geometry, material);
   points.frustumCulled = false;
   const group = new Group();
   group.add(points);
+  // The mark sits a little above the centre; the wordmark crosses its lower half.
+  group.position.y = 0.85;
   scene.add(group);
 
   // Pointer target (world, on the mark's plane) and the smoothed value the shader sees.
@@ -203,9 +214,33 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { count: num
     camera.updateProjectionMatrix();
   };
 
+  // Adaptive budget: every 45 frames, compare the average frame time with the 60 fps budget.
+  let frames = 0;
+  let spent = 0;
+  let last = performance.now();
+  const adapt = (now: number) => {
+    const dt = now - last;
+    last = now;
+    if (dt > 250) return; // came back from a pause: not a real frame
+    frames += 1;
+    spent += dt;
+    if (frames < 45) return;
+    const avg = spent / frames;
+    frames = 0;
+    spent = 0;
+    const next = avg < 13 ? drawn + 600 : avg > 21 ? drawn - 700 : drawn;
+    const clamped = Math.max(floor, Math.min(data.count, next));
+    if (clamped !== drawn) {
+      drawn = clamped;
+      geometry.setDrawRange(0, drawn);
+    }
+  };
+
   const tick = () => {
     if (!running) return;
-    const t = (performance.now() - start) / 1000;
+    const now = performance.now();
+    adapt(now);
+    const t = (now - start) / 1000;
     const u = material.uniforms;
     u.uTime!.value = t;
     const mouse = u.uMouse!.value as Vector3;
@@ -224,6 +259,7 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { count: num
     const visible = Boolean(entry?.isIntersecting) && !document.hidden;
     if (visible && !running) {
       running = true;
+      last = performance.now();
       raf = requestAnimationFrame(tick);
     } else if (!visible) {
       running = false;
@@ -257,6 +293,7 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { count: num
       aimOn = 1;
     },
     resize,
+    drawn: () => drawn,
     dispose: () => {
       running = false;
       cancelAnimationFrame(raf);

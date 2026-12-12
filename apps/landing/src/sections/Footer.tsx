@@ -1,8 +1,14 @@
 import { useLayoutEffect, useRef } from "react";
-import { asciiMark } from "../lib/orbit-shape.ts";
+import { asciiMark, rng } from "../lib/orbit-shape.ts";
 import { gsap, MEDIA } from "../lib/motion.ts";
 
 const SYSTEMS = ["Windows", "macOS", "Linux"] as const;
+
+/** Heights of the ragged edge (px), fixed so it never shifts between visits. */
+const EDGE = (() => {
+  const random = rng(5);
+  return Array.from({ length: 40 }, () => Math.round(8 + random() * random() * 120));
+})();
 
 /** Back to the night: the beta call and the mark, now printed as text, closing the loop with the hero. */
 export function Footer() {
@@ -13,6 +19,14 @@ export function Footer() {
     if (!section) return;
     const mm = gsap.matchMedia();
     mm.add(MEDIA.motion, () => {
+      // Paper back to night: a ragged edge of ASCII blocks grows up out of the footer.
+      gsap.from("[data-edge]", {
+        scaleY: 0,
+        transformOrigin: "bottom center",
+        stagger: { each: 0.01, from: "random" },
+        ease: "none",
+        scrollTrigger: { trigger: section, start: "top bottom", end: "top 60%", scrub: 0.5 },
+      });
       // The printed mark types itself in, line by line, as the footer arrives.
       gsap.from("[data-mark-line]", {
         clipPath: "inset(0 100% 0 0)",
@@ -27,7 +41,14 @@ export function Footer() {
   const lines = asciiMark(64, 24).split("\n");
 
   return (
-    <footer ref={root} id="descarga" className="relative overflow-hidden bg-night pt-32 text-frost">
+    <footer ref={root} id="descarga" className="relative bg-night pt-32 text-frost">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-full flex items-end">
+        {EDGE.map((height, i) => (
+          <span key={i} data-edge className="flex-1 bg-night font-mono text-[10px] leading-none text-frost-muted/50" style={{ height }}>
+            {i % 3 === 0 ? "#" : ""}
+          </span>
+        ))}
+      </div>
       <div className="wrap grid gap-16 lg:grid-cols-[minmax(0,6fr)_minmax(0,6fr)] lg:items-center">
         <div>
           <span className="tag">Beta</span>
@@ -43,7 +64,7 @@ export function Footer() {
             ))}
           </ul>
         </div>
-        <pre aria-hidden="true" className="ascii justify-self-center text-[clamp(8px,0.95vw,14px)] text-frost/85">
+        <pre aria-hidden="true" className="ascii justify-self-center text-[clamp(9px,1.15vw,17px)] text-frost/85">
           {lines.map((line, i) => (
             <span key={i} data-mark-line className="block">
               {line || " "}

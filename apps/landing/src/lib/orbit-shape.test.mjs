@@ -23,7 +23,7 @@ test("the mark has its three parts (centre, ring, moon) plus loose dust, in the 
     assert.ok(p.glyph[i] >= 0 && p.glyph[i] < GLYPHS.length);
   }
   assert.ok(parts.every((n) => n > 0), `every part has particles: ${parts}`);
-  assert.ok(parts[1] > parts[0], "the ring is the most visible part");
+  assert.ok(parts[0] > parts[3] && parts[1] > parts[3], "core and ring outnumber the dust");
 });
 
 test("tilting keeps distances (it is a rotation)", () => {

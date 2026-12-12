@@ -50,7 +50,7 @@ export function Shatter() {
   }, []);
 
   return (
-    <section ref={root} aria-labelledby="dentro-intro" className="paper relative h-[100svh] overflow-hidden bg-paper text-ink">
+    <section ref={root} aria-labelledby="dentro-intro" className="paper relative h-[60svh] overflow-hidden bg-paper text-ink [@media(prefers-reduced-motion:no-preference)]:h-[100svh]">
       <div className="absolute inset-0 grid place-items-center px-6">
         <div data-shatter-text className="text-center">
           <span className="tag">La app</span>

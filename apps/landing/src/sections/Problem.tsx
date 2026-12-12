@@ -36,9 +36,9 @@ export function Problem() {
         ease: "power3.out",
       })
         .from("[data-problem-q]", { opacity: 0, y: 30, duration: 0.2 }, 0.1)
-        .to("[data-frag]", { left: "50%", top: "50%", xPercent: -50, yPercent: -50, scale: 0.2, opacity: 0, rotate: 0, duration: 0.3, stagger: 0.03, ease: "power2.in" }, 0.62)
-        .to("[data-problem-q]", { opacity: 0, x: () => -window.innerWidth * 0.2, duration: 0.18 }, 0.62)
-        .fromTo("[data-problem-a]", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.25, ease: "power3.out" }, 0.82);
+        .to("[data-frag]", { left: "50%", top: "50%", xPercent: -50, yPercent: -50, scale: 0.2, opacity: 0, rotate: 0, duration: 0.3, stagger: 0.03, ease: "power2.in" }, 0.55)
+        .to("[data-problem-q]", { opacity: 0, x: () => -window.innerWidth * 0.2, duration: 0.18 }, 0.55)
+        .fromTo("[data-problem-a]", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.2, ease: "power3.out" }, 0.8);
     });
     return () => mm.revert();
   }, []);

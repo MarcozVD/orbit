@@ -54,7 +54,7 @@ export function tilt([x, y, z]: [number, number, number]): [number, number, numb
 }
 
 /** Share of particles per part; dust is the loose field around the mark. */
-const SHARE: Record<Part, number> = { 0: 0.3, 1: 0.42, 2: 0.06, 3: 0.22 };
+const SHARE: Record<Part, number> = { 0: 0.36, 1: 0.4, 2: 0.06, 3: 0.18 };
 
 export function sampleMark(count: number, random: () => number = rng()): Particles {
   const n = Math.max(16, Math.floor(count));
@@ -93,7 +93,27 @@ export function sampleMark(count: number, random: () => number = rng()): Particl
     out.seed[i] = random();
     out.part[i] = part;
   }
+  shuffle(out, random);
   return out;
+}
+
+/**
+ * Shuffles particles in place so that any prefix holds every part in proportion: the hero draws
+ * only the first N (adaptive to the machine) and the mark must still read at any N.
+ */
+function shuffle(p: Particles, random: () => number): void {
+  for (let i = p.count - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    for (const [arr, size] of [[p.target, 3], [p.scatter, 3], [p.glyph, 1], [p.seed, 1], [p.part, 1]] as const) {
+      for (let k = 0; k < size; k++) {
+        const a = i * size + k;
+        const b = j * size + k;
+        const t = arr[a]!;
+        arr[a] = arr[b]!;
+        arr[b] = t;
+      }
+    }
+  }
 }
 
 /** A point in a ball, biased to the surface by `shell` (0 uniform, 1 surface only). */

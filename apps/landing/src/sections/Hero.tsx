@@ -30,12 +30,17 @@ export function Hero() {
       let mark: ParticleMark | null = null;
       let cancelled = false;
       const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+      // Cached on resize: no layout read on every pointer move.
+      let rect = surface.getBoundingClientRect();
       const move = (e: PointerEvent) => {
-        const r = surface.getBoundingClientRect();
+        const r = rect;
         mark?.pointer({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 });
       };
       const leave = () => mark?.pointer(null);
-      const onResize = () => mark?.resize();
+      const onResize = () => {
+        rect = surface.getBoundingClientRect();
+        mark?.resize();
+      };
       if (fine) {
         section.addEventListener("pointermove", move);
         section.addEventListener("pointerleave", leave);
@@ -56,7 +61,11 @@ export function Hero() {
 
       void import("../hero/particle-mark.ts").then(({ createParticleMark }) => {
         if (cancelled) return;
-        mark = createParticleMark(surface, { count: window.innerWidth < 768 ? 2400 : 6500, ink: "#e9eef8", accent: "#7da0ff" });
+        const small = window.innerWidth < 768;
+        mark = createParticleMark(surface, { start: small ? 1600 : 2500, max: small ? 2400 : 6000, ink: "#e9eef8", accent: "#7da0ff" });
+        // Exposed for the performance check (fps and particles drawn); read-only.
+        (window as unknown as { __orbitMark?: () => number }).__orbitMark = () => mark?.drawn() ?? 0;
+        rect = surface.getBoundingClientRect();
         mark.progress(state.v);
         const intro = { v: 0 };
         gsap.to(intro, { v: 1, duration: 2.8, ease: "expo.out", onUpdate: () => mark?.assemble(intro.v) });
@@ -101,8 +110,8 @@ export function Hero() {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4">
-        <h1 className="display flex select-none text-[clamp(112px,23vw,380px)] font-extralight text-frost" aria-label="Orbit">
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 pt-[34vh]">
+        <h1 className="display flex select-none text-[clamp(96px,18vw,300px)] font-extralight text-frost" aria-label="Orbit">
           {WORD.map((ch, i) => (
             <span key={i} data-letter className="inline-block will-change-transform">
               {ch}

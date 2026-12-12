@@ -150,7 +150,7 @@ export function Inside() {
               width={current.shot.width}
               height={current.shot.height}
               alt={current.shot.alt}
-              loading="lazy"
+              loading="eager"
               decoding="async"
               className="w-full"
             />
