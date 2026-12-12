@@ -4,6 +4,10 @@
 
 > Hackatón del 10 al 12 de diciembre de 2026. App de escritorio (Tauri 2 + Rust + React). Datos locales. **Demo ficticia, rotulada como ficticia.**
 
+## Descargar
+
+En [GitHub Releases](https://github.com/MarcozVD/orbit/releases) encontrarás el instalador de Orbit para Windows 10/11 x64, el panel Orbit Lite para Deska y las instrucciones de instalación.
+
 ## Video
 
 [![Teaser de Orbit: le hablas, calcula el plazo y muestra de dónde sale la fecha](docs/assets/orbit-teaser.jpg)](docs/assets/orbit-teaser.mp4)
