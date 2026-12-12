@@ -124,7 +124,7 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
 
     let message;
     try {
-      message = await options.provider.chat({ messages, tools: definitions });
+      message = await options.provider.chat({ messages, tools: definitions }, options.signal);
     } catch (error) {
       const reason = errorMessage(error);
       emit({ tool: null, label: "Sin respuesta del modelo", input: null, result: reason, status: "error" });
@@ -157,6 +157,7 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
     }
 
     for (const [index, call] of calls.entries()) {
+      if (options.signal?.aborted) break;
       if (index >= maxToolCallsPerTurn || executedToolCalls >= maxToolCalls) {
         const reason = "Se alcanzó el límite de herramientas de este turno.";
         emit({

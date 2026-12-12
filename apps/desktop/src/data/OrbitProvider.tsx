@@ -4,6 +4,7 @@ import { createClient, ApiError, type OrbitClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import type { CreateItem, CreateProject, UpdateItem } from "../api/types.ts";
 import { isoDay } from "../lib/dates.ts";
+import { reuseUnchanged } from "../lib/records.ts";
 
 type Phase = "loading" | "ready" | "error";
 
@@ -20,6 +21,7 @@ export interface OrbitData {
   reload: () => Promise<void>;
   createItem: (input: CreateItem) => Promise<Item>;
   updateItem: (id: string, patch: UpdateItem) => Promise<Item>;
+  deleteItem: (id: string) => Promise<void>;
   moveItem: (id: string, status: ItemStatus) => Promise<void>;
   createProject: (input: CreateProject) => Promise<Project>;
   selectProfile: (id: string) => Promise<void>;
@@ -48,6 +50,7 @@ export function OrbitProvider({ children }: { children: ReactNode }) {
   const [today, setToday] = useState(() => isoDay(new Date()));
   const clientRef = useRef<OrbitClient | null>(null);
   const loaded = useRef(false);
+  const revision = useRef(0);
 
   const getClient = useCallback(async (): Promise<OrbitClient> => {
     if (!clientRef.current) clientRef.current = createClient(await resolveApiConfig());
@@ -77,20 +80,23 @@ export function OrbitProvider({ children }: { children: ReactNode }) {
   );
 
   const reload = useCallback(async () => {
+    const requestRevision = ++revision.current;
     const silent = loaded.current;
     if (!silent) setPhase("loading");
     try {
       const data = await fetchAll(profileId);
-      setProfiles(data.all);
-      setSpaces(data.spaces);
-      setItems(data.items);
-      setProjects(data.projects);
+      if (revision.current !== requestRevision) return;
+      setProfiles((previous) => reuseUnchanged(previous, data.all));
+      setSpaces((previous) => reuseUnchanged(previous, data.spaces));
+      setItems((previous) => reuseUnchanged(previous, data.items));
+      setProjects((previous) => reuseUnchanged(previous, data.projects));
       if (data.chosen && data.chosen.id !== profileId) setProfileId(data.chosen.id);
       setToday(isoDay(new Date()));
       setOffline(false);
       setPhase("ready");
       loaded.current = true;
     } catch (e) {
+      if (revision.current !== requestRevision) return;
       setOffline(e instanceof ApiError && e.status === 0);
       // A failed background refresh keeps what is on screen; only the first load shows the error.
       if (!silent) setPhase("error");
@@ -115,7 +121,8 @@ export function OrbitProvider({ children }: { children: ReactNode }) {
   const createItem = useCallback(
     async (input: CreateItem) => {
       const item = await (await getClient()).createItem(input);
-      setItems((prev) => [...prev, item]);
+      revision.current += 1;
+      setItems((prev) => prev.some((existing) => existing.id === item.id) ? prev : [...prev, item]);
       return item;
     },
     [getClient],
@@ -124,6 +131,7 @@ export function OrbitProvider({ children }: { children: ReactNode }) {
   const updateItem = useCallback(
     async (id: string, patch: UpdateItem) => {
       const item = await (await getClient()).updateItem(id, patch);
+      revision.current += 1;
       setItems((prev) => prev.map((i) => (i.id === id ? item : i)));
       return item;
     },
@@ -132,23 +140,24 @@ export function OrbitProvider({ children }: { children: ReactNode }) {
 
   const moveItem = useCallback(
     async (id: string, status: ItemStatus) => {
-      const before = items;
-      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, status } : i)));
-      try {
-        const item = await (await getClient()).moveItem(id, status);
-        setItems((prev) => prev.map((i) => (i.id === id ? item : i)));
-      } catch (e) {
-        setItems(before);
-        throw e;
-      }
+      const item = await (await getClient()).moveItem(id, status);
+      revision.current += 1;
+      setItems((prev) => prev.map((i) => (i.id === id ? item : i)));
     },
-    [getClient, items],
+    [getClient],
   );
+
+  const deleteItem = useCallback(async (id: string) => {
+    await (await getClient()).deleteItem(id);
+    revision.current += 1;
+    setItems((previous) => previous.filter((item) => item.id !== id));
+  }, [getClient]);
 
   const createProject = useCallback(
     async (input: CreateProject) => {
       const project = await (await getClient()).createProject(input);
-      setProjects((prev) => [...prev, project]);
+      revision.current += 1;
+      setProjects((prev) => prev.some((existing) => existing.id === project.id) ? prev : [...prev, project]);
       return project;
     },
     [getClient],
@@ -158,6 +167,7 @@ export function OrbitProvider({ children }: { children: ReactNode }) {
     async (id: string) => {
       await (await getClient()).applyProfile(id);
       window.localStorage.setItem(PROFILE_KEY, id);
+      revision.current += 1;
       loaded.current = true; // keep the current screen while the new profile loads
       setProfileId(id);
     },
@@ -174,9 +184,9 @@ export function OrbitProvider({ children }: { children: ReactNode }) {
   const value = useMemo<OrbitData>(
     () => ({
       phase, offline, profiles, profile, spaces, items, projects, today,
-      reload, createItem, updateItem, moveItem, createProject, selectProfile, loadCalculation,
+      reload, createItem, updateItem, deleteItem, moveItem, createProject, selectProfile, loadCalculation,
     }),
-    [phase, offline, profiles, profile, spaces, items, projects, today, reload, createItem, updateItem, moveItem, createProject, selectProfile, loadCalculation],
+    [phase, offline, profiles, profile, spaces, items, projects, today, reload, createItem, updateItem, deleteItem, moveItem, createProject, selectProfile, loadCalculation],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

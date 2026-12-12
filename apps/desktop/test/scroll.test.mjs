@@ -15,7 +15,7 @@ test("the scroll container reserves its gutter and never scrolls sideways", () =
 });
 
 test("the view and every module use that container, with no bare overflow-auto", () => {
-  assert.match(board, /orbit-scroll h-full px-6 pb-6" data-testid="view-screen"/);
+  assert.match(board, /orbit-scroll h-full px-6 pb-6 pt-5" data-testid="view-screen"/);
   assert.match(board, /orbit-panel orbit-scroll min-h-0 flex-1 p-3/);
   assert.doesNotMatch(board, /overflow-auto/);
 });

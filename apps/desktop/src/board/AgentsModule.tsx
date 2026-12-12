@@ -49,7 +49,7 @@ function QuestionCard({ question, onAnswered, focus }: { question: Question; onA
   };
 
   return (
-    <li className={focus ? "rounded-card border border-brand bg-surface px-3 py-2" : "rounded-card border border-border bg-surface px-3 py-2"} data-question-state={question.state} data-question-id={question.id}>
+    <li className={focus ? "rounded-control border border-foreground/40 bg-surface-2 px-3 py-2" : "rounded-control border border-border bg-surface-2 px-3 py-2"} data-question-state={question.state} data-question-id={question.id}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-[13px] font-medium leading-snug">{question.text}</p>
         <Badge variant={pending ? "warn" : question.state === "answered" ? "ok" : "neutral"}>{tDynamic("question.state", question.state)}</Badge>
@@ -96,6 +96,8 @@ const METRICS = {
 } as const;
 const SCOPES = ["feed", "project", "agent"] as const;
 const EMPTY: Data = { items: [], projects: [], runs: [], questions: [] };
+/** Each column shows this many tasks until "Ver todas" (T42 Q12): columns stay level and nothing runs off. */
+const COLUMN_LIMIT = 5;
 
 export function AgentsView({
   questionId, selectedId, openItem, page = false,
@@ -111,6 +113,14 @@ export function AgentsView({
   const [project, setProject] = useState("");
   const [agent, setAgent] = useState("");
   const [history, setHistory] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const toggleColumn = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const load = useCallback(async (silent: boolean, signal: AbortSignal) => {
     if (!silent) setPhase({ kind: "loading" });
@@ -173,8 +183,8 @@ export function AgentsView({
     <ul className="space-y-2">
       {tasks.map((task) => (
         <li key={task.id}>
-          <button type="button" onClick={() => { setHistory(false); openItem(task); }} className={`w-full cursor-pointer rounded-card border bg-surface px-3 py-2.5 text-left hover:bg-muted ${selectedId === task.id ? "border-brand" : "border-border"}`}>
-            <span className="block break-words text-sm font-medium">{task.title}</span>
+          <button type="button" data-item-id={task.id} onClick={() => { setHistory(false); openItem(task); }} className={`w-full cursor-pointer rounded-control border bg-surface-2 px-3 py-2.5 text-left transition-colors hover:bg-muted ${selectedId === task.id ? "border-foreground/40" : "border-border"}`}>
+            <span className="line-clamp-2 break-words text-[13px] font-medium leading-snug">{task.title}</span>
             <span className="mt-1 block text-xs text-muted-foreground">
               {task.assignee?.name ?? t("agents.unassigned")}
               {task.status === "blocked" || task.status === "cancelled" ? ` · ${tDynamic("status", task.status)}` : ""}
@@ -187,7 +197,7 @@ export function AgentsView({
 
   const filters = (
     <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 rounded-card border border-border bg-muted p-1" role="group" aria-label={t("agents.scope")}>
+        <div className="flex gap-1 rounded-card border border-border bg-surface-2 p-1 relief-inset" role="group" aria-label={t("agents.scope")}>
           {SCOPES.map((key) => (
             <Button key={key} size="sm" variant={scope === key ? "outline" : "ghost"} aria-pressed={scope === key} onClick={() => setScope(key)}>
               {t(`agents.scope.${key}`)}
@@ -208,30 +218,27 @@ export function AgentsView({
   );
 
   return (
-    <div className={page ? "flex h-full min-h-0 flex-col gap-4 p-4 md:px-6 md:py-5" : "flex flex-col gap-4"}>
+    <div className={page ? "orbit-scroll flex h-full min-h-0 flex-col gap-4 px-6 py-5" : "flex flex-col gap-4"}>
       {page && (
-        <header className="flex shrink-0 flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Bot className="size-3.5" aria-hidden="true" />Orbit</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t("section.agents")}</h1>
-          </div>
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3" data-reveal>
+          <p className="flex items-center gap-2 text-[13px] text-muted-foreground"><Bot className="size-4" aria-hidden="true" />{t("agents.subtitle")}</p>
           {filters}
         </header>
       )}
       {!page && filters}
       {page ? (
-        <div className="grid shrink-0 grid-cols-3 gap-2" role="group" aria-label={t("section.agents")}>
+        <div className="grid shrink-0 grid-cols-3 gap-3" role="group" aria-label={t("section.agents")} data-reveal>
           {PANELS.map((key) => {
             const { icon: Icon, label } = METRICS[key];
             return (
               <button key={key} type="button" aria-label={t(`agents.${key}`)} aria-pressed={panel === key} onClick={() => setPanel(key)}
-                className={`flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-card border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring ${panel === key ? "border-muted-foreground bg-surface-2" : "border-border bg-surface hover:bg-surface-2"}`}>
+                className={`flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-card border px-4 py-3 text-left transition-[background-color,box-shadow] focus-visible:outline-2 focus-visible:outline-ring ${panel === key ? "border-foreground/25 bg-surface-2 relief-pressed" : "border-border bg-surface-2 relief hover:bg-muted"}`}>
                 <span>
-                  <span className="block text-xs text-muted-foreground">{t(label)}</span>
-                  <span className="block text-xl font-semibold tabular-nums">{phase.kind === "ready" ? counts[key] : "—"}</span>
+                  <span className="block text-[13px] text-muted-foreground">{t(label)}</span>
+                  <span className="mt-1 block text-2xl font-semibold leading-none tabular-nums">{phase.kind === "ready" ? counts[key] : "—"}</span>
                 </span>
-                <span className="hidden size-8 shrink-0 items-center justify-center rounded-control border border-border bg-background text-muted-foreground sm:flex" aria-hidden="true">
-                  <Icon className="size-4" />
+                <span className="hidden size-9 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-muted-foreground sm:flex" aria-hidden="true">
+                  <Icon className="size-4" strokeWidth={1.5} />
                 </span>
               </button>
             );
@@ -239,7 +246,7 @@ export function AgentsView({
         </div>
       ) : <div className="flex shrink-0 gap-1 border-b border-border" role="group" aria-label={t("section.agents")}>
         {PANELS.map((key) => (
-          <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)} className={`cursor-pointer border-b-2 px-3 py-2 text-sm font-medium ${key === panel ? "border-brand text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)} className={`cursor-pointer border-b-2 px-3 py-2 text-sm font-medium ${key === panel ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {t(`agents.${key}`)}
             {key === "questions" && activity.questions.some((q) => q.state === "pending") && <span className="ml-2 text-xs">{activity.questions.filter((q) => q.state === "pending").length}</span>}
           </button>
@@ -250,50 +257,65 @@ export function AgentsView({
       {phase.kind === "error" && <ErrorBlock offline={phase.offline} onRetry={() => void load(false, new AbortController().signal)} />}
 
       {phase.kind === "ready" && panel === "tasks" && (
-        <section className={page ? "grid min-h-0 flex-1 auto-cols-[minmax(210px,1fr)] grid-flow-col gap-3 overflow-x-auto" : "grid gap-3"} aria-label={t("agents.tasks")}>
-          {kanban.columns.map(({ id, tasks, count }) => (
-            <div key={id} className="flex min-h-0 flex-col rounded-card border border-border bg-surface-2">
-              <h2 className="flex shrink-0 items-center gap-2 px-3 py-3 text-sm font-semibold">
-                <span className={`size-1.5 rounded-full ${id === "doing" ? "bg-brand" : id === "done" ? "bg-ok" : "bg-muted-foreground"}`} aria-hidden="true" />
-                {t(`agents.column.${id}`)}
-                <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>
-              </h2>
-              <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-                {tasks.length ? taskList(tasks) : <p className="px-1 py-2 text-xs text-muted-foreground">{t("agents.tasks.none")}</p>}
-              </div>
-              {id === "done" && kanban.history.length > 0 && (
-                <div className="border-t border-border p-2">
-                  <Button size="sm" variant="ghost" onClick={() => setHistory(true)}>{t("agents.history")} ({kanban.history.length})</Button>
+        <section className={page ? "grid shrink-0 auto-cols-[minmax(240px,1fr)] grid-flow-col items-stretch gap-3 overflow-x-auto" : "grid gap-3"} aria-label={t("agents.tasks")}>
+          {kanban.columns.map(({ id, tasks, count }) => {
+            const open = expanded.has(id);
+            const shown = open ? tasks : tasks.slice(0, COLUMN_LIMIT);
+            const more = tasks.length - shown.length;
+            return (
+              <div key={id} className="panel flex min-h-0 flex-col" data-reveal>
+                <h2 className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2.5 text-[13px] font-medium">
+                  <span className={`size-1.5 rounded-full ${id === "doing" ? "bg-warn" : id === "done" ? "bg-ok" : "bg-muted-foreground"}`} aria-hidden="true" />
+                  {t(`agents.column.${id}`)}
+                  <span className="ml-auto text-xs font-normal tabular-nums text-muted-foreground">{count}</span>
+                </h2>
+                <div className={`flex-1 p-2 ${open ? "orbit-scroll max-h-[60vh]" : ""}`}>
+                  {tasks.length ? taskList(shown) : <p className="px-1 py-2 text-xs text-muted-foreground">{t("agents.tasks.none")}</p>}
                 </div>
-              )}
-            </div>
-          ))}
+                {(more > 0 || open || (id === "done" && kanban.history.length > 0)) && (
+                  <div className="flex shrink-0 items-center gap-1 border-t border-border p-1.5">
+                    {more > 0 || open ? (
+                      <Button size="sm" variant="ghost" className="text-[13px]" aria-expanded={open} onClick={() => toggleColumn(id)}>
+                        {open ? t("agents.showLess") : `${t("agents.showAll")} (${tasks.length})`}
+                      </Button>
+                    ) : null}
+                    {id === "done" && kanban.history.length > 0 && (
+                      <Button size="sm" variant="ghost" className="ml-auto text-[13px] text-muted-foreground" onClick={() => setHistory(true)}>{t("agents.history")} ({kanban.history.length})</Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </section>
       )}
 
       {phase.kind === "ready" && panel === "questions" && (
-        <section className={page ? "min-h-0 flex-1 overflow-y-auto" : ""} aria-label={t("agents.questions")}>
-          {questions.length === 0 && <p className="rounded-card border border-border bg-surface p-4 text-sm text-muted-foreground">{t("agents.questions.none")}</p>}
+        <section aria-label={t("agents.questions")}>
+          {questions.length === 0 && <p className="panel p-4 text-[13px] text-muted-foreground">{t("agents.questions.none")}</p>}
+          <div className="grid items-start gap-3 [grid-template-columns:repeat(auto-fill,minmax(340px,1fr))]">
           {questions.map(({ id, name, entries }) => (
-            <div key={id} className="mb-4 max-w-3xl">
-              <h2 className="mb-2 text-sm font-semibold">{name}</h2>
+            <div key={id} className="panel p-3" data-reveal>
+              <h2 className="mb-2 flex items-center justify-between text-[13px] font-medium">{name}<span className="text-xs font-normal tabular-nums text-muted-foreground">{entries.length}</span></h2>
               <ul className="space-y-2">
                 {entries.map((q) => <QuestionCard key={q.id} question={q} onAnswered={replace} focus={q.id === questionId} />)}
               </ul>
             </div>
           ))}
+          </div>
         </section>
       )}
 
       {phase.kind === "ready" && panel === "runs" && (
-        <section className={page ? "min-h-0 flex-1 overflow-y-auto" : ""} aria-label={t("agents.runs")}>
-          {agents.length === 0 && <p className="rounded-card border border-border bg-surface p-4 text-sm text-muted-foreground">{t("agents.runs.none")}</p>}
+        <section aria-label={t("agents.runs")}>
+          {agents.length === 0 && <p className="panel p-4 text-[13px] text-muted-foreground">{t("agents.runs.none")}</p>}
+          <div className="grid items-start gap-3 [grid-template-columns:repeat(auto-fill,minmax(340px,1fr))]">
           {agents.map((a) => (
-            <div key={a.agentId} className="mb-4 max-w-3xl">
-              <h2 className="mb-2 text-sm font-semibold">{a.agentName}</h2>
+            <div key={a.agentId} className="panel p-3" data-reveal>
+              <h2 className="mb-2 text-[13px] font-medium">{a.agentName}</h2>
               <ol className="space-y-2 border-l border-border pl-3">
                 {a.runs.map((r) => (
-                  <li key={r.id} className="rounded-card border border-border bg-surface p-3 text-sm">
+                  <li key={r.id} className="rounded-control border border-border bg-surface-2 p-2.5 text-[13px]">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={RUN_TONE[r.status]}>{tDynamic("run.status", r.status)}</Badge>
                       <span className="text-xs text-muted-foreground">{dayOf(r.started_at)} {clockOf(r.started_at)}</span>
@@ -305,6 +327,7 @@ export function AgentsView({
               </ol>
             </div>
           ))}
+          </div>
         </section>
       )}
       <Sheet open={history} onOpenChange={setHistory}>

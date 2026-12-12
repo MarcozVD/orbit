@@ -7,7 +7,7 @@ export interface WorkflowStore {
   find(id: string): Workflow | undefined;
   /** Inserts or replaces by id. */
   save(workflow: Workflow): void;
-  remove(id: string): void;
+  remove(id: string): boolean;
   /** Counts one execution; returns the updated workflow (or undefined if it disappeared). */
   incrementRuns(id: string): Workflow | undefined;
 }
@@ -37,10 +37,10 @@ export function createWorkflowStore(storage: Storage, profileId: string): Workfl
   const write = (workflows: Workflow[]) => {
     try {
       storage.setItem(key, JSON.stringify(workflows));
-      if (typeof window !== "undefined") window.dispatchEvent(new Event("orbit:workflows"));
     } catch {
-      // Quota or private mode: the in-memory list still works for this session.
+      throw new Error("No se pudo guardar el cambio de flujos en este equipo.");
     }
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("orbit:workflows"));
   };
 
   return {
@@ -54,14 +54,23 @@ export function createWorkflowStore(storage: Storage, profileId: string): Workfl
       write(workflows);
     },
     remove(id) {
-      write(read().filter((workflow) => workflow.id !== id));
+      try {
+        write(read().filter((workflow) => workflow.id !== id));
+        return true;
+      } catch {
+        return false;
+      }
     },
     incrementRuns(id) {
       const workflows = read();
       const index = workflows.findIndex((workflow) => workflow.id === id);
       if (index < 0) return undefined;
       workflows[index] = { ...workflows[index], runs: workflows[index].runs + 1 };
-      write(workflows);
+      try {
+        write(workflows);
+      } catch {
+        return undefined;
+      }
       return workflows[index];
     },
   };

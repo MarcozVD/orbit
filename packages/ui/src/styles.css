@@ -17,63 +17,121 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Paleta Sky (D17). Claro: marco #F4F5F8, superficie blanca, acento #2A5CE6. */
+/*
+ * Paleta Mono (T42, plan acordado Q1/Q2/Q15): #F2F2F2 · #8A8A8A · #262626 · #060606.
+ * The four tones carry the whole interface; the steps in between are mixes of them (no new hue).
+ * Colour only where it means something: overdue / soon / done, and the dots of each space
+ * (muted, tuned per theme so they read the same in light and dark).
+ * Relief (subtle neumorphism): the background is flat and the surfaces sit almost on it, lifted by
+ * a light edge on top and a soft shadow below; fields are pressed in. Dark is the default theme.
+ */
 :root {
-  --background: #f4f5f8;
-  --foreground: #1c1c1f;
-  --surface: #ffffff;
-  --surface-2: #f4f5f8;
-  --muted: #eceef3;
-  --muted-foreground: #62646d;
-  --border: #e4e6ec;
-  --brand: #2a5ce6;
-  --brand-soft: #e8eefd;
-  --brand-foreground: #ffffff;
-  --ring: #2a5ce6;
-  --danger: #c2362b;
-  --danger-soft: #fdeceb;
-  --warn: #a45a00;
-  --warn-soft: #fff1dc;
-  --ok: #1d7a4a;
-  --ok-soft: #e3f5ec;
-  --scroll-thumb: #c9ccd6;
-  --scroll-thumb-hover: #a9adba;
-  --sky-from: #2a5ce6;
-  --sky-via: #8eaaf0;
-  --sky-to: #ffffff;
+  --mono-0: #f2f2f2;
+  --mono-1: #8a8a8a;
+  --mono-2: #262626;
+  --mono-3: #060606;
+
+  --background: #e6e6e6;
+  --foreground: #060606;
+  --surface: #f2f2f2;
+  --surface-2: #f7f7f7;
+  --muted: #e8e8e8;
+  --muted-foreground: #5c5c5c;
+  --faint-foreground: #8a8a8a;
+  --border: #d9d9d9;
+  --brand: #060606;
+  --brand-soft: #e0e0e0;
+  --brand-foreground: #f2f2f2;
+  --ring: #262626;
+  --danger: #a63a30;
+  --danger-soft: #f1e2df;
+  --warn: #85590f;
+  --warn-soft: #f0e8d8;
+  --ok: #2e6a47;
+  --ok-soft: #dfeae2;
+  --scroll-thumb: #c4c4c4;
+  --scroll-thumb-hover: #a3a3a3;
+  /* Space dots: same lightness in both themes, low chroma (fixes "blues go dark in light mode"). */
+  --space-1: oklch(0.62 0.07 250);
+  --space-2: oklch(0.66 0.08 75);
+  --space-3: oklch(0.62 0.07 155);
+  --space-4: oklch(0.62 0.08 25);
+  --space-5: oklch(0.62 0.06 300);
+  --space-6: oklch(0.64 0.05 200);
+
+  --relief: 0 1px 0 0 rgb(255 255 255 / 0.9) inset, 0 1px 2px 0 rgb(6 6 6 / 0.06), 0 6px 16px -8px rgb(6 6 6 / 0.12);
+  --relief-hover: 0 1px 0 0 rgb(255 255 255 / 0.95) inset, 0 2px 4px 0 rgb(6 6 6 / 0.07), 0 10px 22px -10px rgb(6 6 6 / 0.16);
+  --relief-inset: 0 1px 2px 0 rgb(6 6 6 / 0.08) inset, 0 -1px 0 0 rgb(255 255 255 / 0.7) inset;
+  --relief-pressed: 0 1px 3px 0 rgb(6 6 6 / 0.12) inset;
+
   /* Motion (T40): same numbers as apps/desktop/src/motion/index.ts, for the CSS transitions of shadcn popups. */
+  /* Accent presets of Apariencia (T50 Q30): each keeps 4.5:1 with white text. */
+  --accent-blue: #2f5fb3;
+  --accent-green: #2e6a47;
+  --accent-amber: #8a5a0f;
+  --accent-violet: #6b4fb0;
+  --accent-terracotta: #a63a30;
+
   --motion-fast: 160ms;
   --motion-base: 240ms;
   --motion-slow: 320ms;
-  --radius-frame: 8px;
-  --radius-card: 8px;
+  --radius-frame: 12px;
+  --radius-card: 10px;
   --radius-control: 8px;
   --radius-field: 6px;
 }
 .dark {
-  --background: #141416;
-  --foreground: #f1f2f5;
-  --surface: #1c1c1f;
-  --surface-2: #232327;
-  --muted: #2a2a2e;
-  --muted-foreground: #a0a2ab;
-  --border: #2d2d32;
-  --brand: #5b83eb;
-  --brand-soft: #172033;
-  --brand-foreground: #0d1226;
-  --ring: #8eaaf0;
-  --danger: #ff8a80;
-  --danger-soft: #3a1f1d;
-  --warn: #f5b25a;
-  --warn-soft: #3a2a14;
-  --ok: #6fd6a0;
-  --ok-soft: #173325;
-  --scroll-thumb: #3a3a41;
-  --scroll-thumb-hover: #4d4d56;
-  --sky-from: #2a5ce6;
-  --sky-via: #3a4a86;
-  --sky-to: #1c1c1f;
+  --background: #060606;
+  --foreground: #f2f2f2;
+  --surface: #0f0f0f;
+  --surface-2: #141414;
+  --muted: #1b1b1b;
+  --muted-foreground: #8a8a8a;
+  --faint-foreground: #6b6b6b;
+  --border: #262626;
+  --brand: #f2f2f2;
+  --brand-soft: #1f1f1f;
+  --brand-foreground: #060606;
+  --ring: #8a8a8a;
+  --danger: #e08a80;
+  --danger-soft: #2a1614;
+  --warn: #d9b36b;
+  --warn-soft: #2a2213;
+  --ok: #86c39d;
+  --ok-soft: #14241a;
+  --scroll-thumb: #2e2e2e;
+  --scroll-thumb-hover: #444444;
+  --space-1: oklch(0.7 0.07 250);
+  --space-2: oklch(0.74 0.08 75);
+  --space-3: oklch(0.7 0.07 155);
+  --space-4: oklch(0.7 0.08 25);
+  --space-5: oklch(0.7 0.06 300);
+  --space-6: oklch(0.72 0.05 200);
+
+  --relief: 0 1px 0 0 rgb(242 242 242 / 0.045) inset, 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 8px 20px -10px rgb(0 0 0 / 0.7);
+  --relief-hover: 0 1px 0 0 rgb(242 242 242 / 0.07) inset, 0 2px 4px 0 rgb(0 0 0 / 0.55), 0 12px 26px -12px rgb(0 0 0 / 0.8);
+  --relief-inset: 0 1px 3px 0 rgb(0 0 0 / 0.6) inset, 0 -1px 0 0 rgb(242 242 242 / 0.03) inset;
+  --relief-pressed: 0 1px 4px 0 rgb(0 0 0 / 0.7) inset;
 }
+
+/*
+ * Appearance (T50 Q30). The accent replaces the ink of primary buttons and the focus ring; in dark
+ * mode it is lightened so dark text on it keeps AA. The typeface swaps the sans family only.
+ */
+:root[data-accent] {
+  --brand: var(--accent-user);
+  --brand-foreground: #ffffff;
+  --brand-soft: color-mix(in oklab, var(--accent-user) 14%, var(--surface));
+  --ring: var(--accent-user);
+}
+.dark[data-accent] {
+  --brand: color-mix(in oklab, var(--accent-user) 62%, #ffffff);
+  --brand-foreground: #060606;
+  --brand-soft: color-mix(in oklab, var(--accent-user) 22%, var(--surface));
+  --ring: color-mix(in oklab, var(--accent-user) 62%, #ffffff);
+}
+:root[data-font="system"] body { font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+:root[data-font="serif"] body { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; }
 
 @theme inline {
   --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
@@ -107,30 +165,37 @@
   --color-sidebar-foreground: var(--foreground);
   --color-sidebar-primary: var(--brand);
   --color-sidebar-primary-foreground: var(--brand-foreground);
-  --color-sidebar-accent: var(--surface);
+  --color-sidebar-accent: var(--muted);
   --color-sidebar-accent-foreground: var(--foreground);
   --color-sidebar-border: var(--border);
   --color-sidebar-ring: var(--ring);
-  /* Flat design (D62): no shadows anywhere. */
-  --shadow-xs: none;
-  --shadow-sm: none;
-  --shadow-md: none;
-  --shadow-lg: none;
-  --shadow-xl: none;
-  --shadow-2xl: none;
+  /* Relief (T42): shadcn's shadow scale maps to the Mono relief; nothing glows. */
+  --shadow-xs: var(--relief);
+  --shadow-sm: var(--relief);
+  --shadow-md: var(--relief-hover);
+  --shadow-lg: var(--relief-hover);
+  --shadow-xl: var(--relief-hover);
+  --shadow-2xl: var(--relief-hover);
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-  --radius-xl: 8px;
-  --radius-2xl: 8px;
-  --radius-3xl: 8px;
-  --radius-4xl: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
+  --radius-4xl: 12px;
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
+  --color-faint-foreground: var(--faint-foreground);
+  --color-space-1: var(--space-1);
+  --color-space-2: var(--space-2);
+  --color-space-3: var(--space-3);
+  --color-space-4: var(--space-4);
+  --color-space-5: var(--space-5);
+  --color-space-6: var(--space-6);
   --radius-frame: var(--radius-frame);
   --radius-card: var(--radius-card);
   --radius-control: var(--radius-control);
@@ -147,7 +212,12 @@
     -webkit-font-smoothing: antialiased;
   }
   html { font-size: 14px; }
-  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  /*
+   * Keyboard focus (T50): one visible outline for every control. shadcn's ring is a box-shadow, and
+   * the relief utilities paint box-shadow too, so on raised controls the ring vanished; an outline
+   * does not compete with either.
+   */
+  :focus-visible { outline: 2px solid var(--ring) !important; outline-offset: 2px; }
 }
 
 /*
@@ -186,9 +256,11 @@
   color: var(--muted-foreground);
 }
 
-/* Theme switch (T40): colours cross-fade; the class is on <html> for a moment only. */
-.theme-fading, .theme-fading *, .theme-fading *::before, .theme-fading *::after {
-  transition: background-color var(--motion-slow) ease, color var(--motion-slow) ease, border-color var(--motion-slow) ease, fill var(--motion-slow) ease !important;
+/* Theme switch (T50): one cross-fade of the whole screen, no per-element colour transitions. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-base);
+  animation-timing-function: ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -196,3 +268,49 @@
 }
 
 /* Solid style (D34/D35, corners per D37): flat surfaces, 1 px borders, 8 px buttons/modules/cards, 6 px fields and chips. */
+
+/*
+ * Relief utilities (T42 Q2). `relief` lifts a surface a hair off the flat background, `relief-inset`
+ * presses a field into it. They only paint shadows, never change layout.
+ */
+@utility relief {
+  box-shadow: var(--relief);
+}
+@utility relief-hover {
+  box-shadow: var(--relief-hover);
+}
+@utility relief-inset {
+  box-shadow: var(--relief-inset);
+}
+@utility relief-pressed {
+  box-shadow: var(--relief-pressed);
+}
+
+/* A surface of the Mono system: one step up from the background, hairline edge, relief. */
+@utility panel {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--relief);
+}
+
+/* The assistant button glows when a manual action is offered to it (T50 Q29). Calm, a few pulses. */
+@keyframes orbit-glow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--foreground) 0%, transparent), var(--relief); }
+  50% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--foreground) 14%, transparent), 0 0 18px 2px color-mix(in oklab, var(--foreground) 22%, transparent); }
+}
+.assistant-glow {
+  background-color: var(--surface-2);
+  animation: orbit-glow 1.5s ease-in-out 4;
+}
+
+/* Skeleton shimmer (T42): a slow sweep of light, off under reduced motion. */
+@keyframes orbit-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+.orbit-shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--foreground) 5%, transparent) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: orbit-shimmer 1.6s ease-in-out infinite;
+}

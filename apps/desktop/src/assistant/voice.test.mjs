@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { assistantText } from "./messages.ts";
-import { encodeWav, mergeSamples } from "./voiceLive.ts";
+import { encodeWav, mergeSamples, startLiveVoice } from "./voiceLive.ts";
 import {
   isVoiceSupported,
   levelPercent,
@@ -83,5 +83,110 @@ test("live dictation sends valid WAV chunks", async () => {
   assert.equal(ascii(8, 12), "WAVE");
   assert.equal(ascii(36, 40), "data");
   assert.equal(bytes.length, 44 + 3 * 2);
+});
+
+function microphone(t, resume = async () => {}) {
+  const track = { stop: t.mock.fn() };
+  const processor = { connect() {}, onaudioprocess: null };
+  const close = t.mock.fn(async () => {});
+  const globals = {
+    navigator: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) } },
+    window: { setInterval, clearInterval },
+    AudioContext: class {
+      sampleRate = 8_000;
+      createMediaStreamSource() { return { connect() {} }; }
+      createScriptProcessor() { return processor; }
+      resume = resume;
+      close = close;
+    },
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    });
+  }
+  return {
+    track,
+    close,
+    frame(samples) {
+      processor.onaudioprocess({ inputBuffer: { getChannelData: () => samples } });
+    },
+  };
+}
+
+test("cancel releases tracks when the audio context is still starting", async (t) => {
+  const startup = new AbortController();
+  const resuming = Promise.withResolvers();
+  const mic = microphone(t, () => {
+    resuming.resolve();
+    return new Promise(() => {});
+  });
+  const voice = startLiveVoice({
+    signal: startup.signal,
+    transcribe: () => assert.fail("capture never started"),
+    onPartial: () => assert.fail("capture never started"),
+  });
+  await resuming.promise;
+  startup.abort();
+  await assert.rejects(voice, { name: "AbortError" });
+  assert.equal(mic.track.stop.mock.callCount(), 1);
+  assert.equal(mic.close.mock.callCount(), 1);
+});
+
+test("stop closes the microphone immediately and waits for the short final chunk", async (t) => {
+  const mic = microphone(t);
+  const response = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const partial = t.mock.fn();
+  const voice = await startLiveVoice({
+    transcribe: (audio) => { started.resolve(audio); return response.promise; },
+    onPartial: partial,
+  });
+  mic.frame(new Float32Array(1600).fill(0.2));
+  const result = voice.stop();
+  assert.equal(mic.track.stop.mock.callCount(), 1);
+  assert.equal(mic.close.mock.callCount(), 1);
+  assert.equal((await started.promise).size, 3244);
+  response.resolve("un plazo");
+  assert.equal(await result, "un plazo");
+  assert.equal(partial.mock.calls[0].arguments[0], "un plazo");
+});
+
+test("cancel aborts the active transcription and discards a late response", async (t) => {
+  const mic = microphone(t);
+  const response = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const partial = t.mock.fn();
+  const voice = await startLiveVoice({
+    transcribe: (_audio, signal) => { started.resolve(signal); return response.promise; },
+    onPartial: partial,
+  });
+  mic.frame(new Float32Array(800).fill(0.2));
+  const result = voice.stop();
+  const signal = await started.promise;
+  voice.cancel();
+  assert.equal(signal.aborted, true);
+  response.resolve("texto cancelado");
+  assert.equal(await result, "");
+  assert.equal(partial.mock.callCount(), 0);
+  assert.equal(mic.track.stop.mock.callCount(), 1);
+});
+
+test("provider errors survive transcription and close the take", async (t) => {
+  const mic = microphone(t);
+  const exhausted = new Error("Se acabó el cupo de hoy.");
+  const onError = t.mock.fn();
+  const voice = await startLiveVoice({
+    transcribe: async () => { throw exhausted; },
+    onPartial: () => assert.fail("failed audio must never be delivered"),
+    onError,
+  });
+  mic.frame(new Float32Array(1600).fill(0.2));
+  await assert.rejects(voice.stop(), exhausted);
+  assert.equal(onError.mock.calls[0].arguments[0], exhausted);
+  assert.equal(mic.track.stop.mock.callCount(), 1);
 });
 

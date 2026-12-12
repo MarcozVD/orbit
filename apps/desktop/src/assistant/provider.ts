@@ -11,7 +11,7 @@ import type { ChatMessage, ChatProvider, ToolDefinition } from "./types.ts";
 
 /** The one method the provider needs from the API client. */
 export interface ChatTransport {
-  chat(input: { messages: ChatMessage[]; tools: ToolDefinition[] }): Promise<unknown>;
+  chat(input: { messages: ChatMessage[]; tools: ToolDefinition[] }, signal?: AbortSignal): Promise<unknown>;
 }
 
 /** Talks to the model through the core bridge, so the key never reaches the webview. */
@@ -25,8 +25,8 @@ export class OrbitChatProvider implements ChatProvider {
   async chat(input: {
     messages: ChatMessage[];
     tools: ToolDefinition[];
-  }): Promise<AssistantMessage> {
-    const raw = await this.transport.chat(input);
+  }, signal?: AbortSignal): Promise<AssistantMessage> {
+    const raw = await this.transport.chat(input, signal);
     const parsed = chatCompletionSchema.safeParse(raw);
     if (!parsed.success) {
       throw new Error("El modelo devolvió una respuesta que no se pudo interpretar.");

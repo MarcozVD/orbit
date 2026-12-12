@@ -64,5 +64,5 @@ export interface ChatMessage {
 
 /** What the loop needs from the model. The backend proxies `/api/assistant/chat`. */
 export interface ChatProvider {
-  chat(input: { messages: ChatMessage[]; tools: ToolDefinition[] }): Promise<AssistantMessage>;
+  chat(input: { messages: ChatMessage[]; tools: ToolDefinition[] }, signal?: AbortSignal): Promise<AssistantMessage>;
 }

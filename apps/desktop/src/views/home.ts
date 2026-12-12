@@ -76,7 +76,6 @@ export function buildHomeBrief(input: HomeInput): HomeBrief {
   const todayCount = openItems.filter(
     (item) => item.due_date === today || (item.starts_at?.startsWith(today) ?? false),
   ).length;
-  const word = input.vocabulary?.item ?? "pendiente";
 
   const context = [
     worked.length > 0
@@ -84,7 +83,10 @@ export function buildHomeBrief(input: HomeInput): HomeBrief {
       : "Ayer no hubo cambios; buen momento para adelantar.",
     dueTomorrow ? `Mañana vence «${dueTomorrow.title}».` : "",
     overdue.length > 0
-      ? `${overdue.length === 1 ? `Hay un ${word} vencido` : `Hay ${overdue.length} ${word}s vencidos`}.`
+      ? // The trade's word has its own gender ("actuación", "paciente"): name the thing instead of agreeing with it.
+        overdue.length === 1
+        ? `Quedó vencido «${overdue[0].title}».`
+        : `Hay ${overdue.length} cosas vencidas.`
       : "",
     "¿Seguimos?",
   ]

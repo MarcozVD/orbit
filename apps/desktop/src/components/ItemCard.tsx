@@ -9,9 +9,9 @@ const PRIORITY_TONE = { low: "neutral", medium: "neutral", high: "warn", urgent:
 export function ItemCard({ item, today, projectName, className, selected }: { item: Item; today: string; projectName?: string; className?: string; selected?: boolean }) {
   const urgency = item.due_date ? urgencyOf(item.due_date, today) : null;
   return (
-    <div data-item-id={item.id} className={cn("rounded-card border bg-surface p-2 text-left", selected ? "border-brand" : "border-border", className)}>
+    <div data-item-id={item.id} className={cn("rounded-control border bg-surface-2 p-2.5 text-left relief transition-[border-color,box-shadow] hover:relief-hover", selected ? "border-foreground/40" : "border-border", className)}>
       <p className="text-[13px] font-medium leading-snug">{item.title}</p>
-      {projectName ? <p className="mt-0.5 truncate text-sm text-muted-foreground">{projectName}</p> : null}
+      {projectName ? <p className="mt-0.5 truncate text-xs text-muted-foreground">{projectName}</p> : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {item.priority === "high" || item.priority === "urgent" ? (
           <Badge variant={PRIORITY_TONE[item.priority]}>{tDynamic("priority", item.priority)}</Badge>
