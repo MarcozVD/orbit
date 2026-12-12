@@ -34,6 +34,19 @@ export function usesDevelopmentAgents(kind: ProfileKind): boolean {
   return kind === "developer";
 }
 
+export type AgentsTab = "assistant" | "team";
+
+/**
+ * Which half of the Agents page opens (T79). Development profiles have two tabs: «Tu asistente»
+ * (Orbit's five agents) and «Equipo externo» (the file bridge). A question from an agent opens the
+ * external team; otherwise the session's last choice, else the assistant. Other profiles: assistant.
+ */
+export function initialAgentsTab(kind: ProfileKind, questionId: string | undefined, stored: string | null): AgentsTab {
+  if (!usesDevelopmentAgents(kind)) return "assistant";
+  if (questionId) return "team";
+  return stored === "team" ? "team" : "assistant";
+}
+
 export function agentRoles(vocabulary: ProfileVocabulary): Record<AgentId, string> {
   return {
     conversador: "Responde preguntas y te ayuda en tu espacio de trabajo.",
