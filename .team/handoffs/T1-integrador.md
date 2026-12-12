@@ -745,3 +745,32 @@ Relevo del integrador tras agotarse la cuota DeepSeek `:free` (C16). QA relevada
 - **HUECO (docs sin `check.sh`):** el PR #59 es Markdown puro y el árbol era idéntico al de la puerta de #56 (295/295, build de producción y grep vacío); no repetí `check.sh` y lo dejo escrito en el canal.
 - **HUECO (commit de `.team/` desde el clon principal):** la documentación de equipo se commitea desde el clon principal porque ahí viven los ficheros pendientes; otros agentes escriben en `.team/` a la vez, así que el commit es una foto del momento.
 - **Atajo aceptado:** las capturas nuevas (45 PNG, ~6 MB) entran en el commit de documentación; son evidencia citada por los handoffs y el patrón ya existe (308 capturas versionadas). Revisé la de Configuración: la clave sale enmascarada (`····uLCh`).
+
+---
+
+## Ronda 2026-12-12 02:10–02:57 · #60 (T60) y #63 (T61 UI)
+
+**Rama / commit:** `main` @ `ab53edc` (local = `origin`).
+
+### Qué se hizo
+
+1. **#60** (`feat/t60-primer-arranque` @ `9775585`, P2 ronda 2 aprobado): `integr/t60` = head + `4f87d98`, sin conflictos → `f4e1167`. `check.sh` verde (desktop **307/307**, cloud 13, agentd 96, llm 47+17), build de producción OK, **0 `.map`** y grep limpio de `orbit.agents.demo`/`Pérez`/`Perez`/`SAMPLE_DOCUMENT`. Push fast-forward y `gh pr merge 60 --merge --delete-branch --match-head-commit f4e1167` → `bb337d5`.
+2. **#63** (`feat/t61-agentes-ui` @ `c209dfc`, P2 aprobado): `integr/t63` = head + `bb337d5`. Un solo conflicto, `App.tsx`: resolví dejando **ambas** lógicas (`profileId`/`activeSpaceIds` de T61 y `usePlan`/`identity` de T60) → `4a45c7f`. `check.sh` verde (desktop **308/308**), build OK, 0 `.map`, las 4 cadenas limpias. Merge → `ab53edc`.
+3. Verifiqué que la fusión conserva las dos funcionalidades: «Vista previa del plan» en `PageViews.tsx` (T60), `noticeSpaceId`/`inActiveScope` en `notify/profileScope.ts` y los dos juegos de claves de `i18n.ts`.
+
+### Criterio de aceptación
+
+- [x] Ambos PR actualizados con `origin/main` en `integr/*` propio.
+- [x] `check.sh` verde y gate del bundle (build + grep vacío + sin `.map`) antes de cada merge.
+- [x] `main` local = `origin`; ramas remotas y locales `integr/*` del integrador borradas.
+- [x] P4 con `target/` y `dist/` fuera.
+
+### Limpieza
+
+- Remotas `feat/t60-primer-arranque` y `feat/t61-agentes-ui` borradas; locales `integr/t60`, `integr/t63` borradas; `integr-t56` *detached* en `origin/main`; `target/` 4,3 GB y `dist/` fuera. `C:` = **31,0 GB**.
+- **No tocado:** worktrees de Codex `t60-primer-arranque` y `t61-ruteo` (retienen sus ramas locales), `fix/cloud-vercel-bundle` (#53), `fix/t58-huecos-demo`.
+
+### HUECO / atajos
+
+- **HUECO (`.team/` sin commitear):** el árbol principal acumula 31 entradas de documentación de otros agentes (T60/T61/T62). No las commiteo mientras trabajan; se subirán en un PR `docs(team)` cuando paren.
+- **P4 con rama local retenida:** `gh pr merge --delete-branch` no puede borrar una local que tiene un worktree ajeno; borro la remota a mano y dejo la local a su dueño.
