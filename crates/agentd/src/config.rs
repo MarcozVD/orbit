@@ -195,22 +195,28 @@ impl Limits {
     }
 }
 
-/// Global daily cap: if the estimated spend of every account passes it, everything stops (D80).
+/// Global daily budget: the token cap always bites; the dollar cap only when every model has a
+/// price (a zero price would make it silently useless).
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct GlobalCap {
-    #[serde(default = "default_spend_cap")]
+    /// Hard ceiling of tokens for **all** accounts together, in one UTC day.
+    #[serde(default = "default_global_token_cap")]
+    pub day_tokens_cap: u64,
+    /// Optional dollar ceiling. `0.0` means "not used"; otherwise every target needs a price.
+    #[serde(default)]
     pub day_spend_cap_usd: f64,
 }
 
-fn default_spend_cap() -> f64 {
-    5.0
+fn default_global_token_cap() -> u64 {
+    2_000_000
 }
 
 impl Default for GlobalCap {
     fn default() -> Self {
         Self {
-            day_spend_cap_usd: default_spend_cap(),
+            day_tokens_cap: default_global_token_cap(),
+            day_spend_cap_usd: 0.0,
         }
     }
 }
@@ -230,6 +236,15 @@ pub struct Guards {
     /// Tokens asked of the model per call, to keep an answer from running away.
     #[serde(default = "default_max_answer_tokens")]
     pub max_answer_tokens: u32,
+    /// Wall-clock ceiling of one request, model calls and retries included.
+    #[serde(default = "default_total_timeout")]
+    pub total_timeout_seconds: u64,
+    /// Requests of one account that may run at the same time.
+    #[serde(default = "default_per_account")]
+    pub concurrency_per_account: u32,
+    /// Requests of the whole server that may run at the same time.
+    #[serde(default = "default_concurrency_global")]
+    pub concurrency_global: u32,
 }
 
 fn default_max_input() -> usize {
@@ -244,6 +259,15 @@ fn default_max_steps() -> usize {
 fn default_max_answer_tokens() -> u32 {
     1_500
 }
+fn default_total_timeout() -> u64 {
+    180
+}
+fn default_per_account() -> u32 {
+    2
+}
+fn default_concurrency_global() -> u32 {
+    16
+}
 
 impl Default for Guards {
     fn default() -> Self {
@@ -252,6 +276,9 @@ impl Default for Guards {
             max_documents: default_max_docs(),
             max_steps: default_max_steps(),
             max_answer_tokens: default_max_answer_tokens(),
+            total_timeout_seconds: default_total_timeout(),
+            concurrency_per_account: default_per_account(),
+            concurrency_global: default_concurrency_global(),
         }
     }
 }
@@ -296,8 +323,13 @@ pub struct Auth {
     /// Environment variable with the HS256 secret, when `alg = "HS256"`.
     #[serde(default)]
     pub hs256_secret_env: Option<String>,
+    /// Explicit opt-in for HS256 (local smoke test only). RS256 ignores it.
+    #[serde(default)]
+    pub allow_hs256_dev: bool,
+    /// Required: the token must carry this issuer.
     #[serde(default)]
     pub issuer: Option<String>,
+    /// Required: the token must carry this audience.
     #[serde(default)]
     pub audience: Option<String>,
 }
@@ -312,6 +344,7 @@ impl Default for Auth {
             alg: default_alg(),
             public_key_file: None,
             hs256_secret_env: None,
+            allow_hs256_dev: false,
             issuer: None,
             audience: None,
         }
@@ -418,6 +451,12 @@ impl Config {
                         "auth.alg = HS256 needs auth.hs256_secret_env".into(),
                     ));
                 }
+                if !self.auth.allow_hs256_dev {
+                    return Err(ConfigError::Invalid(
+                        "auth.alg = HS256 is only for a local smoke test: set auth.allow_hs256_dev = true or use RS256"
+                            .into(),
+                    ));
+                }
             }
             other => {
                 return Err(ConfigError::Invalid(format!(
@@ -425,8 +464,32 @@ impl Config {
                 )))
             }
         }
+        // Issuer and audience are mandatory: a token from another project must never be accepted.
+        for (name, value) in [
+            ("auth.issuer", &self.auth.issuer),
+            ("auth.audience", &self.auth.audience),
+        ] {
+            if value.as_deref().unwrap_or("").trim().is_empty() {
+                return Err(ConfigError::Invalid(format!(
+                    "{name} is required: the token must come from Orbit"
+                )));
+            }
+        }
+        if let Some(name) = &self.metrics_token_env {
+            if !crate::secrets::is_env_name(name) {
+                return Err(ConfigError::Invalid(format!(
+                    "metrics_token_env = {name} is not an environment variable name"
+                )));
+            }
+        }
+        let mut priced_targets = 0usize;
+        let mut total_targets = 0usize;
         for (tier, pair) in self.model_pairs() {
             for target in std::iter::once(&pair.primary).chain(pair.fallback.iter()) {
+                total_targets += 1;
+                if target.input_cost_per_mtok > 0.0 && target.output_cost_per_mtok > 0.0 {
+                    priced_targets += 1;
+                }
                 if !target.base_url.starts_with("https://") {
                     return Err(ConfigError::Invalid(format!(
                         "models.{tier}: base_url must be https ({} -> {})",
@@ -441,11 +504,36 @@ impl Config {
                         "models.{tier}: key_env is required"
                     )));
                 }
+                if target.input_cost_per_mtok < 0.0 || target.output_cost_per_mtok < 0.0 {
+                    return Err(ConfigError::Invalid(format!(
+                        "models.{tier}: prices cannot be negative"
+                    )));
+                }
             }
+        }
+        // The global budget must be effective: tokens always work; dollars only with real prices.
+        if self.global.day_tokens_cap == 0 {
+            return Err(ConfigError::Invalid(
+                "global.day_tokens_cap must be positive: it is the cap that always works".into(),
+            ));
+        }
+        if self.global.day_spend_cap_usd > 0.0 && priced_targets != total_targets {
+            return Err(ConfigError::Invalid(format!(
+                "global.day_spend_cap_usd = {} needs a price on every model ({} of {total_targets} are priced); set prices or day_spend_cap_usd = 0 and rely on day_tokens_cap",
+                self.global.day_spend_cap_usd, priced_targets
+            )));
         }
         if self.guards.max_input_chars == 0 || self.guards.max_steps == 0 {
             return Err(ConfigError::Invalid(
                 "guards.max_input_chars and guards.max_steps must be positive".into(),
+            ));
+        }
+        if self.guards.total_timeout_seconds == 0
+            || self.guards.concurrency_per_account == 0
+            || self.guards.concurrency_global == 0
+        {
+            return Err(ConfigError::Invalid(
+                "guards.total_timeout_seconds and the concurrency limits must be positive".into(),
             ));
         }
         Ok(())
@@ -483,6 +571,9 @@ mod tests {
 [auth]
 alg = "HS256"
 hs256_secret_env = "AGENTD_JWT_SECRET"
+allow_hs256_dev = true
+issuer = "orbit"
+audience = "agentd"
 {body}
 "#
         )
@@ -571,11 +662,107 @@ key = "sk-not-a-real-key"
     }
 
     #[test]
+    fn a_dollar_cap_without_prices_is_refused() {
+        // The bug P2 found: prices default to 0.0, so the dollar cap would never bite. Either the
+        // prices are real or the cap is off and the token cap does the work.
+        let text = format!("{}\n[global]\nday_spend_cap_usd = 5.0\n", with_auth(""));
+        let config: Config = toml::from_str(&text).expect("parse");
+        let error = config.validate().expect_err("unpriced cap");
+        assert!(error.to_string().contains("price"), "{error}");
+    }
+
+    #[test]
+    fn a_priced_dollar_cap_is_accepted() {
+        let text = format!(
+            r#"{}
+
+[global]
+day_spend_cap_usd = 5.0
+
+[models.fast.primary]
+provider = "tokenharbor"
+base_url = "https://tokenharbor.ai/v1"
+model = "deepseek-v4.1-flash-1017"
+key_env = "TOKENHARBOR_API_KEY"
+input_cost_per_mtok = 0.30
+output_cost_per_mtok = 1.20
+
+[models.medium.primary]
+provider = "tokenharbor"
+base_url = "https://tokenharbor.ai/v1"
+model = "deepseek-v4.1-flash-1017"
+key_env = "TOKENHARBOR_API_KEY"
+input_cost_per_mtok = 0.30
+output_cost_per_mtok = 1.20
+
+[models.long.primary]
+provider = "tokenharbor"
+base_url = "https://tokenharbor.ai/v1"
+model = "deepseek-v4.1-flash-1017"
+key_env = "TOKENHARBOR_API_KEY"
+input_cost_per_mtok = 0.30
+output_cost_per_mtok = 1.20
+
+[models.strong.primary]
+provider = "groq"
+base_url = "https://api.groq.com/openai/v1"
+model = "openai/gpt-oss-120b"
+key_env = "GROQ_API_KEY"
+input_cost_per_mtok = 0.33
+output_cost_per_mtok = 0.71
+"#,
+            with_auth("")
+        );
+        let config: Config = toml::from_str(&text).expect("parse");
+        config.validate().expect("priced cap is valid");
+    }
+
+    #[test]
+    fn the_global_token_cap_cannot_be_zero() {
+        let text = format!("{}\n[global]\nday_tokens_cap = 0\n", with_auth(""));
+        let config: Config = toml::from_str(&text).expect("parse");
+        let error = config.validate().expect_err("zero cap");
+        assert!(error.to_string().contains("day_tokens_cap"), "{error}");
+    }
+
+    #[test]
+    fn issuer_and_audience_are_mandatory() {
+        let mut config: Config = toml::from_str(&with_auth("")).expect("parse");
+        config.auth.audience = None;
+        let error = config.validate().expect_err("no audience");
+        assert!(error.to_string().contains("audience"), "{error}");
+        config.auth.audience = Some("agentd".into());
+        config.auth.issuer = Some("  ".into());
+        let error = config.validate().expect_err("blank issuer");
+        assert!(error.to_string().contains("issuer"), "{error}");
+    }
+
+    #[test]
+    fn hs256_is_refused_without_the_local_flag() {
+        let mut config: Config = toml::from_str(&with_auth("")).expect("parse");
+        config.auth.allow_hs256_dev = false;
+        let error = config.validate().expect_err("hs256");
+        assert!(error.to_string().contains("HS256"), "{error}");
+    }
+
+    #[test]
+    fn the_timeout_and_concurrency_must_be_positive() {
+        let mut config: Config = toml::from_str(&with_auth("")).expect("parse");
+        config.guards.total_timeout_seconds = 0;
+        assert!(config.validate().is_err());
+        config.guards.total_timeout_seconds = 180;
+        config.guards.concurrency_global = 0;
+        assert!(config.validate().is_err());
+    }
+
+    #[test]
     fn the_shipped_example_configuration_is_valid() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("agentd.example.toml");
         let config = Config::load(&path).expect("the example must parse and validate");
         assert_eq!(config.bind, "127.0.0.1:8787");
         assert_eq!(config.auth.alg, "RS256");
         assert!(config.auth.public_key_file.is_some());
+        assert_eq!(config.global.day_spend_cap_usd, 0.0);
+        assert!(config.global.day_tokens_cap > 0);
     }
 }

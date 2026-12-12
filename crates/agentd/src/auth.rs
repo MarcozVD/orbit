@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Auth;
 
+/// Longest life a session token may claim (`exp - iat`). The issuer signs 5–10 minute tokens.
+pub const MAX_LIFETIME_SECONDS: i64 = 3_600;
+
 /// The claims `apps/cloud` must issue. `sub` is the account and `plan` one of `free|pro|team`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Claims {
@@ -55,6 +58,8 @@ pub enum AuthError {
     Malformed,
     #[error("the plan claim is empty")]
     MissingPlan,
+    #[error("the token lives longer than one hour")]
+    LifetimeTooLong,
     #[error("invalid auth configuration: {0}")]
     Config(String),
 }
@@ -70,6 +75,9 @@ impl AuthError {
             }
             AuthError::InvalidClaims | AuthError::MissingPlan => {
                 "El token de acceso no trae tu plan. Inicia sesión de nuevo.".to_string()
+            }
+            AuthError::LifetimeTooLong => {
+                "El token de acceso dura demasiado. Inicia sesión de nuevo.".to_string()
             }
             AuthError::Config(_) => {
                 "El servicio no pudo verificar el token. Avisa a quien administra el servidor."
@@ -189,6 +197,12 @@ impl Verifier {
         if data.claims.sub.trim().is_empty() {
             return Err(AuthError::InvalidClaims);
         }
+        // A session token is short-lived (5–10 minutes at the issuer). One that claims a longer
+        // life is refused even with a valid signature: it would outlive a revoked session.
+        let issued_at = data.claims.iat.ok_or(AuthError::InvalidClaims)?;
+        if data.claims.exp <= issued_at || data.claims.exp - issued_at > MAX_LIFETIME_SECONDS {
+            return Err(AuthError::LifetimeTooLong);
+        }
         Ok(Principal {
             sub: data.claims.sub,
             plan,
@@ -224,7 +238,7 @@ mod tests {
             sub: sub.to_string(),
             plan: plan.to_string(),
             exp,
-            iat: None,
+            iat: Some(exp - 300),
             iss: None,
             aud: None,
             jti: None,
