@@ -57,30 +57,35 @@ function RollingNumber({ value }: { value: number }) {
 
 export function PricingSection({ plans, className }: { plans: PricingPlan[]; className?: string }) {
   return (
+    // The cards share their rows (subgrid, T50 closing): name, description, price, extra, action,
+    // features and includes line up across the three, so every button sits at the same height.
     <ul className={cn("grid gap-4 md:grid-cols-3", className)}>
       {plans.map((plan) => (
         <li
           key={plan.id}
           data-reveal
           className={cn(
-            "flex flex-col rounded-card border p-5",
+            "flex flex-col rounded-card border p-5 md:row-span-6 md:grid md:grid-rows-subgrid md:gap-y-0",
             plan.highlight ? "border-foreground/30 bg-surface-2 relief-hover" : "border-border bg-surface-2 relief",
           )}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div>
             <h3 className="text-[16px] font-semibold">{plan.name}</h3>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{plan.description}</p>
           </div>
-          <p className="mt-1.5 min-h-10 text-[13px] leading-relaxed text-muted-foreground">{plan.description}</p>
-          <div className="mt-4 flex items-baseline gap-1.5">
-            <span className="text-[34px] font-semibold leading-none tracking-tight tabular-nums">
-              <RollingNumber value={plan.price} />
-            </span>
-            <span className="text-[13px] text-muted-foreground">{plan.unit}</span>
+          <div className="mt-4">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[34px] font-semibold leading-none tracking-tight tabular-nums">
+                <RollingNumber value={plan.price} />
+              </span>
+              <span className="text-[13px] text-muted-foreground">{plan.unit}</span>
+            </div>
+            {plan.note ? <div className="mt-1.5 text-xs text-muted-foreground">{plan.note}</div> : null}
           </div>
-          {plan.note ? <div className="mt-1.5 text-xs text-muted-foreground">{plan.note}</div> : null}
-          {plan.extra ? <div className="mt-3">{plan.extra}</div> : null}
-          <div className="mt-4">{plan.action}</div>
-          <ul className="mt-5 space-y-2.5 border-t border-border pt-4">
+          {/* Always present, even empty, so the row exists in every card. */}
+          <div className={plan.extra ? "mt-3" : undefined}>{plan.extra}</div>
+          <div className="mt-4 self-end [&>*]:w-full">{plan.action}</div>
+          <ul className="mt-5 space-y-2.5 self-start border-t border-border pt-4">
             {plan.features.map((f) => (
               <li key={f.text} className="flex items-center gap-2.5 text-[13px]">
                 <f.icon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />

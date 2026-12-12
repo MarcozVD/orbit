@@ -61,7 +61,7 @@ function WeeklyChart({ items }: { items: Item[] }) {
       {empty ? (
         <p className="flex flex-1 items-center justify-center py-16 text-[13px] text-muted-foreground">Cuando termines o agendes cosas, aquí verás su ritmo.</p>
       ) : (
-        <ChartContainer config={chartConfig} className="mt-3 aspect-auto h-[220px] w-full">
+        <ChartContainer config={chartConfig} className="mt-3 aspect-auto min-h-[220px] w-full flex-1">
           <AreaChart data={data} margin={{ left: -18, right: 8, top: 8, bottom: 0 }}>
             <defs>
               <pattern id="orbit-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
