@@ -44,7 +44,7 @@ pnpm demo
 - **Deska real**: el panel se verificó fuera de Deska; falta la prueba en la app (H69).
 - **macOS/Linux**: solo se probó en Windows.
 
-**Simulado o limitado en la demo** (detalle en `.team/HUECOS.md` y `docs/DEMO-GUION.md`): el aviso de las 07:30 se dispara con `POST /api/notices/tick` (solo demo/debug, H72); el seed tiene el cálculo del recurso Pérez anclado a una fecha fija (H100); los pasos 3, 4, 5 y 6 de la ruta tienen bloqueos abiertos al 11 dic (H96–H103).
+**Simulado o limitado en la demo** (detalle en `.team/HUECOS.md` y `docs/DEMO-GUION.md`): el aviso de las 07:30 se dispara con `POST /api/notices/tick` (demo/debug o `ORBIT_DEMO=1`, H72) y los toasts nativos se atribuyen a la consola en un build de desarrollo: grabar con el build instalado (H71). El seed ya calcula el recurso Pérez relativo a hoy (H100) y las cadenas de los pasos 3 y 5 se ejecutaron con el modelo real el 12 dic (H96/H97/H103). Sigue sin observarse el toast nativo de Windows (H101) y sin probarse el panel dentro de Deska (H69).
 
 ## Cómo lo construimos con agentes
 
