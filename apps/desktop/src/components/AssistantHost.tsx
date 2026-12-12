@@ -12,7 +12,12 @@ export interface LiveTurn {
   id: string;
   prompt: string;
   source: TurnSource;
+  /** The turn reads a pasted document with the agents' chain (T55/T56). */
+  document?: boolean;
 }
+
+/** The agents' chain of T55 (`useAgentRun` through the conversation), as the views need it (T56). */
+export type AssistantAgent = ReturnType<typeof useAssistantConversation>["agent"];
 
 interface AssistantView {
   thinking: boolean;
@@ -41,6 +46,8 @@ interface AssistantView {
   /** Stops everything: microphone, voice playback and the run in progress. */
   cancel: () => void;
   clearHistory: () => boolean;
+  /** The real agents' chain: document runs, proposal and its confirmation. `null` without a profile. */
+  agent: AssistantAgent | null;
   /** Voice is two buttons: dictate into the composer, or talk to the assistant (T41). */
   voice: {
     state: "idle" | "recording" | "transcribing";
@@ -71,6 +78,7 @@ const IDLE: AssistantView = {
   persistenceError: false,
   cancel: noop,
   clearHistory: () => false,
+  agent: null,
   voice: {
     state: "idle",
     level: 0,
@@ -165,7 +173,7 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
       onSubmit: (text) => void convo.submit(text),
       submit: convo.submit,
       turns: convo.turns,
-      active: convo.active ? { id: convo.active.id, prompt: convo.active.prompt, source: convo.active.source } : null,
+      active: convo.active ? { id: convo.active.id, prompt: convo.active.prompt, source: convo.active.source, document: Boolean(convo.active.document) } : null,
       steps: convo.steps.map((s) => ({ id: s.id, label: s.label, status: s.status })),
       answer: convo.answer,
       error: convo.error,
@@ -189,6 +197,7 @@ function Connected({ api, provider, children }: { api: OrbitApiClient; provider:
       persistenceError: convo.persistenceError,
       cancel: convo.cancel,
       clearHistory: convo.clearHistory,
+      agent: convo.agent,
       voice: {
         state: voice.state,
         level: voice.level,

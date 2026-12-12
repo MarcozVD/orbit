@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge, Button, Input, Skeleton, cn, useToast } from "@orbit/ui";
 import { CalendarClock, Check, ChevronDown, FileText, FolderTree, MessageCircle, PenLine, ScrollText, ShieldCheck, TriangleAlert, X, type LucideIcon } from "lucide-react";
-import { useOrbit } from "../data/OrbitProvider.tsx";
 import { popIn } from "../motion/index.ts";
 import {
   COMING_AGENTS,
@@ -10,13 +9,12 @@ import {
   formatMs,
   formatTokens,
   handoffTo,
-  toCreateItem,
   type ChainRun,
   type ChainStep,
   type Failure,
   type ProposedItem,
 } from "../views/agent-chain.ts";
-import { resetRun, settleRun } from "./agent-run.ts";
+import type { DocumentRun } from "./agent-run.ts";
 
 export const AGENT_ICONS: Record<string, LucideIcon> = {
   conversador: MessageCircle,
@@ -38,7 +36,7 @@ const STATE_TONE: Record<ChainStep["state"], string> = {
 /** Label shown on anything that came from the built-in demonstration (H2: visible shortcut). */
 export function SimulatedBadge() {
   return (
-    <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground" title="Demostración incluida en Orbit: no se envió nada a ningún servicio.">
+    <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground" title="Demostración de desarrollo: no se envió nada y no se puede crear nada.">
       Simulado
     </Badge>
   );
@@ -147,53 +145,47 @@ const when = (item: ProposedItem): string => {
 const KIND_LABEL: Partial<Record<ProposedItem["kind"], string>> = { task: "Tarea", time_block: "Bloque", reminder: "Recordatorio", event: "Evento", deadline: "Vencimiento", milestone: "Hito", note: "Nota" };
 
 /** "¿Crear estos 3?": confirm, edit the titles, or discard. Nothing is written until the person confirms. */
-export function ProposalCard({ run, onDone }: { run: ChainRun; onDone?: () => void }) {
-  const { spaces, createItem } = useOrbit();
+export function ProposalCard({ run, doc }: { run: ChainRun; doc: DocumentRun }) {
   const toast = useToast();
+  const card = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState(false);
   const [items, setItems] = useState(run.proposal);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(run.proposal.map((p) => p.id)));
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const space = spaces.find((s) => /proces|caso|cliente|materia|paciente/i.test(s.name)) ?? spaces[0];
   const picked = items.filter((i) => chosen.has(i.id) && i.title.trim());
+  const saving = doc.applying;
+
+  // The proposal takes the focus when it arrives, so keyboard and screen-reader users land on it.
+  useEffect(() => {
+    card.current?.focus({ preventScroll: false });
+  }, []);
 
   const confirm = async () => {
-    if (!space || picked.length === 0) return;
-    setSaving(true);
+    if (picked.length === 0 || run.simulated) return;
     setError(null);
-    let created = 0;
     try {
-      for (const item of picked) {
-        await createItem(toCreateItem(item, space.id));
-        created += 1;
-      }
-      toast(`${created === 1 ? "Se creó 1 elemento" : `Se crearon ${created} elementos`} en ${space.name}`);
-      settleRun("done", created);
-      onDone?.();
+      const created = await doc.confirm(picked.map((i) => ({ index: i.index, title: i.title.trim() })));
+      if (created) toast(created === 1 ? "Se creó 1 elemento" : `Se crearon ${created} elementos`);
     } catch (e) {
-      setError(created ? `Se crearon ${created} de ${picked.length}. ${e instanceof Error ? e.message : ""}` : e instanceof Error ? e.message : "No se pudo crear. Inténtalo de nuevo.");
-    } finally {
-      setSaving(false);
+      setError(e instanceof Error ? e.message : "No se pudo crear. Inténtalo de nuevo.");
     }
   };
 
   return (
-    <Arrive watch="proposal" className="rounded-card border border-foreground/20 bg-surface-2 p-3 relief" >
-      <section aria-label="Propuesta de los agentes" data-testid="agent-proposal">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-[14px] font-semibold">¿Crear {items.length === 1 ? "esto" : `estos ${items.length}`}?</h3>
-          {space ? <span className="truncate text-[11px] text-muted-foreground">en {space.name}</span> : null}
-        </div>
+    <Arrive watch="proposal" className="rounded-card border border-foreground/20 bg-surface-2 p-3 relief">
+      <section ref={card} tabIndex={-1} aria-label="Propuesta de los agentes" data-testid="agent-proposal" className="outline-none">
+        <h3 className="text-[14px] font-semibold">¿Crear {items.length === 1 ? "esto" : `estos ${items.length}`}?</h3>
+        {run.simulated ? <p className="mt-1 text-[11px] text-muted-foreground">Ejemplo de desarrollo: no viene de tu documento y no se puede crear.</p> : null}
         <ul className="mt-2.5 space-y-1.5">
-          {items.map((item, i) => (
-            <li key={item.id} className="flex items-start gap-2.5 rounded-control border border-border bg-surface px-2.5 py-2" style={{ animationDelay: `${i * 60}ms` }}>
+          {items.map((item) => (
+            <li key={item.id} className="flex items-start gap-2.5 rounded-control border border-border bg-surface px-2.5 py-2">
               <input
                 type="checkbox"
                 className="mt-1 size-3.5 cursor-pointer accent-foreground"
                 checked={chosen.has(item.id)}
                 onChange={(e) => setChosen((prev) => { const next = new Set(prev); if (e.target.checked) next.add(item.id); else next.delete(item.id); return next; })}
                 aria-label={`Incluir ${item.title}`}
+                disabled={saving}
               />
               <span className="min-w-0 flex-1">
                 {editing ? (
@@ -207,16 +199,15 @@ export function ProposalCard({ run, onDone }: { run: ChainRun; onDone?: () => vo
           ))}
         </ul>
         {run.skipped > 0 ? <p className="mt-2 text-[11px] text-muted-foreground">{run.skipped === 1 ? "1 propuesta no se pudo convertir y se dejó fuera." : `${run.skipped} propuestas no se pudieron convertir y se dejaron fuera.`}</p> : null}
-        {!space ? <p className="mt-2 text-[12px] text-warn">Primero elige un oficio para tener dónde crearlas.</p> : null}
         {error ? <p role="alert" className="mt-2 text-[12px] text-danger">{error}</p> : null}
         <div className="mt-3 flex flex-wrap gap-1.5">
-          <Button size="sm" onClick={() => void confirm()} disabled={saving || !space || picked.length === 0} data-testid="proposal-confirm">
+          <Button size="sm" onClick={() => void confirm()} disabled={saving || run.simulated || picked.length === 0} data-testid="proposal-confirm">
             <Check /> {saving ? "Creando…" : `Crear ${picked.length}`}
           </Button>
           <Button size="sm" variant="outline" onClick={() => setEditing((v) => !v)} aria-pressed={editing} disabled={saving}>
             <PenLine /> {editing ? "Listo" : "Editar"}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => { settleRun("discarded"); onDone?.(); }} disabled={saving}>
+          <Button size="sm" variant="ghost" onClick={doc.discard} disabled={saving}>
             <X /> Descartar
           </Button>
         </div>
@@ -225,33 +216,39 @@ export function ProposalCard({ run, onDone }: { run: ChainRun; onDone?: () => vo
   );
 }
 
+/** What happened after confirming or discarding. A partial write says so and is never replayed. */
+export function RunOutcome({ run }: { run: ChainRun }) {
+  if (run.phase === "discarded") return <p className="text-[13px] text-muted-foreground">Descartado. No se creó nada.</p>;
+  if (run.phase !== "done") return null;
+  return (
+    <Arrive watch="done" className="space-y-1 text-[13px] text-muted-foreground">
+      <p>{run.created ? `Listo: ${run.created === 1 ? "se creó 1 elemento" : `se crearon ${run.created} elementos`}.` : run.outcomeError ? "No se creó nada." : "Los agentes leyeron el documento y no encontraron nada que crear."}</p>
+      {run.outcomeError ? <p role="alert" className="text-danger">{run.outcomeError}</p> : null}
+    </Arrive>
+  );
+}
+
 /** The document run inside the assistant: chain, then proposal, outcome or honest failure. */
-export function DocumentRunCard({ run, onRetry }: { run: ChainRun; onRetry?: () => void }) {
+export function DocumentRunCard({ doc, onRetry }: { doc: DocumentRun; onRetry?: () => void }) {
+  const { run } = doc;
   if (run.phase === "idle") return null;
   return (
     <Arrive watch={run.words} className="space-y-2.5">
-    <section className="space-y-2.5" aria-label="Lectura del documento" data-testid="document-run">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[12px] font-medium text-muted-foreground">
-          Leyendo tu documento · {run.words} palabras
-        </p>
-        <div className="flex items-center gap-1">
-          {run.simulated ? <SimulatedBadge /> : null}
-          {run.phase !== "running" && run.phase !== "proposal" ? (
-            <Button size="icon-xs" variant="ghost" aria-label="Cerrar lectura" onClick={resetRun}><X /></Button>
-          ) : null}
+      <section className="space-y-2.5" aria-label="Lectura del documento" data-testid="document-run">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[12px] font-medium text-muted-foreground">Leyendo tu documento · {run.words} palabras</p>
+          <div className="flex items-center gap-1">
+            {run.simulated ? <SimulatedBadge /> : null}
+            {run.phase !== "running" && run.phase !== "proposal" ? (
+              <Button size="icon-xs" variant="ghost" aria-label="Cerrar lectura" onClick={doc.reset}><X /></Button>
+            ) : null}
+          </div>
         </div>
-      </div>
-      <ChainSteps run={run} compact />
-      {run.phase === "failed" && run.failure ? <FailureNote failure={run.failure} onRetry={onRetry} /> : null}
-      {run.phase === "proposal" ? <ProposalCard key={run.proposal.map((p) => p.id).join()} run={run} /> : null}
-      {run.phase === "done" ? (
-        <Arrive watch="done" className="text-[13px] text-muted-foreground">
-          {run.proposal.length ? `Listo: ${run.proposal.length === 1 ? "se creó 1 elemento" : `se crearon ${run.proposal.length} elementos`}.` : "Los agentes leyeron el documento y no encontraron nada que crear."}
-        </Arrive>
-      ) : null}
-      {run.phase === "discarded" ? <p className="text-[13px] text-muted-foreground">Descartado. No se creó nada.</p> : null}
-    </section>
+        <ChainSteps run={run} compact />
+        {run.phase === "failed" && run.failure ? <FailureNote failure={run.failure} onRetry={onRetry} /> : null}
+        {run.phase === "proposal" ? <ProposalCard key={run.proposal.map((p) => p.id).join()} run={run} doc={doc} /> : null}
+        <RunOutcome run={run} />
+      </section>
     </Arrive>
   );
 }
@@ -259,7 +256,7 @@ export function DocumentRunCard({ run, onRetry }: { run: ChainRun; onRetry?: () 
 /** The two announced agents, quiet. */
 export function ComingAgents() {
   return (
-    <ul className="grid gap-2 sm:grid-cols-2" aria-label="Próximamente">
+    <ul className="grid gap-2 @lg:grid-cols-2" aria-label="Próximamente">
       {COMING_AGENTS.map((a) => {
         const Icon = AGENT_ICONS[a.id];
         return (

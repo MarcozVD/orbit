@@ -1,8 +1,8 @@
 /** T56: the five agents' chain, the proposal from the planner and the honest failures. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, failureFor, handoffTo, isDocument, proposalFrom, SAMPLE_DOCUMENT, startRun, toCreateItem } from "./agent-chain.ts";
-import { simulatedEvents } from "../components/agent-run.ts";
+import { applyEvent, chainFrom, failureFor, failureFromMessage, handoffTo, isDocument, proposalFrom, SAMPLE_DOCUMENT, startRun } from "./agent-chain.ts";
+import { demoScenario, simulatedEvents } from "./agent-demo.ts";
 
 const play = (scenario) => simulatedEvents(scenario, new Date(2026, 11, 11)).reduce((run, [, event]) => applyEvent(run, event), startRun(SAMPLE_DOCUMENT, true));
 
@@ -69,14 +69,6 @@ test("the planner's actions are validated before they can become items (L4.2)", 
   assert.equal(many.items.length, 12);
 });
 
-test("a confirmed item is an assistant write in the chosen space", () => {
-  const body = toCreateItem({ id: "p1", kind: "task", title: " Hola ", due_date: "2026-12-20", starts_at: null, ends_at: null }, "space:procesos");
-  assert.equal(body.title, "Hola");
-  assert.equal(body.space_id, "space:procesos");
-  assert.equal(body.source, "assistant");
-  assert.equal(body.status, "todo");
-});
-
 test("long or multi-line pasted text is a document; a short request is not", () => {
   assert.ok(isDocument(SAMPLE_DOCUMENT));
   assert.ok(!isDocument("audiencia el martes a las 9"));
@@ -86,4 +78,56 @@ test("long or multi-line pasted text is a document; a short request is not", () 
 test("late events after the run stopped are ignored", () => {
   const done = play("ok");
   assert.equal(applyEvent(done, { type: "error", message: "x", status: 500 }), done);
+});
+
+const step = (n, agent, status, summary = "") => ({ type: "step", step: n, agent, status, summary, tokens_in: 10, tokens_out: 5, ms: 100, cached: false });
+const snapshot = (over = {}) => ({ status: "idle", steps: [], error: null, result: null, proposal: null, outcomes: [], ...over });
+
+test("the real chain (T55 agent state) maps to the view: running, proposal with the planner's indices, outcome", () => {
+  assert.equal(chainFrom(snapshot(), 0, false).phase, "idle");
+  const running = chainFrom(snapshot({ status: "running", steps: [step(1, "lector", "done", "2 fechas"), step(2, "sintetizador", "running")] }), 40, false);
+  assert.equal(running.phase, "running");
+  assert.equal(running.simulated, false);
+  assert.equal(running.words, 40);
+  assert.deepEqual(running.steps.map((s) => s.state), ["done", "working", "waiting", "waiting"]);
+  const proposal = chainFrom(snapshot({
+    status: "done",
+    steps: [step(1, "lector", "done"), step(4, "planificador", "done")],
+    result: { request_id: "r1", tokens_in: 100, tokens_out: 50, ms: 900 },
+    proposal: { request_id: "r1", actions: [
+      { herramienta: "compute_deadline", argumentos: { start_date: "2026-12-01" } },
+      { herramienta: "create_item", argumentos: { title: "Contestar", space_id: "perfil-activo" } },
+    ] },
+  }), 40, false);
+  assert.equal(proposal.phase, "proposal");
+  assert.deepEqual(proposal.proposal.map((p) => [p.index, p.title]), [[1, "Contestar"]], "the index is the planner's, so the confirmation selects the right action");
+  assert.equal(proposal.totals.tokens, 150);
+  const partial = chainFrom(snapshot({ status: "done", outcomes: [{ index: 1, status: "applied" }, { index: 2, status: "failed", error: "Sin espacio" }] }), 40, false);
+  assert.equal(partial.phase, "done");
+  assert.equal(partial.created, 1);
+  assert.match(partial.outcomeError, /1 de 2.*Sin espacio/);
+  assert.equal(chainFrom(snapshot({ status: "done" }), 40, true).phase, "discarded");
+});
+
+test("without the agents service the view shows 'not connected' (503), quota as quota", () => {
+  for (const message of [
+    "El servicio local de agentes no responde. Reinicia Orbit.",
+    "Abre Orbit de escritorio para usar los agentes locales.",
+    "Falta una clave de modelo para los agentes.",
+    null,
+  ]) assert.equal(failureFromMessage(message).kind, "keys", String(message));
+  assert.equal(failureFromMessage("Se agotó la cuota de agentes.").kind, "quota");
+  assert.equal(failureFromMessage("El servicio de agentes no abrió la cadena.").kind, "unknown");
+  const failed = chainFrom(snapshot({ status: "error", error: "El servicio local de agentes no responde. Reinicia Orbit.", steps: [step(1, "lector", "running")] }), 10, false);
+  assert.equal(failed.phase, "failed");
+  assert.equal(failed.failure.kind, "keys");
+  assert.equal(failed.steps[0].state, "error");
+});
+
+test("the scripted demonstration only exists in development and only when asked for (P2 of #55)", () => {
+  const storage = { getItem: () => "quota" };
+  assert.equal(demoScenario(false, storage), null, "a production build never plays it");
+  assert.equal(demoScenario(true, { getItem: () => null }), null, "development without the key runs the real chain");
+  assert.equal(demoScenario(true, storage), "quota");
+  assert.equal(demoScenario(true, { getItem: () => "otra" }), null);
 });

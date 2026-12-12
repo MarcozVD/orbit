@@ -1,5 +1,4 @@
 import type { ItemKind } from "@orbit/shared";
-import type { CreateItem } from "../api/types.ts";
 
 /**
  * The five agents of Orbit's assistant (T52 agentd, D87) as the person sees them: who each one is, the
@@ -35,9 +34,8 @@ export const DOCUMENT_CHAIN: AgentId[] = ["lector", "sintetizador", "clasificado
 
 export const agentInfo = (id: string): AgentInfo | undefined => AGENTS.find((a) => a.id === id);
 
-// HUECO: these event shapes mirror `crates/agentd/src/orchestrator.rs` (StepEvent, FinalEvent, Error)
-// by hand because the app has no generated types for agentd yet; T55 (Codex) brings them with
-// `useAgentRun`, and then this block is replaced by the generated import.
+// The stream shapes of agentd (T52). The real events arrive already validated by T55's client
+// (`lib/agent-client.ts`, zod); these structural types let the pure chain take them and the DEV demo.
 export interface StepEvent {
   type: "step";
   step: number;
@@ -94,6 +92,8 @@ export interface Failure {
 
 export interface ProposedItem {
   id: string;
+  /** Position of the action in the planner's list (what the confirmation sends back). */
+  index: number;
   kind: ItemKind;
   title: string;
   due_date: string | null;
@@ -113,8 +113,11 @@ export interface ChainRun {
   skipped: number;
   totals: { tokens: number; ms: number } | null;
   failure: Failure | null;
-  /** The events came from the built-in demonstration, not from the agents service. */
+  /** The events came from the built-in demonstration (development only), not from the agents service. */
   simulated: boolean;
+  /** After confirming: how many were created, and why the rest were not. */
+  created: number;
+  outcomeError: string | null;
 }
 
 export const idleRun = (): ChainRun => ({
@@ -126,6 +129,8 @@ export const idleRun = (): ChainRun => ({
   totals: null,
   failure: null,
   simulated: false,
+  created: 0,
+  outcomeError: null,
 });
 
 export const countWords = (text: string): number => text.trim().split(/\s+/).filter(Boolean).length;
@@ -187,7 +192,7 @@ export function failureFor(status: number, message?: string, inStep = false): Fa
       kind: "keys",
       title: "Los agentes aún no están conectados",
       body: "Orbit no encontró la conexión con el servicio de agentes en este equipo.",
-      fix: "Abre Configuración → Asistente y conecta tu cuenta o tu clave. Mientras tanto puedes crear las tareas a mano.",
+      fix: "Abre Orbit de escritorio, guarda tu clave en Configuración → Asistente y reinicia Orbit. Mientras tanto puedes crear las tareas a mano.",
     };
   if (status === 429 || /cuota|quota|l[ií]mite/.test(text))
     return {
@@ -218,6 +223,51 @@ export function failureFor(status: number, message?: string, inStep = false): Fa
   };
 }
 
+/**
+ * The failure behind a message of T55's client (it keeps the status inside the text): quota, a
+ * missing key or a service that does not answer (shown as "not connected", like a 503), or unknown.
+ */
+export function failureFromMessage(message: string | null | undefined): Failure {
+  const text = (message ?? "").toLowerCase();
+  if (/cuota|quota/.test(text)) return failureFor(429);
+  if (!text || /clave|no responde|abre orbit|no est[aá] disponible|unavailable/.test(text)) return failureFor(503);
+  return failureFor(500, message ?? undefined, true);
+}
+
+/** What the chain needs from T55's agent state (`useAssistantConversation().agent`). */
+export interface AgentSnapshot {
+  status: "idle" | "running" | "done" | "error" | "cancelled";
+  steps: StepEvent[] | ReadonlyArray<Omit<StepEvent, "type"> & { type: "step" }>;
+  error: string | null;
+  result: { request_id: string; tokens_in: number; tokens_out: number; ms: number } | null;
+  proposal: { request_id: string; actions: unknown[] } | null;
+  outcomes: ReadonlyArray<{ index: number; status: "applied" | "failed" | "skipped"; error?: string }>;
+}
+
+/** The chain view of a real run. `words` and `discarded` are what the views remember themselves. */
+export function chainFrom(agent: AgentSnapshot, words: number, discarded: boolean): ChainRun {
+  if ((agent.status === "idle" || agent.status === "cancelled") && agent.steps.length === 0 && agent.outcomes.length === 0) return idleRun();
+  let run: ChainRun = { ...startRun("", false), words };
+  for (const step of agent.steps) run = applyEvent(run, step as StepEvent);
+  if (run.phase === "failed") return run;
+  if (agent.status === "error") return { ...run, phase: "failed", failure: failureFromMessage(agent.error), steps: stopWorking(run.steps) };
+  if (agent.status === "running") return run;
+  const done = run.steps.map((s) => (s.state === "working" ? { ...s, state: "done" as const } : s));
+  const totals = agent.result ? { tokens: safeCount(agent.result.tokens_in) + safeCount(agent.result.tokens_out), ms: safeCount(agent.result.ms) } : null;
+  if (agent.proposal) {
+    const { items, skipped } = proposalFrom(agent.proposal.actions);
+    if (items.length) return { ...run, steps: done, totals, phase: "proposal", proposal: items, skipped };
+  }
+  if (agent.outcomes.length) {
+    const created = agent.outcomes.filter((o) => o.status === "applied").length;
+    const failed = agent.outcomes.find((o) => o.status === "failed");
+    return { ...run, steps: done, totals, phase: "done", created, outcomeError: failed ? `Se crearon ${created} de ${agent.outcomes.length}. ${failed.error ?? ""}`.trim() : null };
+  }
+  if (discarded) return { ...run, steps: done, totals, phase: "discarded" };
+  if (agent.status === "cancelled") return idleRun();
+  return { ...run, steps: done, totals, phase: "done" };
+}
+
 /** Pasted text that looks like a document rather than a request: long, or several lines. */
 export function isDocument(text: string): boolean {
   const clean = text.trim();
@@ -244,12 +294,12 @@ const instant = (v: unknown): string | null => (typeof v === "string" && ISO_TIM
 export function proposalFrom(actions: unknown[]): { items: ProposedItem[]; skipped: number } {
   const items: ProposedItem[] = [];
   let skipped = 0;
-  for (const raw of Array.isArray(actions) ? actions : []) {
+  for (const [index, raw] of (Array.isArray(actions) ? actions : []).entries()) {
     const action = record(raw);
     const args = record(action?.argumentos);
     const tool = action?.herramienta;
     const title = text(args?.title, MAX_TITLE) ?? text(action?.titulo, MAX_TITLE);
-    let item: Omit<ProposedItem, "id"> | null = null;
+    let item: Omit<ProposedItem, "id" | "index"> | null = null;
     if (title && args && tool === "create_item") {
       const kind = KINDS.includes(args.kind as ItemKind) ? (args.kind as ItemKind) : "task";
       const due = args.due_date == null ? null : date(args.due_date);
@@ -262,33 +312,10 @@ export function proposalFrom(actions: unknown[]): { items: ProposedItem[]; skipp
       const at = instant(args.at);
       if (at) item = { kind: "reminder", title, due_date: null, starts_at: at, ends_at: null };
     }
-    if (item && items.length < MAX_ITEMS) items.push({ id: `p${items.length + 1}`, ...item });
+    if (item && items.length < MAX_ITEMS) items.push({ ...item, id: `p${index}`, index });
     else skipped += 1;
   }
   return { items, skipped };
-}
-
-/** The confirmed proposal as the item the store creates (an assistant write, L8 source). */
-export function toCreateItem(item: ProposedItem, spaceId: string): CreateItem {
-  return {
-    kind: item.kind,
-    title: item.title.trim().slice(0, MAX_TITLE),
-    space_id: spaceId,
-    description: "Propuesto por los agentes a partir de un documento pegado.",
-    status: "todo",
-    project_id: null,
-    assignee: null,
-    starts_at: item.starts_at,
-    ends_at: item.ends_at,
-    due_date: item.due_date,
-    calculation_id: null,
-    estimated_minutes: null,
-    priority: "medium",
-    tags: [],
-    depends_on: [],
-    recurrence: null,
-    source: "assistant",
-  };
 }
 
 /** What each agent received: the previous agent's short summary, never the document (T56). */

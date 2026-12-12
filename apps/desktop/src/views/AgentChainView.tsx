@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Button, Textarea, cn } from "@orbit/ui";
 import { ArrowDown, FileText, Sparkles } from "lucide-react";
-import { AGENT_ICONS, ChainSteps, ComingAgents, FailureNote, ProposalCard, SimulatedBadge } from "../components/AgentChain.tsx";
-import { resetRun, runDocument, useAgentChain } from "../components/agent-run.ts";
+import { AGENT_ICONS, ChainSteps, ComingAgents, FailureNote, ProposalCard, RunOutcome, SimulatedBadge } from "../components/AgentChain.tsx";
+import { useDocumentRun } from "../components/agent-run.ts";
+import { AGENT_DATA_NOTICE } from "../lib/agent-client.ts";
 import { SAMPLE_DOCUMENT, agentInfo, countWords, formatMs, formatTokens, startRun } from "./agent-chain.ts";
 
 /**
@@ -10,20 +11,24 @@ import { SAMPLE_DOCUMENT, agentInfo, countWords, formatMs, formatTokens, startRu
  * technical: who does what, what each one handed to the next, and nothing is written until you confirm.
  */
 export function AgentChainView() {
-  const run = useAgentChain();
+  const doc = useDocumentRun();
+  const { run } = doc;
   const [text, setText] = useState("");
+  const [busyNote, setBusyNote] = useState(false);
   const shown = run.phase === "idle" ? startRun("", false) : run;
   const busy = run.phase === "running";
   const conversador = agentInfo("conversador");
   const Talk = AGENT_ICONS.conversador;
 
-  const read = (doc: string) => {
-    if (!doc.trim() || busy) return;
-    void runDocument(doc);
+  const read = async (value: string) => {
+    if (!value.trim() || busy) return;
+    setBusyNote(!(await doc.read(value)));
   };
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]" data-testid="agent-chain-view">
+    // Container queries: with the assistant panel open the page is narrower than the window (T56).
+    <div className="@container" data-testid="agent-chain-view">
+    <div className="grid gap-5 @3xl:grid-cols-[minmax(0,1fr)_minmax(300px,400px)]">
       <section className="min-w-0 space-y-3" aria-label="Cómo trabajan tus agentes">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
@@ -51,7 +56,7 @@ export function AgentChainView() {
           </p>
         ) : null}
 
-        <div className="pt-2">
+        <div className="@container pt-2">
           <h3 className="mb-2 text-[12px] font-medium text-muted-foreground">Próximamente</h3>
           <ComingAgents />
         </div>
@@ -71,22 +76,25 @@ export function AgentChainView() {
             disabled={busy}
           />
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <Button size="sm" onClick={() => read(text)} disabled={busy || !text.trim()} data-testid="chain-read">
+            <Button size="sm" onClick={() => void read(text)} disabled={busy || !text.trim()} data-testid="chain-read">
               <Sparkles /> {busy ? "Leyendo…" : "Leer con los agentes"}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setText(SAMPLE_DOCUMENT)} disabled={busy}>Usar un ejemplo</Button>
             <span className={cn("ml-auto text-[11px] tabular-nums text-muted-foreground", !text.trim() && "invisible")}>{countWords(text)} palabras</span>
           </div>
+          {busyNote ? <p role="status" className="mt-2 text-[12px] text-warn">El asistente está ocupado con otra cosa. Espera a que termine o pulsa Detener en el panel.</p> : null}
+          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{AGENT_DATA_NOTICE}</p>
         </div>
-        {run.phase === "failed" && run.failure ? <FailureNote failure={run.failure} onRetry={text.trim() ? () => read(text) : undefined} /> : null}
-        {run.phase === "proposal" ? <ProposalCard key={run.proposal.map((p) => p.id).join()} run={run} /> : null}
+        {run.phase === "failed" && run.failure ? <FailureNote failure={run.failure} onRetry={text.trim() ? () => void read(text) : undefined} /> : null}
+        {run.phase === "proposal" ? <ProposalCard key={run.proposal.map((p) => p.id).join()} run={run} doc={doc} /> : null}
         {run.phase === "done" || run.phase === "discarded" ? (
-          <div className="flex items-center justify-between gap-2 rounded-card border border-border p-3 text-[13px] text-muted-foreground">
-            <span>{run.phase === "discarded" ? "Descartado. No se creó nada." : run.proposal.length ? `Listo: se ${run.proposal.length === 1 ? "creó 1 elemento" : `crearon ${run.proposal.length} elementos`}.` : "No había nada que crear."}</span>
-            <Button size="xs" variant="ghost" onClick={resetRun}>Empezar de nuevo</Button>
+          <div className="flex items-start justify-between gap-2 rounded-card border border-border p-3">
+            <RunOutcome run={run} />
+            <Button size="xs" variant="ghost" onClick={doc.reset}>Empezar de nuevo</Button>
           </div>
         ) : null}
       </section>
+    </div>
     </div>
   );
 }
