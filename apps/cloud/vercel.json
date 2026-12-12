@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "rewrites": [
+    { "source": "/v1/:__orbit_path*", "destination": "/api/orbit" }
+  ],
+  "crons": [
+    { "path": "/v1/internal/prune", "schedule": "17 3 * * *" }
+  ],
+  "functions": {
+    "api/orbit.ts": { "maxDuration": 30 }
+  }
+}
