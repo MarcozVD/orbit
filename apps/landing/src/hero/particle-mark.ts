@@ -1,3 +1,4 @@
+import { createOrb } from "./orb.ts";
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -29,6 +30,7 @@ export interface ParticleMark {
   progress: (value: number) => void;
   /** Pointer in normalised device coordinates, or null when it leaves. */
   pointer: (ndc: { x: number; y: number } | null) => void;
+  pause: (paused: boolean) => void;
   resize: () => void;
   dispose: () => void;
   /** Particles drawn right now (the adaptive budget), for measuring. */
@@ -48,8 +50,7 @@ const vertex = /* glsl */ `
   uniform float uMouseOn;
   uniform float uSize;
   uniform float uPixel;
-  uniform mat3 uTilt;
-  uniform float uRing;
+  uniform vec3 uMoon;
   varying float vGlyph;
   varying float vAlpha;
   varying float vAccent;
@@ -60,8 +61,7 @@ const vertex = /* glsl */ `
     vec3 home = aTarget;
     // The moon travels along the tilted ring.
     if (aPart > 1.5 && aPart < 2.5) {
-      float a = -0.5 + uTime * 0.22;
-      home = uTilt * vec3(cos(a) * uRing, sin(a) * uRing, 0.0) + aTarget;
+      home += uMoon;
     }
     // The ring shimmers: each glyph slides a little along it.
     if (aPart > 0.5 && aPart < 1.5) home += normalize(home) * sin(uTime * 1.3 + aSeed * 40.0) * 0.025;
@@ -93,8 +93,8 @@ const vertex = /* glsl */ `
     // Glyphs flicker through the set, faster near the pointer: ASCII that is alive.
     float speed = 0.4 + aSeed * 1.2 + push * 14.0;
     vGlyph = mod(aGlyph + floor(uTime * speed + aSeed * 10.0), ${GLYPHS.length}.0);
-    vAlpha = (aPart > 2.5 ? 0.32 : 0.95) * clamp(a * 1.3, 0.0, 1.0) * (1.0 - b * 0.55);
-    vAccent = (aPart > 1.5 && aPart < 2.5) || (aPart < 0.5 && aSeed > 0.86) ? 1.0 : push;
+    vAlpha = (aPart > 2.5 ? 0.42 : (aPart < 0.5 ? 0.84 : 0.68)) * clamp(a * 1.3, 0.0, 1.0) * (1.0 - b * 0.55);
+    vAccent = (aPart > 1.5 && aPart < 2.5) || (aPart < 0.5 && aSeed > 0.55) ? 1.0 : push;
   }
 `;
 
@@ -151,7 +151,7 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
   camera.position.set(0, 0, 12);
 
   const data = sampleMark(opts.max);
-  const floor = Math.min(1200, opts.start);
+  const floor = Math.min(2400, opts.start);
   let drawn = Math.min(opts.start, data.count);
   const geometry = new BufferGeometry();
   // `position` is required by three for bounds; the shader uses the target/scatter pair.
@@ -163,6 +163,7 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
   geometry.setAttribute("aPart", new BufferAttribute(data.part, 1));
 
   const atlas = glyphAtlas();
+  const orb = createOrb(tiltMatrix());
   const material = new ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
@@ -173,12 +174,11 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
       uTime: { value: 0 },
       uAssemble: { value: 0 },
       uBreak: { value: 0 },
-      uMouse: { value: new Vector3(99, 99, 0) },
+      uMouse: { value: new Vector3() },
       uMouseOn: { value: 0 },
       uSize: { value: 125 },
       uPixel: { value: pixel },
-      uTilt: { value: tiltMatrix() },
-      uRing: { value: MARK.ring },
+      uMoon: { value: orb.moonPosition },
       uAtlas: { value: atlas },
       uInk: { value: new Color(opts.ink) },
       uAccent: { value: new Color(opts.accent) },
@@ -188,19 +188,19 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
   const points = new Points(geometry, material);
   points.frustumCulled = false;
   const group = new Group();
-  group.add(points);
-  // The mark sits a little above the centre; the wordmark crosses its lower half.
-  group.position.y = 0.85;
+  group.add(points, orb.root);
   scene.add(group);
 
   // Pointer target (world, on the mark's plane) and the smoothed value the shader sees.
-  const aim = new Vector3(99, 99, 0);
+  const aim = new Vector3();
   let aimOn = 0;
   let broken = 0;
   let baseZ = 12;
   let raf = 0;
-  let running = true;
-  const start = performance.now();
+  let running = false;
+  let visible = false;
+  let paused = false;
+  let elapsed = 0;
   const ray = new Vector3();
   const inverse = new Matrix4();
 
@@ -209,8 +209,13 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
     const h = canvas.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // Keep the mark the same visual size on narrow screens by backing the camera off.
-    baseZ = w / h < 1 ? 12 / Math.max(w / h, 0.55) : 12;
+    // Off-axis projection keeps the globe round while leaving room for the copy.
+    const stacked = w < 800;
+    const diameter = stacked ? Math.min(w * 0.86, h * 0.45) : Math.min(w * 0.49, h * 0.93);
+    baseZ = 8.7 * h / diameter;
+    camera.position.z = baseZ;
+    camera.setViewOffset(w, h, stacked ? 0 : -w * 0.222, stacked ? h * 0.21 : 0, w, h);
+    material.uniforms.uSize.value = baseZ * Math.min(12, Math.max(7, diameter / 56));
     camera.updateProjectionMatrix();
   };
 
@@ -239,39 +244,47 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
   const tick = () => {
     if (!running) return;
     const now = performance.now();
+    elapsed += Math.min(now - last, 80);
     adapt(now);
-    const t = (now - start) / 1000;
+    const t = elapsed / 1000;
     const u = material.uniforms;
     u.uTime!.value = t;
     const mouse = u.uMouse!.value as Vector3;
     mouse.lerp(aim, 0.14);
     u.uMouseOn!.value += (aimOn - (u.uMouseOn!.value as number)) * 0.08;
+    const assembled = u.uAssemble.value as number;
+    const coverage = Math.max(0, Math.min(1, (assembled - 0.52) * 3, 1.4 - broken * 3));
+    orb.update(-0.68 + t * 0.16 + broken * 2, coverage);
     // A slow idle sway, and the scroll turns the whole mark on its way out.
-    group.rotation.y = Math.sin(t * 0.25) * 0.12 + broken * 1.1;
-    group.rotation.x = Math.sin(t * 0.18) * 0.06 - broken * 0.35;
+    group.rotation.y = Math.sin(t * 0.25) * 0.12 + mouse.x * 0.035 * u.uMouseOn.value + broken * 1.1;
+    group.rotation.x = Math.sin(t * 0.18) * 0.06 - mouse.y * 0.035 * u.uMouseOn.value - broken * 0.35;
     camera.position.z += (baseZ - broken * 6 - camera.position.z) * 0.12;
     renderer.render(scene, camera);
     raf = requestAnimationFrame(tick);
   };
 
-  // Stop rendering when the hero is off screen or the tab is hidden.
-  const visibility = new IntersectionObserver(([entry]) => {
-    const visible = Boolean(entry?.isIntersecting) && !document.hidden;
-    if (visible && !running) {
-      running = true;
+  const sync = () => {
+    const active = visible && !paused && !document.hidden;
+    if (active === running) return;
+    running = active;
+    if (running) {
       last = performance.now();
       raf = requestAnimationFrame(tick);
-    } else if (!visible) {
-      running = false;
-      cancelAnimationFrame(raf);
-    }
+    } else cancelAnimationFrame(raf);
+  };
+  const visibility = new IntersectionObserver(([entry]) => {
+    visible = Boolean(entry?.isIntersecting);
+    sync();
   });
-  visibility.observe(canvas);
-
   resize();
-  raf = requestAnimationFrame(tick);
+  visibility.observe(canvas);
+  document.addEventListener("visibilitychange", sync);
 
   return {
+    pause(value) {
+      paused = value;
+      sync();
+    },
     assemble: (value) => {
       material.uniforms.uAssemble!.value = value;
     },
@@ -292,12 +305,17 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
       aim.copy(hit.applyMatrix4(inverse));
       aimOn = 1;
     },
-    resize,
+    resize() {
+      resize();
+      if (paused) renderer.render(scene, camera);
+    },
     drawn: () => drawn,
     dispose: () => {
       running = false;
       cancelAnimationFrame(raf);
+      document.removeEventListener("visibilitychange", sync);
       visibility.disconnect();
+      orb.dispose();
       geometry.dispose();
       material.dispose();
       atlas.dispose();
