@@ -430,14 +430,27 @@
 #descarga .legend { border-top: 1px solid var(--rule); padding-block: 20px; margin-top: 32px; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes rise { from { opacity: .45; transform: translateY(18px); } }
-  .example, #vistas figure img { animation: rise .45s ease-out; }
-  @supports (animation-timeline: view()) {
-    .chapter h2, .sequence li {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 95%;
-    }
-  }
+  .example { animation: rise .65s ease-out; }
+  .chapter .btn:hover { transform: translateY(-3px); }
+  .directory button svg { transition: transform .26s ease-out; }
+  .directory button[aria-pressed=true] svg { transform: rotate(45deg); }
+}
+#vistas figure { perspective: 1100px; }
+#vistas figure button[aria-label="Ampliar captura"] { aspect-ratio: 8 / 5; }
+#vistas .legend button, header button { min-height: 44px; min-width: 44px; }
+#oficios, #vistas, #problema, #descarga { overflow-x: clip; }
+.sculpture canvas[tabindex="0"] { touch-action: pan-y pinch-zoom; cursor: grab; }
+.sculpture canvas:active { cursor: grabbing; }
+.sculpture canvas:focus-visible { outline-offset: -3px; }
+.drag-hint {
+  pointer-events: none;
+  position: absolute;
+  bottom: 8px;
+  right: 12px;
+  font: 12px var(--font-mono);
+  color: var(--color-frost);
+  background: var(--color-night-2);
+  padding: 3px 7px;
 }
 @media (max-width: 849px) {
   .spread, #asistente .spread, .sequence { grid-template-columns: minmax(0, 1fr); }

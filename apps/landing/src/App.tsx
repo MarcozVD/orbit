@@ -1,3 +1,4 @@
+import { useChoreography } from "./lib/choreography.ts";
 import { useEffect } from "react";
 import { installSmoothAnchors } from "./lib/anchors.ts";
 import { Header } from "./sections/Header.tsx";
@@ -13,6 +14,7 @@ import { Faq } from "./sections/Faq.tsx";
 import { Footer } from "./sections/Footer.tsx";
 
 export function App() {
+  useChoreography();
   useEffect(() => installSmoothAnchors(), []);
   return (
     <>

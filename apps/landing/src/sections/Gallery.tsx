@@ -1,4 +1,6 @@
-import { useRef, useState } from "react";
+import { gsap, prefersReducedMotion } from "../lib/motion.ts";
+import { useScrollSequence } from "../lib/choreography.ts";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Maximize2, X, ArrowLeft, ArrowRight } from "lucide-react";
 import { asset } from "../lib/base.ts";
 interface Shot {
@@ -19,6 +21,19 @@ const labels = ["Asistente de voz", "Agentes", "Personalización", "Calendario",
 
 export function Gallery() {
   const [active, select] = useState(0);
+  const root = useScrollSequence(shots.length, select);
+  const photo = useRef<HTMLImageElement>(null);
+  const previous = useRef(active);
+  useLayoutEffect(() => {
+    const direction = Math.sign(active - previous.current);
+    previous.current = active;
+    if (!direction || prefersReducedMotion()) return;
+    const tween = gsap.from(photo.current, {
+      xPercent: direction * 38, rotationY: direction * -40, transformPerspective: 1200,
+      scale: .78, opacity: .35, duration: .9, ease: "power3.out",
+    });
+    return () => { tween.revert(); };
+  }, [active]);
   const shot = shots[active]!;
   const dialog = useRef<HTMLDialogElement>(null);
   const advance = (step: number) => select(i => (i + shots.length + step) % shots.length);
@@ -30,7 +45,7 @@ export function Gallery() {
     </div>
   );
   return (
-    <section id="vistas" className="chapter midnight">
+    <section ref={root} id="vistas" className="chapter midnight">
       <div className="wrap">
         <p className="index">05 / Galería de escritorio</p>
         <div className="spread">
@@ -47,7 +62,7 @@ export function Gallery() {
           </div>
           <figure>
             <button className="relative block w-full" aria-label="Ampliar captura" onClick={() => dialog.current?.showModal()}>
-              <img key={active} src={shot.src} alt={shot.alt} loading="lazy" width={1280} height={800} className="shot w-full" />
+              <img ref={photo} key={active} src={shot.src} alt={shot.alt} loading="lazy" width={1280} height={800} className="shot w-full" />
               <Maximize2 className="absolute right-3 top-3 size-10 rounded-full bg-night/80 p-3 text-white" />
             </button>
             <figcaption className="legend">{shot.title}{arrows}</figcaption>

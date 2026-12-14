@@ -1,3 +1,4 @@
+import { ScrollTrigger } from "../lib/motion.ts";
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Color, PerspectiveCamera,
   Points, PointsMaterial, Scene, TorusKnotGeometry, WebGLRenderer,
@@ -84,33 +85,91 @@ export function createSculpture(canvas: HTMLCanvasElement) {
     camera.updateProjectionMatrix();
   });
   resize.observe(canvas);
+  // Precompute the scatter directions. A new selection can interrupt a morph at any frame.
+  const origin = position.array.slice();
+  const burst = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const angle = i * 2.39996;
+    const radius = .25 + (i % 97) / 97;
+    burst.set([Math.cos(angle)*radius, Math.sin(angle)*radius, Math.sin(i)*.8], i*3);
+  }
+  let progress = 0;
+  const scroll = ScrollTrigger.create({
+    trigger: canvas.parentElement!,
+    start: "top bottom",
+    end: shape === 4 ? "clamp(center 60%)" : "top 38%",
+    onUpdate: self => { progress = self.progress; },
+  });
+  progress = scroll.progress;
+
   let pointer = 0;
-  let time = 0;
-  let last = 0;
-  let transition = 0;
-  const move = (event: PointerEvent) => { pointer = event.offsetX / canvas.clientWidth - .5; };
-  const leave = () => { pointer = 0; };
+  let pitch = 0;
+  let rotation = 0;
+  let drag: { id: number; x: number; angle: number } | undefined;
+  const down = (event: PointerEvent) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    canvas.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX, angle: rotation };
+    pointer = 0;
+  };
+  const move = (event: PointerEvent) => {
+    if (drag?.id === event.pointerId) {
+      rotation = drag.angle + (event.clientX - drag.x) / canvas.clientWidth * Math.PI * 2;
+    } else if (event.pointerType === "mouse") {
+      pointer = (event.offsetX / canvas.clientWidth - .5) * 1.5;
+      pitch = (event.offsetY / canvas.clientHeight - .5) * .85;
+    }
+  };
+  const leave = () => { pointer = pitch = 0; };
+  const release = () => { drag = undefined; leave(); };
+  const key = (event: KeyboardEvent) => {
+    if (event.key === "ArrowLeft") rotation -= Math.PI / 6;
+    else if (event.key === "ArrowRight") rotation += Math.PI / 6;
+    else if (event.key === "Home") rotation = 0;
+    else return;
+    event.preventDefault();
+  };
+  canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("pointerleave", leave);
+  canvas.addEventListener("lostpointercapture", release);
+  canvas.addEventListener("keydown", key);
+
+  let time = 0;
+  let last = 0;
+  let elapsed = 1.2;
+  let arrival = 0;
+  let previousSpread = -1;
   const draw = (now: number) => {
     const dt = Math.min(50, now - last) / 1000;
     last = now;
     time += dt;
-    if (Number(canvas.dataset.shape) !== shape) {
-      shape = Number(canvas.dataset.shape);
-      transition = .85;
+    arrival += (progress - arrival) * (1 - Math.exp(-10 * dt));
+    const next = Number(canvas.dataset.shape);
+    if (next !== shape) {
+      origin.set(position.array);
+      shape = next;
+      elapsed = 0;
+      rotation = 0;
     }
-    if (transition > 0) {
-      transition -= dt;
+    const t = Math.min(1, elapsed / 1.2);
+    const blend = 1 - (1 - t) ** 4;
+    const spread = Math.sin(Math.PI * blend) * .78 + (1 - arrival) ** 2 * 1.65;
+    if (t < 1 || Math.abs(previousSpread - spread) > .0001 || (previousSpread !== 0 && spread < .0001)) {
       const target = shapes[shape]!;
-      const weight = transition <= 0 ? 1 : 1 - Math.exp(-9 * dt);
-      for (let i = 0; i < target.length; i++) position.array[i] += (target[i] - position.array[i]) * weight;
+      const amount = spread < .0001 ? 0 : spread;
+      for (let i = 0; i < target.length; i++) {
+        position.array[i] = origin[i] + (target[i] - origin[i]) * blend + burst[i] * amount;
+      }
+      previousSpread = amount;
       position.needsUpdate = true;
     }
-    const scroll = canvas.getBoundingClientRect().top / innerHeight - .35;
-    cloud.rotation.x = .18 * Math.sin(time * .6) + scroll * .48;
-    const yaw = shape === 4 ? time * .28 : .38 * Math.cos(time * .55) + scroll * .5;
-    cloud.rotation.y += (yaw + pointer - cloud.rotation.y) * .09;
+    elapsed += dt;
+    const follow = 1 - Math.exp(-14 * dt);
+    cloud.rotation.x += (pitch + .16 * Math.sin(time * .6) + (1 - arrival) * .85 - cloud.rotation.x) * follow;
+    const idle = shape === 4 ? time * .28 : .3 * Math.cos(time * .55);
+    const yaw = idle + pointer + rotation + (1 - arrival) * 2 + Math.sin(blend * Math.PI) * 1.55;
+    cloud.rotation.y += (yaw - cloud.rotation.y) * follow;
     renderer.render(scene, camera);
   };
   const visibility = new IntersectionObserver(([entry]) => renderer.setAnimationLoop(entry?.isIntersecting ? draw : null));
@@ -118,8 +177,12 @@ export function createSculpture(canvas: HTMLCanvasElement) {
   return { dispose() {
     visibility.disconnect();
     resize.disconnect();
+    scroll.kill();
+    canvas.removeEventListener("pointerdown", down);
     canvas.removeEventListener("pointermove", move);
     canvas.removeEventListener("pointerleave", leave);
+    canvas.removeEventListener("lostpointercapture", release);
+    canvas.removeEventListener("keydown", key);
     renderer.setAnimationLoop(null);
     geometry.dispose();
     material.dispose();

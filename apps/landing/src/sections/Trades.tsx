@@ -1,3 +1,4 @@
+import { useScrollSequence } from "../lib/choreography.ts";
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { trades } from "../data.ts";
@@ -12,9 +13,10 @@ const results = [
 
 export function Trades() {
   const [selected, select] = useState(0);
+  const root = useScrollSequence(trades.length, select);
   const trade = trades[selected]!;
   return (
-    <section id="oficios" className="chapter midnight">
+    <section ref={root} id="oficios" className="chapter midnight">
       <div className="wrap">
         <p className="index">02 / Perfiles de oficio</p>
         <div className="spread">

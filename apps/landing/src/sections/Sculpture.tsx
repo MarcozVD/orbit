@@ -29,8 +29,9 @@ export function Sculpture({ shape }: { shape: number }) {
     };
   }, []);
   return (
-    <div aria-hidden="true" className="sculpture">
-      <canvas ref={canvas} data-shape={shape} className="absolute inset-0 size-full" />
+    <div className="sculpture">
+      <canvas ref={canvas} tabIndex={ready ? 0 : -1} aria-label="Figura 3D. Arrastra o usa las flechas izquierda y derecha para girar. Inicio restablece el giro." data-shape={shape} className="absolute inset-0 size-full" />
+      {ready && <span aria-hidden="true" className="drag-hint">↔ Arrastra para girar</span>}
       {!ready && <Icon size={140} strokeWidth={0.7} />}
     </div>
   );
