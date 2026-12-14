@@ -1,6 +1,5 @@
-import { createOrb } from "./orb.ts";
+import { layoutOrb } from "./orb.ts";
 import {
-  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -50,7 +49,9 @@ const vertex = /* glsl */ `
   uniform float uMouseOn;
   uniform float uSize;
   uniform float uPixel;
-  uniform vec3 uMoon;
+  uniform mat3 uTilt;
+  uniform float uRing;
+  uniform float uOrbit;
   varying float vGlyph;
   varying float vAlpha;
   varying float vAccent;
@@ -59,14 +60,36 @@ const vertex = /* glsl */ `
 
   void main() {
     vec3 home = aTarget;
-    // The moon travels along the tilted ring.
-    if (aPart > 1.5 && aPart < 2.5) {
-      home += uMoon;
+    float time = uTime;
+    float light = 0.0;
+    if (aPart < 0.5 || (aPart > 1.5 && aPart < 2.5)) {
+      // Flow along two crossing waves. Nearby cells travel together, leaving gaps
+      // between crests where the background shows through the character grid.
+      float radius = aPart < 0.5 ? ${MARK.core} : ${MARK.moon};
+      vec3 q = home / radius;
+      float phase = time * 1.12 + q.y * 4.2 + sin(q.x * 3.7 - time * .9);
+      float ripple = sin(q.x * 4. + q.z * 2.8 - time + cos(phase));
+      float crest = sin(phase + ripple * .55);
+      home *= 1.0 + .078 * crest + .037 * ripple;
+      home.xy += radius * vec2(.086 * sin(phase), .056 * ripple);
+      home.z += radius * .14 * cos(phase);
+      light = .5 + .5 * sin(phase * 1.65 + q.z * 3. + ripple);
+      if (aPart > 1.5) {
+        home += uTilt * vec3(uRing * cos(uOrbit), uRing * sin(uOrbit), 0.);
+        light = .58 + .42 * light;
+      }
+    } else if (aPart < 1.5) {
+      // Braided currents share the moon's tilted orbital plane.
+      float theta = aTarget.x + time * .18;
+      float lane = aTarget.y;
+      float wave = sin(theta * 4. - time * 1.7 + lane * 3.);
+      float radius = uRing + lane * .29 + wave * .074 + .026 * sin(8. * theta + time);
+      float height = .11 * cos(theta * 3. + lane * 5. + time) + .04 * (aTarget.z - .5);
+      home = uTilt * vec3(radius * cos(theta), radius * sin(theta), height);
+      light = .5 + .5 * cos(lane * 13. + 2. * wave + theta * 3. - time);
+    } else {
+      home.x += sin(time * .15 + aSeed * 30.) * .25;
     }
-    // The ring shimmers: each glyph slides a little along it.
-    if (aPart > 0.5 && aPart < 1.5) home += normalize(home) * sin(uTime * 1.3 + aSeed * 40.0) * 0.025;
-    // Dust drifts slowly.
-    if (aPart > 2.5) home.x += sin(uTime * 0.15 + aSeed * 30.0) * 0.25;
 
     float delay = aSeed * 0.45;
     float a = easeOut((uAssemble - delay) / (1.0 - 0.45));
@@ -82,19 +105,20 @@ const vertex = /* glsl */ `
     vec2 d = p.xy - uMouse.xy;
     float dist2 = dot(d, d);
     float push = uMouseOn * exp(-dist2 / 0.28) * (1.0 - b);
-    p.xy += normalize(d + 0.0001) * push * 0.55;
+    vec2 outward = normalize(d + .0001);
+    vec2 tangent = vec2(-outward.y, outward.x);
+    p.xy += push * (outward * .35 + tangent * (.25 + .12 * sin(time * 3. - dist2 * 9.)));
     p.z += push * 0.8;
 
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    float size = aPart > 2.5 ? 0.7 : (aPart > 1.5 ? 1.25 : (aPart < 0.5 ? 1.15 : 1.0));
-    gl_PointSize = uSize * uPixel * size * (1.0 + push * 0.8) / -mv.z;
+    float size = aPart > 2.5 ? .65 : aPart > 1.5 ? .68 : aPart > .5 ? .83 : .97;
+    gl_PointSize = min(32., uSize * uPixel * size * (1. + push * .6) / max(.1, -mv.z));
 
-    // Glyphs flicker through the set, faster near the pointer: ASCII that is alive.
-    float speed = 0.4 + aSeed * 1.2 + push * 14.0;
-    vGlyph = mod(aGlyph + floor(uTime * speed + aSeed * 10.0), ${GLYPHS.length}.0);
-    vAlpha = (aPart > 2.5 ? 0.42 : (aPart < 0.5 ? 0.84 : 0.68)) * clamp(a * 1.3, 0.0, 1.0) * (1.0 - b * 0.55);
-    vAccent = (aPart > 1.5 && aPart < 2.5) || (aPart < 0.5 && aSeed > 0.55) ? 1.0 : push;
+    // Character density and brightness track the current, not a random flicker.
+    vGlyph = mod(aGlyph + floor(light * 3. + push * 4.), ${GLYPHS.length}.0);
+    vAlpha = (aPart > 2.5 ? .19 : .46 + .54 * light) * clamp(a * 1.3, 0., 1.) * (1. - b * .65);
+    vAccent = min(1., light + push);
   }
 `;
 
@@ -124,7 +148,7 @@ function glyphAtlas(): CanvasTexture {
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `600 ${cell * 0.78}px "Geist Mono", ui-monospace, monospace`;
+    ctx.font = `500 ${cell * 0.78}px "Geist Mono", ui-monospace, monospace`;
     GLYPHS.forEach((g, i) => ctx.fillText(g, i * cell + cell / 2, cell / 2 + 2));
   }
   const texture = new CanvasTexture(canvas);
@@ -151,6 +175,7 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
   camera.position.set(0, 0, 12);
 
   const data = sampleMark(opts.max);
+  layoutOrb(data);
   const floor = Math.min(2400, opts.start);
   let drawn = Math.min(opts.start, data.count);
   const geometry = new BufferGeometry();
@@ -163,13 +188,11 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
   geometry.setAttribute("aPart", new BufferAttribute(data.part, 1));
 
   const atlas = glyphAtlas();
-  const orb = createOrb(tiltMatrix());
   const material = new ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
     transparent: true,
     depthWrite: false,
-    blending: AdditiveBlending,
     uniforms: {
       uTime: { value: 0 },
       uAssemble: { value: 0 },
@@ -178,17 +201,19 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
       uMouseOn: { value: 0 },
       uSize: { value: 125 },
       uPixel: { value: pixel },
-      uMoon: { value: orb.moonPosition },
+      uTilt: { value: tiltMatrix() },
+      uRing: { value: MARK.ring },
+      uOrbit: { value: 0 },
       uAtlas: { value: atlas },
-      uInk: { value: new Color(opts.ink) },
-      uAccent: { value: new Color(opts.accent) },
+      uInk: { value: new Color(opts.ink).convertLinearToSRGB() },
+      uAccent: { value: new Color(opts.accent).convertLinearToSRGB() },
     },
   });
   geometry.setDrawRange(0, drawn);
   const points = new Points(geometry, material);
   points.frustumCulled = false;
   const group = new Group();
-  group.add(points, orb.root);
+  group.add(points);
   scene.add(group);
 
   // Pointer target (world, on the mark's plane) and the smoothed value the shader sees.
@@ -215,7 +240,7 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
     baseZ = 8.7 * h / diameter;
     camera.position.z = baseZ;
     camera.setViewOffset(w, h, stacked ? 0 : -w * 0.222, stacked ? h * 0.21 : 0, w, h);
-    material.uniforms.uSize.value = baseZ * Math.min(12, Math.max(7, diameter / 56));
+    material.uniforms.uSize.value = baseZ * Math.min(16, Math.max(8, diameter / 50));
     camera.updateProjectionMatrix();
   };
 
@@ -252,9 +277,7 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
     const mouse = u.uMouse!.value as Vector3;
     mouse.lerp(aim, 0.14);
     u.uMouseOn!.value += (aimOn - (u.uMouseOn!.value as number)) * 0.08;
-    const assembled = u.uAssemble.value as number;
-    const coverage = Math.max(0, Math.min(1, (assembled - 0.52) * 3, 1.4 - broken * 3));
-    orb.update(-0.68 + t * 0.16 + broken * 2, coverage);
+    u.uOrbit.value = -.68 + t * .16 + broken * 2;
     // A slow idle sway, and the scroll turns the whole mark on its way out.
     group.rotation.y = Math.sin(t * 0.25) * 0.12 + mouse.x * 0.035 * u.uMouseOn.value + broken * 1.1;
     group.rotation.x = Math.sin(t * 0.18) * 0.06 - mouse.y * 0.035 * u.uMouseOn.value - broken * 0.35;
@@ -315,7 +338,6 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", sync);
       visibility.disconnect();
-      orb.dispose();
       geometry.dispose();
       material.dispose();
       atlas.dispose();

@@ -25,7 +25,6 @@ export function Hero() {
       let mark: ParticleMark | null = null;
       let tween: gsap.core.Tween | undefined;
       let cancelled = false;
-      const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
       // Cached on resize: no layout read on every pointer move.
       let rect = surface.getBoundingClientRect();
       const move = (e: PointerEvent) => {
@@ -37,10 +36,14 @@ export function Hero() {
         rect = surface.getBoundingClientRect();
         mark?.resize();
       };
-      if (fine) {
-        section.addEventListener("pointermove", move);
-        section.addEventListener("pointerleave", leave);
-      }
+      const release = (event: PointerEvent) => {
+        if (event.pointerType !== "mouse") leave();
+      };
+      section.addEventListener("pointermove", move);
+      section.addEventListener("pointerdown", move);
+      section.addEventListener("pointerup", release);
+      section.addEventListener("pointercancel", leave);
+      section.addEventListener("pointerleave", leave);
       window.addEventListener("resize", onResize);
 
       // Scroll plays with the mark instead of moving the page (short pin).
@@ -57,7 +60,7 @@ export function Hero() {
       void import("../hero/particle-mark.ts").then(({ createParticleMark }) => {
         if (cancelled) return;
         const small = window.innerWidth < 768;
-        mark = createParticleMark(surface, { start: small ? 2800 : 5400, max: small ? 3600 : 7600, ink: "#8dbdff", accent: "#426fff" });
+        mark = createParticleMark(surface, { start: small ? 2400 : 5100, max: small ? 2500 : 5400, ink: "#8a8a8a", accent: "#f2f2f2" });
         rect = surface.getBoundingClientRect();
         engine.current = mark;
         mark.progress(state.v);
@@ -71,6 +74,9 @@ export function Hero() {
         tween?.kill();
         cancelled = true;
         section.removeEventListener("pointermove", move);
+        section.removeEventListener("pointerdown", move);
+        section.removeEventListener("pointerup", release);
+        section.removeEventListener("pointercancel", leave);
         section.removeEventListener("pointerleave", leave);
         window.removeEventListener("resize", onResize);
         engine.current = null;

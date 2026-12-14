@@ -65,7 +65,7 @@ export function createSculpture(canvas: HTMLCanvasElement) {
   const position = new BufferAttribute(new Float32Array(shapes[shape]!), 3);
   const colors = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
-    new Color().setHSL(.61 - .06 * i / count, 1, .38 + .48 * i / count).toArray(colors, i*3);
+    new Color().setHSL(0, 0, .18 + .70 * i / count).toArray(colors, i*3);
   }
   geometry.setAttribute("position", position);
   geometry.setAttribute("color", new BufferAttribute(colors, 3));
