@@ -52,7 +52,7 @@ export function LiveAssistant() {
     const mm = gsap.matchMedia();
     mm.add(MEDIA.motion, () => {
       gsap.from("[data-live-window]", {
-        y: 140,
+        y: 45,
         rotateY: -16,
         rotateX: 6,
         transformPerspective: 1600,
@@ -62,7 +62,7 @@ export function LiveAssistant() {
       });
       gsap.from("[data-live-point]", {
         x: -60,
-        opacity: 0,
+        opacity: 0.6,
         stagger: 0.12,
         duration: 0.9,
         ease: "power3.out",
@@ -73,23 +73,23 @@ export function LiveAssistant() {
   }, []);
 
   return (
-    <section ref={root} id="asistente" aria-labelledby="asistente-titulo" className="paper relative overflow-hidden bg-paper pb-32 text-ink">
-      <div className="wrap grid items-center gap-14 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <section ref={root} id="asistente" aria-labelledby="asistente-titulo" className="chapter midnight overflow-hidden">
+      <div className="wrap spread">
         <div>
-          <p className="tag">El asistente, en vivo</p>
+          <p className="index">04 / Asistente de voz</p>
           <h2 id="asistente-titulo" className="mt-5 text-[clamp(36px,5vw,76px)] font-light leading-[1] tracking-[-0.04em]">
-            Le hablas. <em className="font-normal not-italic text-accent">Te contesta</em> con la fecha y su porqué.
+            ¿Cuándo vence <em>mi plazo?</em>
           </h2>
-          <p className="mt-6 max-w-lg text-[18px] text-muted">
-            Esto no es una captura: son las piezas de la app funcionando aquí mismo. Abre «Ver cálculo» para ver el desglose.
+          <p className="mt-6 max-w-lg text-[18px] text-frost-muted">
+            Sigue la conversación del caso López. Abre «Ver cálculo» para ver qué días contó Orbit y cuáles dejó fuera.
           </p>
-          <ul data-live-points className="mt-10 space-y-6">
+          <ul data-live-points className="mt-6">
             {POINTS.map((point, i) => (
-              <li key={point.title} data-live-point className="flex gap-4">
-                <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border border-line bg-surface font-mono text-[14px] text-accent">{i + 1}</span>
+              <li key={point.title} data-live-point className="flex gap-4 border-t border-white/15 py-4">
+                <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white font-mono text-[14px] text-accent">{i + 1}</span>
                 <div>
                   <p className="text-[17px] font-semibold">{point.title}</p>
-                  <p className="mt-1 text-[15px] leading-snug text-muted">{point.body}</p>
+                  <p className="mt-1 text-[15px] leading-snug text-frost-muted">{point.body}</p>
                 </div>
               </li>
             ))}
@@ -110,7 +110,7 @@ export function LiveAssistant() {
             </p>
           )}
         </div>
-        <figcaption className="mt-3 text-[14px] text-muted">Conversación de ejemplo, simulada: no usa micrófono, no llama a ningún modelo y no guarda nada.</figcaption>
+        <figcaption className="mt-3 text-[14px] text-frost-muted">Conversación de ejemplo, simulada: no usa micrófono, no llama a ningún modelo y no guarda nada.</figcaption>
         </figure>
       </div>
     </section>

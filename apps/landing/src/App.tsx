@@ -3,7 +3,6 @@ import { installSmoothAnchors } from "./lib/anchors.ts";
 import { Header } from "./sections/Header.tsx";
 import { Hero } from "./sections/Hero.tsx";
 import { Problem } from "./sections/Problem.tsx";
-import { Shatter } from "./sections/Shatter.tsx";
 import { Inside } from "./sections/Inside.tsx";
 import { LiveAssistant } from "./sections/LiveAssistant.tsx";
 import { Gallery } from "./sections/Gallery.tsx";
@@ -28,7 +27,6 @@ export function App() {
         <Hero />
         <Problem />
         <Trades />
-        <Shatter />
         <Inside />
         <LiveAssistant />
         <Gallery />

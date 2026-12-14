@@ -43,11 +43,11 @@ export function Hero() {
       }
       window.addEventListener("resize", onResize);
 
-      // Scroll plays with the mark instead of moving the page (pinned for one viewport).
+      // Scroll plays with the mark instead of moving the page (short pin).
       const state = { v: 0 };
       const tl = gsap.timeline({
         defaults: { ease: "none" },
-        scrollTrigger: { trigger: section, start: "top top", end: "+=105%", pin: true, scrub: 0.8, anticipatePin: 1 },
+        scrollTrigger: { trigger: section, start: "top top", end: "+=55%", pin: true, scrub: 0.8, anticipatePin: 1 },
       });
       tl.to(state, { v: 1, duration: 1, onUpdate: () => mark?.progress(state.v) }, 0)
         .to("[data-hero-a]", { xPercent: -20, opacity: 0, duration: 0.32 }, 0)
@@ -103,11 +103,11 @@ export function Hero() {
         </div>
         <div className="mt-7 flex flex-wrap gap-3" data-hero-in>
           <a href="#dentro" className="btn btn-accent">Ver la app <ArrowRight size={18} /></a>
-          <a href="#planes" className="btn btn-outline">Ver planes</a>
+          <a href="#problema" className="btn btn-outline">Ver video</a>
         </div>
       </div>
       <div className="orbit-controls">
-        <span data-hero-cue className="flex items-center gap-3"><ArrowDown size={16} /> Desliza para explorar</span>
+        <span data-hero-cue className="flex items-center gap-3"><ArrowDown size={16} /> Explorar Orbit</span>
         {live && (
           <button type="button" aria-label={paused ? "Activar animación" : "Pausar animación"}
             className="grid size-10 cursor-pointer place-items-center rounded-full border border-frost/25 hover:bg-frost/10"
