@@ -1,9 +1,9 @@
+import { useChoreography } from "./lib/choreography.ts";
 import { useEffect } from "react";
 import { installSmoothAnchors } from "./lib/anchors.ts";
 import { Header } from "./sections/Header.tsx";
 import { Hero } from "./sections/Hero.tsx";
 import { Problem } from "./sections/Problem.tsx";
-import { Shatter } from "./sections/Shatter.tsx";
 import { Inside } from "./sections/Inside.tsx";
 import { LiveAssistant } from "./sections/LiveAssistant.tsx";
 import { Gallery } from "./sections/Gallery.tsx";
@@ -14,6 +14,7 @@ import { Faq } from "./sections/Faq.tsx";
 import { Footer } from "./sections/Footer.tsx";
 
 export function App() {
+  useChoreography();
   useEffect(() => installSmoothAnchors(), []);
   return (
     <>
@@ -28,7 +29,6 @@ export function App() {
         <Hero />
         <Problem />
         <Trades />
-        <Shatter />
         <Inside />
         <LiveAssistant />
         <Gallery />

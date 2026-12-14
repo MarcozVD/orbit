@@ -10,7 +10,7 @@ export const steps = [
     body: "Espacios, columnas, vocabulario y reglas de tu oficio: términos en días hábiles, entregas, vencimientos tributarios.",
   },
   {
-    title: "Hablas y el agente hace el trabajo",
+    title: "Revisas la propuesta",
     body: "Crea la actuación, calcula el plazo y te muestra el cálculo, reserva un bloque y programa el aviso. Tú decides.",
   },
 ] as const;
@@ -43,14 +43,6 @@ export const trades = [
   },
 ] as const;
 
-/** Where deadlines live before Orbit (the problem section). */
-export const scattered = [
-  "El chat con el cliente",
-  "Una hoja de cálculo",
-  "La agenda de papel",
-  "Un correo sin leer",
-  "Tu memoria a las 11 p. m.",
-] as const;
 
 /** The assistant's five internal agents (T55/T56), in plain words. */
 export const agents = [
@@ -138,11 +130,10 @@ export const faqs = [
   },
   {
     q: "¿En qué sistemas corre?",
-    a: "Es una app de escritorio: Windows, macOS y Linux. La beta se abre al terminar la hackatón; esta página todavía no recoge datos ni cobra.",
+    a: "El instalador de la beta está disponible para Windows 10 y 11 de 64 bits en GitHub Releases. Allí también encuentras las instrucciones de instalación.",
   },
   {
     q: "¿Cómo se calculan los términos?",
     a: "Con las reglas del oficio: festivos, vacancia judicial y días hábiles según la norma. Cada vencimiento muestra qué días se contaron, cuáles se excluyeron y con qué artículo.",
   },
 ] as const;
-

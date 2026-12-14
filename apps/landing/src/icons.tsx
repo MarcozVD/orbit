@@ -94,9 +94,9 @@ export function ArrowIcon(props: SVGProps<SVGSVGElement>) {
 export function OrbMark({ size = 24 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <circle cx="16" cy="16" r="6.4" fill="#2A5CE6" />
-      <ellipse cx="16" cy="16" rx="13" ry="6.2" transform="rotate(-28 16 16)" stroke="#2A5CE6" strokeWidth="1.6" />
-      <circle cx="25.4" cy="9.6" r="2.1" fill="#2A5CE6" />
+      <circle cx="16" cy="16" r="6.4" fill="currentColor" />
+      <ellipse cx="16" cy="16" rx="13" ry="6.2" transform="rotate(-28 16 16)" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="25.4" cy="9.6" r="2.1" fill="currentColor" />
     </svg>
   );
 }
