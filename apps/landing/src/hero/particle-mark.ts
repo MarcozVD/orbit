@@ -12,14 +12,14 @@ import {
   Points,
   Scene,
   ShaderMaterial,
-  Vector3,
+  Vector2,
   WebGLRenderer,
 } from "three";
 import { GLYPHS, MARK, sampleMark } from "../lib/orbit-shape.ts";
 
 /**
  * The hero's ASCII mark: thousands of glyph sprites that assemble into Orbit's icon,
- * shy away from the pointer and break apart as the page scrolls. No React in here:
+ * swirl around the pointer and break apart as the page scrolls. No React in here:
  * the component owns the lifecycle and drives it with `assemble`, `progress` and `pointer`.
  */
 export interface ParticleMark {
@@ -45,7 +45,8 @@ const vertex = /* glsl */ `
   uniform float uTime;
   uniform float uAssemble;
   uniform float uBreak;
-  uniform vec3 uMouse;
+  uniform vec2 uMouse;
+  uniform vec2 uScreenScale;
   uniform float uMouseOn;
   uniform float uSize;
   uniform float uPixel;
@@ -101,24 +102,26 @@ const vertex = /* glsl */ `
     vec3 twisted = vec3(p.x * cos(ang) - p.z * sin(ang), p.y, p.x * sin(ang) + p.z * cos(ang));
     p = mix(p, mix(twisted, aScatter * vec3(1.1, 1.1, 1.5), b * 0.85), b);
 
-    // The pointer pushes glyphs away, out of the plane, and they spring back as it moves on.
-    vec2 d = p.xy - uMouse.xy;
-    float dist2 = dot(d, d);
-    float push = uMouseOn * exp(-dist2 / 0.28) * (1.0 - b);
-    vec2 outward = normalize(d + .0001);
-    vec2 tangent = vec2(-outward.y, outward.x);
-    p.xy += push * (outward * .35 + tangent * (.25 + .12 * sin(time * 3. - dist2 * 9.)));
-    p.z += push * 0.8;
-
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
+
+    // Rotate in projected space so the near and far sides of the orbit react
+    // under the cursor. Rotation preserves radius, even at the very centre.
+    vec2 delta = (gl_Position.xy / max(gl_Position.w, .1) - uMouse) * uScreenScale;
+    float r2 = dot(delta, delta);
+    float influence = uMouseOn * exp(-r2) * (1. - smoothstep(.0, .55, uBreak)) * a;
+    float twist = influence * (.64 + .18 * sin(time * 3. - r2 * 2.));
+    float c = cos(twist), s = sin(twist);
+    vec2 rotated = mat2(c, s, -s, c) * delta;
+    gl_Position.xy += (rotated - delta) / uScreenScale * gl_Position.w;
+
     float size = aPart > 2.5 ? .65 : aPart > 1.5 ? .68 : aPart > .5 ? .83 : .97;
-    gl_PointSize = min(32., uSize * uPixel * size * (1. + push * .6) / max(.1, -mv.z));
+    gl_PointSize = min(32., uSize * uPixel * size * (1. + influence * .12) / max(.1, -mv.z));
 
     // Character density and brightness track the current, not a random flicker.
-    vGlyph = mod(aGlyph + floor(light * 3. + push * 4.), ${GLYPHS.length}.0);
+    vGlyph = mod(aGlyph + floor(light * 3. + influence), ${GLYPHS.length}.0);
     vAlpha = (aPart > 2.5 ? .19 : .46 + .54 * light) * clamp(a * 1.3, 0., 1.) * (1. - b * .65);
-    vAccent = min(1., light + push);
+    vAccent = min(1., light + influence * .24);
   }
 `;
 
@@ -197,8 +200,9 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
       uTime: { value: 0 },
       uAssemble: { value: 0 },
       uBreak: { value: 0 },
-      uMouse: { value: new Vector3() },
+      uMouse: { value: new Vector2() },
       uMouseOn: { value: 0 },
+      uScreenScale: { value: new Vector2(1, 1) },
       uSize: { value: 125 },
       uPixel: { value: pixel },
       uTilt: { value: tiltMatrix() },
@@ -216,8 +220,8 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
   group.add(points);
   scene.add(group);
 
-  // Pointer target (world, on the mark's plane) and the smoothed value the shader sees.
-  const aim = new Vector3();
+  // Keep the pointer in screen coordinates while the camera and the globe move.
+  const aim = new Vector2();
   let aimOn = 0;
   let broken = 0;
   let baseZ = 12;
@@ -226,8 +230,6 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
   let visible = false;
   let paused = false;
   let elapsed = 0;
-  const ray = new Vector3();
-  const inverse = new Matrix4();
 
   const resize = () => {
     const w = canvas.clientWidth || window.innerWidth;
@@ -237,6 +239,8 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
     // Off-axis projection keeps the globe round while leaving room for the copy.
     const stacked = w < 800;
     const diameter = stacked ? Math.min(w * 0.86, h * 0.45) : Math.min(w * 0.49, h * 0.93);
+    // NDC spans two units. Keep the swirl circular at every aspect ratio.
+    material.uniforms.uScreenScale.value.set(w, h).multiplyScalar(1 / (.25 * diameter));
     baseZ = 8.7 * h / diameter;
     camera.position.z = baseZ;
     camera.setViewOffset(w, h, stacked ? 0 : -w * 0.222, stacked ? h * 0.21 : 0, w, h);
@@ -269,18 +273,19 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
   const tick = () => {
     if (!running) return;
     const now = performance.now();
-    elapsed += Math.min(now - last, 80);
+    const dt = Math.min(now - last, 80);
+    elapsed += dt;
     adapt(now);
     const t = elapsed / 1000;
     const u = material.uniforms;
     u.uTime!.value = t;
-    const mouse = u.uMouse!.value as Vector3;
-    mouse.lerp(aim, 0.14);
-    u.uMouseOn!.value += (aimOn - (u.uMouseOn!.value as number)) * 0.08;
+    const mouse = u.uMouse!.value as Vector2;
+    mouse.lerp(aim, 1 - Math.exp(-dt / 50));
+    u.uMouseOn!.value += (aimOn - (u.uMouseOn!.value as number)) * (1 - Math.exp(-dt / 110));
     u.uOrbit.value = -.68 + t * .16 + broken * 2;
     // A slow idle sway, and the scroll turns the whole mark on its way out.
-    group.rotation.y = Math.sin(t * 0.25) * 0.12 + mouse.x * 0.035 * u.uMouseOn.value + broken * 1.1;
-    group.rotation.x = Math.sin(t * 0.18) * 0.06 - mouse.y * 0.035 * u.uMouseOn.value - broken * 0.35;
+    group.rotation.y = Math.sin(t * 0.25) * 0.12 + broken * 1.1;
+    group.rotation.x = Math.sin(t * 0.18) * 0.06 - broken * 0.35;
     camera.position.z += (baseZ - broken * 6 - camera.position.z) * 0.12;
     renderer.render(scene, camera);
     raf = requestAnimationFrame(tick);
@@ -320,12 +325,12 @@ export function createParticleMark(canvas: HTMLCanvasElement, opts: { start: num
         aimOn = 0;
         return;
       }
-      // Cast the pointer onto the z = 0 plane in the mark's own (rotated) space.
-      ray.set(ndc.x, ndc.y, 0.5).unproject(camera).sub(camera.position).normalize();
-      const distance = -camera.position.z / ray.z;
-      const hit = camera.position.clone().add(ray.multiplyScalar(distance));
-      inverse.copy(group.matrixWorld).invert();
-      aim.copy(hit.applyMatrix4(inverse));
+      aim.set(ndc.x, ndc.y);
+      // Re-entry must not draw a trail from the previous side of the hero.
+      if (!aimOn) {
+        material.uniforms.uMouse.value.copy(aim);
+        material.uniforms.uMouseOn.value = 0;
+      }
       aimOn = 1;
     },
     resize() {

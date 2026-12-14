@@ -25,15 +25,17 @@ export function Hero() {
       let mark: ParticleMark | null = null;
       let tween: gsap.core.Tween | undefined;
       let cancelled = false;
-      // Cached on resize: no layout read on every pointer move.
-      let rect = surface.getBoundingClientRect();
       const move = (e: PointerEvent) => {
-        const r = rect;
+        if (e.target !== surface) {
+          mark?.pointer(null);
+          return;
+        }
+        const r = surface.getBoundingClientRect();
+        if (!r.width || !r.height) return;
         mark?.pointer({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 });
       };
       const leave = () => mark?.pointer(null);
       const onResize = () => {
-        rect = surface.getBoundingClientRect();
         mark?.resize();
       };
       const release = (event: PointerEvent) => {
@@ -45,6 +47,7 @@ export function Hero() {
       section.addEventListener("pointercancel", leave);
       section.addEventListener("pointerleave", leave);
       window.addEventListener("resize", onResize);
+      window.addEventListener("blur", leave);
 
       // Scroll plays with the mark instead of moving the page (short pin).
       const state = { v: 0 };
@@ -61,7 +64,6 @@ export function Hero() {
         if (cancelled) return;
         const small = window.innerWidth < 768;
         mark = createParticleMark(surface, { start: small ? 2400 : 5100, max: small ? 2500 : 5400, ink: "#8a8a8a", accent: "#f2f2f2" });
-        rect = surface.getBoundingClientRect();
         engine.current = mark;
         mark.progress(state.v);
         const intro = { v: 0 };
@@ -79,6 +81,7 @@ export function Hero() {
         section.removeEventListener("pointercancel", leave);
         section.removeEventListener("pointerleave", leave);
         window.removeEventListener("resize", onResize);
+        window.removeEventListener("blur", leave);
         engine.current = null;
         mark?.dispose();
       };
