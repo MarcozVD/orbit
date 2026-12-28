@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, offerToast, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, SidebarInset, SidebarProvider, ToastProvider, TooltipProvider, useToast } from "@orbit/ui";
+import { Button, offerToast, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, SidebarInset, SidebarProvider, ToastProvider, TooltipProvider, useToast } from "@orbit/ui";
 import { MoreHorizontal, RotateCcw } from "lucide-react";
-import type { Item } from "@orbit/shared";
 import { subscribeNavigation } from "./assistant/navigation.ts";
 import { WorkflowsModule } from "./assistant/WorkflowsModule.tsx";
 import { AgentsPage } from "./views/AgentsPage.tsx";
@@ -10,7 +9,7 @@ import { ViewScreen, type ViewHandle } from "./board/ViewScreen.tsx";
 import { addableModules } from "./board/view-layout.ts";
 import { MODULE_TITLES, isBoardSection, projectOf, spaceOf, type ModuleKey } from "./board/sections.ts";
 import { ASSISTANT_OPEN_EVENT, AssistantProvider, useAssistant } from "./components/AssistantHost.tsx";
-import { ItemSheet } from "./components/ItemSheet.tsx";
+import { ItemSheet, useItemSheet } from "./components/ItemSheet.tsx";
 import { NewProjectDialog } from "./components/NewProjectDialog.tsx";
 import { IdentityStep, Onboarding } from "./components/Onboarding.tsx";
 import { LoadingBlock, gate } from "./components/States.tsx";
@@ -52,8 +51,7 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
   const position = useNoticePosition();
   const board = useRef<ViewHandle | null>(null);
   const notices = useRef<NoticePopoverHandle | null>(null);
-  const [itemSheet, setItemSheet] = useState<{ item: Item | null } | null>(null);
-  const openItem = (item: Item | null) => setItemSheet({ item });
+  const { sheet: itemSheet, openSheet: openItem, closeSheet, finalFocus } = useItemSheet();
   const [history, setHistory] = useState(() => startHistory({ section: "home" }));
   const { section, questionId } = currentEntry(history);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -296,21 +294,9 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>{t("board.add")}</DropdownMenuLabel>
-            {addableModules(profile?.id).map((key) => (
-              <DropdownMenuItem key={key} onClick={() => board.current?.addModule(key)}>
-                {MODULE_TITLES[key]}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>{t("palette.actions")}</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => board.current?.reset()}>
-              <RotateCcw className="size-4" /> {t("board.reset")}
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
+          <DropdownMenuItem onClick={() => board.current?.reset()}>
+            <RotateCcw className="size-4" /> {t("board.reset")}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     ) : null;
@@ -366,7 +352,7 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
       />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} onRun={runCommand} />
       <Kiosk />
-      <ItemSheet item={itemSheet?.item ?? null} open={itemSheet !== null} onOpenChange={(open) => { if (!open) setItemSheet(null); }} />
+      <ItemSheet item={itemSheet?.item ?? null} open={itemSheet !== null} onOpenChange={(open) => { if (!open) closeSheet(); }} finalFocus={finalFocus} />
       <NoticeBridge boardRef={board} navigate={goFromNotice} section={section} profileId={profileId} activeSpaceIds={activeSpaceIds} />
       <NoticeHost dark={dark} position={position} titleBar />
     </TooltipProvider>

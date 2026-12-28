@@ -8,6 +8,7 @@ import { BookOpen, Briefcase, CalendarDays, ExternalLink, HardDrive, Infinity as
 import { LANDING_URL } from "../config.ts";
 import { resetAllViews } from "../board/view-layout.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
+import { ruleName } from "../lib/rule-names.ts";
 import { t } from "../i18n.ts";
 import { QuietHoursSettings } from "../notify/QuietHoursSettings.tsx";
 import { AssistantSettings } from "../assistant/AssistantSettings.tsx";
@@ -229,7 +230,7 @@ export function AboutView({ onChangeTrade }: { onChangeTrade: () => void }) {
             { icon: Briefcase, label: t("about.trade"), value: profile?.name ?? "—" },
             { icon: Layers, label: t("about.spaces"), value: spaces.map((s) => s.name).join(" · ") || "—" },
             { icon: BookOpen, label: t("about.vocabulary"), value: profile ? `${profile.vocabulary.project} · ${profile.vocabulary.item} · ${profile.vocabulary.event}` : "—" },
-            { icon: Scale, label: t("about.rules"), value: profile?.rule_ids.join(" · ") || "—" },
+            { icon: Scale, label: t("about.rules"), value: profile?.rule_ids.map(ruleName).join(" · ") || "—" },
           ]}
         >
           <div className="w-full space-y-4">

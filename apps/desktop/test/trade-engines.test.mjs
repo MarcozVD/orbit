@@ -109,8 +109,18 @@ test("profile packages publish known distinct modules and old layouts gain their
   const custom = { id: "own", params: { module: "detail" }, size: "S" };
   store.setItem(key, JSON.stringify({ version: 2, modules: [custom] }));
   const migrated = loadViewModules(store, ids[0], "today");
-  assert.deepEqual(migrated.map(({ params }) => params.module), ["detail", "judicial-terms", "case-file", "hearing-prep"]);
+  assert.deepEqual(migrated.map(({ params }) => params.module), ["detail", "judicial-terms", "case-file", "hearing-prep", "calculator"]);
   const removed = migrated.slice(0, 3);
   saveViewModules(store, ids[0], "today", removed);
   assert.deepEqual(loadViewModules(store, ids[0], "today"), removed);
+});
+
+test("the formula menu is limited to profiles with formulas, without removing saved modules", () => {
+  assert.ok(addableModules("profile:doctor").includes("tradecalc"));
+  for (const id of ["profile:lawyer", "profile:accountant", "profile:student", "profile:developer", null]) {
+    assert.ok(!addableModules(id).includes("tradecalc"));
+  }
+  const saved = [{ id: "tradecalc", params: { module: "tradecalc" }, size: "L" }];
+  const store = { getItem: () => JSON.stringify({ version: 3, modules: saved }) };
+  assert.deepEqual(loadViewModules(store, "profile:lawyer", "inbox"), saved);
 });

@@ -197,7 +197,7 @@ export function HomeView({ onGo, onOpenItem }: { onGo: (section: string) => void
                 greeting={brief.greeting}
                 context={brief.context}
                 aside={
-                  <Button variant="outline" size="sm" className="shrink-0" onClick={() => onOpenItem(null)}>
+                  <Button data-item-sheet-fallback variant="outline" size="sm" className="shrink-0" onClick={() => onOpenItem(null)}>
                     <Plus /> {t("action.create")}
                   </Button>
                 }

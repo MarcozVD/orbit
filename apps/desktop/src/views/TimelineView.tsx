@@ -7,7 +7,8 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Item } from "@orbit/shared";
 import { Button, cn } from "@orbit/ui";
-import { useBoard } from "../board/BoardContext.tsx";
+import { NewItemAction, useBoard } from "../board/BoardContext.tsx";
+import { t } from "../i18n.ts";
 import { EmptyBlock } from "../components/States.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { timelineBars, timelineStart, weekTicks } from "./table-timeline.ts";
@@ -54,7 +55,7 @@ export function TimelineView({ spaceId, projectId, onOpenItem }: { spaceId: stri
         </span>
       </div>
       {bars.length === 0 ? (
-        <EmptyBlock title="Nada con fecha en estas semanas" body="Lo que tenga fecha de inicio o de vencimiento aparece aquí como una barra en el tiempo." />
+        <EmptyBlock title={t("state.empty.timeline.title")} body={t("state.empty.timeline.body")} action={<NewItemAction defaults={{ spaceId, projectId }} />} />
       ) : (
         <div className="panel overflow-hidden p-0">
           <div className="grid grid-cols-[minmax(160px,240px)_minmax(0,1fr)] border-b border-border text-xs text-muted-foreground">

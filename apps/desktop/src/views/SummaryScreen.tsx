@@ -8,7 +8,8 @@ import { isoDay } from "../lib/dates.ts";
 import { isUndated } from "../lib/stage.ts";
 import { buildStats } from "../lib/summary.ts";
 import { DueModule, PlanModule } from "../board/modules.tsx";
-import { useBoard } from "../board/BoardContext.tsx";
+import { NewItemAction, useBoard } from "../board/BoardContext.tsx";
+import { EmptyBlock } from "../components/States.tsx";
 import { nudgeManual } from "../shell/nudge.ts";
 
 /** One figure of the strip: label above, number below; no box of its own (T50 Q26, less noise). */
@@ -101,6 +102,9 @@ function Undated() {
 export function SummaryScreen() {
   const { items, today } = useOrbit();
   const stats = useMemo(() => buildStats(items, today), [items, today]);
+  if (items.length === 0) {
+    return <EmptyBlock title={t("state.empty.today.title")} body={t("state.empty.today.body")} action={<NewItemAction />} />;
+  }
   return (
     <div className="flex flex-col gap-4">
       <div data-reveal className="panel grid grid-cols-2 divide-border overflow-hidden lg:grid-cols-4 lg:divide-x [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-border lg:[&>*:nth-child(-n+2)]:border-b-0">

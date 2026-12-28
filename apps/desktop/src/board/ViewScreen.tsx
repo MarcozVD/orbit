@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Item, Profile, Project, Space } from "@orbit/shared";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, GetStartedButton, Tabs, TabsList, TabsTrigger } from "@orbit/ui";
-import { ArrowDown, ArrowUp, MoreHorizontal, Trash2 } from "lucide-react";
-import { ItemSheet } from "../components/ItemSheet.tsx";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Tabs, TabsList, TabsTrigger } from "@orbit/ui";
+import { ArrowDown, ArrowUp, ChevronDown, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { ItemSheet, useItemSheet } from "../components/ItemSheet.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
 import { capitalize, pluralize } from "../lib/vocabulary.ts";
@@ -13,6 +13,7 @@ import { MODULE_TITLES, projectOf, spaceOf, type ModuleKey, type PanelParams, ty
 import {
   SIZE_HEIGHT,
   SIZE_LABEL,
+  addableModules,
   addViewModule,
   defaultViewModules,
   suggestedTab,
@@ -115,7 +116,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
   };
   const [modules, setModules] = useState<ViewModule[]>(() => loadViewModules(window.localStorage, profileId, section) ?? defaultViewModules(section, tradeProfile, projects));
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<{ open: boolean; defaults?: NewItemDefaults }>({ open: false });
+  const { sheet, openSheet, closeSheet, finalFocus } = useItemSheet();
   const scope = useMemo(() => {
     const projectId = projectOf(section) ?? undefined;
     const spaceId = spaceOf(section) ?? projects.find((p) => p.id === projectId)?.space_id ?? undefined;
@@ -150,17 +151,15 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
   );
 
   const openItem = useCallback((item: Item | null, defaults?: NewItemDefaults) => {
-    if (item) {
-      setSelectedId(item.id);
-      setModules((prev) => (prev.some((m) => m.params.module === "detail") ? prev : addViewModule(prev, { module: "detail" })));
-    } else {
-      setSheet({ open: true, defaults });
-    }
-  }, []);
+    if (item) setSelectedId(item.id);
+    openSheet(item, defaults);
+  }, [openSheet]);
+
+  const addModule = useCallback((module: ModuleKey) => setModules((prev) => addViewModule(prev, { module })), []);
 
   useEffect(() => {
     handleRef.current = {
-      addModule: (module) => setModules((prev) => addViewModule(prev, { module })),
+      addModule,
       reset: () => {
         if (profileId) resetViewModules(window.localStorage, profileId, section);
         setModules(defaultViewModules(section, tradeProfile, projects));
@@ -172,9 +171,10 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
     };
     // `tradeProfile` is rebuilt every render from `profile`; the handle only needs the current values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modules, handleRef, profileId, projects, section, tab, scope]);
+  }, [modules, handleRef, profileId, projects, section, tab, scope, addModule]);
 
-  const context = useMemo<BoardApi>(() => ({ selectedId, select: setSelectedId, openItem, openModule, focusQuestionId }), [selectedId, openItem, openModule, focusQuestionId]);
+  const sheetItemId = sheet?.item?.id ?? null;
+  const context = useMemo<BoardApi>(() => ({ selectedId, sheetItemId, select: setSelectedId, openItem, openModule, focusQuestionId }), [selectedId, sheetItemId, openItem, openModule, focusQuestionId]);
 
   const side = modulesInSlot(modules, "side");
   const bottom = modulesInSlot(modules, "bottom");
@@ -215,12 +215,12 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
   return (
     <BoardContext.Provider value={context}>
       <div className="orbit-scroll h-full px-6 pb-6 pt-5" data-testid="view-screen">
-        <div className="flex items-center gap-2 pb-4">
+        <div className="flex flex-wrap items-center gap-2 pb-4">
           {tabs.length > 1 ? (
-            <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
-              <TabsList aria-label="Subvistas">
+            <Tabs className="min-w-0 max-w-full" value={tab} onValueChange={(v) => setTab(v as TabId)}>
+              <TabsList aria-label="Subvistas" className="max-w-full flex-wrap" style={{ height: "auto" }}>
                 {tabs.map((x) => (
-                  <TabsTrigger key={x.id} value={x.id}>
+                  <TabsTrigger key={x.id} value={x.id} className="h-7">
                     {x.label}
                     {x.id === suggested ? <span className="ml-1 rounded-field border border-border px-1 text-[10px] font-normal text-muted-foreground">sugerida</span> : null}
                   </TabsTrigger>
@@ -228,12 +228,22 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
               </TabsList>
             </Tabs>
           ) : null}
-          <div className="ml-auto">
-            {tab === "agenda" || tab === "due" ? (
-              <GetStartedButton variant="accent" size="sm" onClick={() => openItem(null, { spaceId: scope.spaceId ?? null, projectId: scope.projectId ?? null })}>
-                {t("action.create")}
-              </GetStartedButton>
-            ) : null}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Button data-item-sheet-fallback variant="accent" size="sm" onClick={() => openItem(null, tab === "inbox" ? { status: "backlog" } : scope)}>
+              <Plus aria-hidden /> {t("action.create")}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+                {t("board.add")} <ChevronDown aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {addableModules(profileId).map((key) => (
+                  <DropdownMenuItem key={key} onClick={() => addModule(key)}>
+                    {MODULE_TITLES[key]}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
         {/* The side column only when there is room for it (T50): with the assistant panel open the view
@@ -250,7 +260,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate }: 
         </div>
         </div>
       </div>
-      <ItemSheet open={sheet.open} onOpenChange={(open) => setSheet((s) => ({ ...s, open }))} item={null} defaults={sheet.defaults} />
+      <ItemSheet open={sheet !== null} onOpenChange={(open) => { if (!open) closeSheet(); }} item={sheet?.item ?? null} defaults={sheet?.defaults} finalFocus={finalFocus} />
     </BoardContext.Provider>
   );
 }

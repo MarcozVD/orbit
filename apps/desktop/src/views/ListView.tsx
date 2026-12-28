@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Item } from "@orbit/shared";
-import { Badge, GetStartedButton } from "@orbit/ui";
+import { Badge } from "@orbit/ui";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { SpaceChips } from "../components/SpaceChips.tsx";
-import { useBoard } from "../board/BoardContext.tsx";
+import { NewItemAction, useBoard } from "../board/BoardContext.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { dueLabel } from "../lib/dates.ts";
 import { t, tDynamic } from "../i18n.ts";
@@ -36,14 +36,7 @@ export function ListView({ projectId, spaceId: initialSpace = null, onClearProje
 
   return (
     <div>
-      <ViewHeader
-        title={project ? project.name : t("list.title")}
-        actions={
-          <GetStartedButton variant="accent" size="sm" onClick={() => onOpenItem(null, { spaceId: spaceId ?? project?.space_id, projectId })}>
-            {t("action.create")}
-          </GetStartedButton>
-        }
-      />
+      <ViewHeader title={project ? project.name : t("list.title")} />
       {project ? (
         <button type="button" onClick={onClearProject} className="mb-4 cursor-pointer text-sm text-brand underline">
           {t("list.filter.all")}
@@ -51,7 +44,7 @@ export function ListView({ projectId, spaceId: initialSpace = null, onClearProje
       ) : null}
       <SpaceChips spaces={spaces} value={spaceId} onChange={setSpaceId} allLabel={t("list.filter.all")} />
       {rows.length === 0 ? (
-        <EmptyBlock title={t("state.empty.items.title")} body={t("state.empty.items.body")} />
+        <EmptyBlock title={t("state.empty.items.title")} body={t("state.empty.items.body")} action={<NewItemAction defaults={{ spaceId: spaceId ?? project?.space_id, projectId }} />} />
       ) : (
         <div className="overflow-x-auto rounded-card bg-surface">
           <table className="w-full min-w-[640px] text-left text-sm">
