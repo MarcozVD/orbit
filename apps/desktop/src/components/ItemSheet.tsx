@@ -8,7 +8,7 @@ import type { CreateItem } from "../api/types.ts";
 import type { NewItemDefaults } from "../board/BoardContext.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t, tDynamic } from "../i18n.ts";
-import { changedItemFields, TIMED, toLocalInput } from "./itemFields.ts";
+import { changedItemFields, editDraft, TIMED, toLocalInput, type Draft } from "./itemFields.ts";
 
 const KINDS: ItemKind[] = ["task", "event", "deadline", "note", "milestone", "reminder", "time_block"];
 const STATUSES: ItemStatus[] = ["backlog", "todo", "in_progress", "blocked", "done", "cancelled"];
@@ -57,18 +57,21 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
   const { spaces, projects, profile, createItem, updateItem, deleteItem, loadCalculation } = useOrbit();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const toast = useToast();
-  // Each mount is one edit session. Background refreshes must not replace the draft or its baseline.
-  const [initial] = useState(item);
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const [kind, setKind] = useState<ItemKind>(initial?.kind ?? "task");
-  const [status, setStatus] = useState<ItemStatus>(initial?.status ?? defaults?.status ?? "todo");
-  const [priority, setPriority] = useState<ItemPriority>(initial?.priority ?? "medium");
-  const [spaceId, setSpaceId] = useState(initial?.space_id ?? defaults?.spaceId ?? spaces[0]?.id ?? "");
-  const [projectId, setProjectId] = useState(initial?.project_id ?? defaults?.projectId ?? "");
-  const [due, setDue] = useState(initial?.due_date ?? "");
-  const [starts, setStarts] = useState(toLocalInput(initial?.starts_at ?? null));
-  const [ends, setEnds] = useState(toLocalInput(initial?.ends_at ?? null));
+  const current = {
+    title: item?.title ?? "",
+    description: item?.description ?? "",
+    kind: item?.kind ?? ("task" as ItemKind),
+    status: item?.status ?? defaults?.status ?? ("todo" as ItemStatus),
+    priority: item?.priority ?? ("medium" as ItemPriority),
+    space_id: item?.space_id ?? defaults?.spaceId ?? spaces[0]?.id ?? "",
+    project_id: item?.project_id ?? defaults?.projectId ?? "",
+    due_date: item?.due_date ?? "",
+    starts_at: toLocalInput(item?.starts_at ?? null),
+    ends_at: toLocalInput(item?.ends_at ?? null),
+  };
+  const [draft, setDraft] = useState<Draft<typeof current> | null>(null);
+  const edit = (changes: Partial<typeof current>) => setDraft(previous => editDraft(previous, current, changes));
+  const { title, description, kind, status, priority, space_id: spaceId, project_id: projectId, due_date: due, starts_at: starts, ends_at: ends } = draft?.values ?? current;
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [calc, setCalc] = useState<{ state: "idle" | "loading" | "error" | "none" } | { state: "ready"; value: Calculation }>({ state: "idle" });
@@ -107,13 +110,13 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
         starts_at: TIMED.includes(kind) ? fromLocalInput(starts) : null,
         ends_at: TIMED.includes(kind) ? fromLocalInput(ends) : null,
       };
-      if (initial) {
-        const patch = changedItemFields(initial, fields);
+      if (item) {
+        const patch = changedItemFields(draft?.initial ?? current, fields);
         if (!Object.keys(patch).length) {
           onDone();
           return;
         }
-        await updateItem(initial.id, patch);
+        await updateItem(item.id, patch);
         toast(t("toast.saved"));
         nudgeManual("edit");
       } else {
@@ -157,7 +160,7 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
   return (
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <Field label={t("item.title")}>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={problem ? true : undefined} autoFocus={!inline} />
+            <Input value={title} onChange={(e) => edit({ title: e.target.value })} aria-invalid={problem ? true : undefined} autoFocus={!inline} />
           </Field>
           {problem ? (
             <p role="alert" className="-mt-2 text-sm text-danger">
@@ -166,7 +169,7 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
           ) : null}
           <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @5xl:grid-cols-6">
             <Field label={t("item.kind")}>
-              <Select value={kind} onChange={(e) => setKind(e.target.value as ItemKind)}>
+              <Select value={kind} onChange={(e) => edit({ kind: e.target.value as ItemKind })}>
                 {KINDS.map((k) => (
                   <option key={k} value={k}>
                     {tDynamic("kind", k)}
@@ -175,7 +178,7 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
               </Select>
             </Field>
             <Field label={t("item.status")}>
-              <Select value={status} onChange={(e) => setStatus(e.target.value as ItemStatus)}>
+              <Select value={status} onChange={(e) => edit({ status: e.target.value as ItemStatus })}>
                 {STATUSES.map((s) => (
                   <option key={s} value={s}>
                     {tDynamic("status", s)}
@@ -186,10 +189,7 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
             <Field label={t("item.space")}>
               <Select
                 value={spaceId}
-                onChange={(e) => {
-                  setSpaceId(e.target.value);
-                  setProjectId("");
-                }}
+                onChange={(e) => edit({ space_id: e.target.value, project_id: "" })}
               >
                 {spaces.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -199,7 +199,7 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
               </Select>
             </Field>
             <Field label={vocab ? vocab.project.charAt(0).toUpperCase() + vocab.project.slice(1) : t("item.project")}>
-              <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <Select value={projectId} onChange={(e) => edit({ project_id: e.target.value })}>
                 <option value="">{t("item.none")}</option>
                 {spaceProjects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -209,7 +209,7 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
               </Select>
             </Field>
             <Field label={t("item.priority")}>
-              <Select value={priority} onChange={(e) => setPriority(e.target.value as ItemPriority)}>
+              <Select value={priority} onChange={(e) => edit({ priority: e.target.value as ItemPriority })}>
                 {PRIORITIES.map((p) => (
                   <option key={p} value={p}>
                     {tDynamic("priority", p)}
@@ -218,21 +218,21 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
               </Select>
             </Field>
             <Field label={t("item.due")}>
-              <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+              <Input type="date" value={due} onChange={(e) => edit({ due_date: e.target.value })} />
             </Field>
           </div>
           {TIMED.includes(kind) ? (
             <div className="grid grid-cols-2 gap-3">
               <Field label={t("item.starts")}>
-                <Input type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} />
+                <Input type="datetime-local" value={starts} onChange={(e) => edit({ starts_at: e.target.value })} />
               </Field>
               <Field label={t("item.ends")}>
-                <Input type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} />
+                <Input type="datetime-local" value={ends} onChange={(e) => edit({ ends_at: e.target.value })} />
               </Field>
             </div>
           ) : null}
           <Field label={t("item.description")}>
-            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Textarea value={description} onChange={(e) => edit({ description: e.target.value })} />
           </Field>
 
           {item?.due_date ? (
@@ -293,7 +293,7 @@ export function useItemSheet() {
     setSheet({ item, defaults });
   }, []);
   const finalFocus = useCallback(() => {
-    if (opener.current?.isConnected) return opener.current;
+    if (opener.current?.isConnected && opener.current.checkVisibility({ visibilityProperty: true })) return opener.current;
     return document.querySelector<HTMLElement>("[data-item-sheet-fallback]");
   }, []);
   return { sheet, openSheet, closeSheet: () => setSheet(null), finalFocus };

@@ -84,12 +84,12 @@ function QuestionCard({ question, onAnswered, focus }: { question: Question; onA
 }
 
 /** Adapter for any previously saved boards containing an Agents module. */
-export function AgentsModule({ questionId }: { questionId?: string } = {}) {
+export function AgentsModule({ questionId, active = true }: { questionId?: string; active?: boolean } = {}) {
   const { selectedId, openItem } = useBoard();
   const { profile } = useOrbit();
   if (!profile) return null;
   if (!usesDevelopmentAgents(profile.kind)) return <AgentChainView profile={profile} />;
-  return <AgentsView questionId={questionId} selectedId={selectedId} openItem={openItem} />;
+  return <AgentsView questionId={questionId} selectedId={selectedId} openItem={openItem} active={active} />;
 }
 
 type Scope = "feed" | "project" | "agent";
@@ -106,12 +106,13 @@ const EMPTY: Data = { items: [], projects: [], runs: [], questions: [] };
 const COLUMN_LIMIT = 5;
 
 export function AgentsView({
-  questionId, selectedId, openItem, page = false,
+  questionId, selectedId, openItem, page = false, active = true,
 }: {
   questionId?: string;
   selectedId?: string | null;
   openItem: (item: Item) => void;
   page?: boolean;
+  active?: boolean;
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [scope, setScope] = useState<Scope>("feed");
@@ -129,18 +130,21 @@ export function AgentsView({
     });
 
   const load = useCallback(async (silent: boolean, signal: AbortSignal) => {
-    if (!silent) setPhase({ kind: "loading" });
+    // Reopening must keep the question cards and their local drafts mounted.
+    if (!silent) setPhase(previous => previous.kind === "ready" ? previous : { kind: "loading" });
     try {
       const api = createClient(await resolveApiConfig());
+      if (signal.aborted) return;
       const [items, projects, runs, questions] = await Promise.all([api.listItems(), api.listProjects(), api.listRuns(), api.listQuestions()]);
       if (!signal.aborted) setPhase({ kind: "ready", data: { items: activityTasks(items, runs), projects, runs, questions } });
     } catch (e) {
       const offline = e instanceof Error && "status" in e && (e as { status: number }).status === 0;
-      if (!silent && !signal.aborted) setPhase({ kind: "error", offline });
+      if (!silent && !signal.aborted) setPhase(previous => previous.kind === "ready" ? previous : { kind: "error", offline });
     }
   }, []);
 
   useEffect(() => {
+    if (!active) return;
     const controller = new AbortController();
     const refresh = () => void load(true, controller.signal);
     void load(false, controller.signal);
@@ -151,7 +155,7 @@ export function AgentsView({
       window.clearInterval(timer);
       window.removeEventListener("orbit:refresh", refresh);
     };
-  }, [load]);
+  }, [active, load]);
 
   useEffect(() => {
     if (questionId) {

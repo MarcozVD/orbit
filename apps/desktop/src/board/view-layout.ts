@@ -19,6 +19,7 @@ export interface ViewModule {
   id: string;
   params: PanelParams;
   size: ModuleSize;
+  collapsed?: boolean;
 }
 
 interface Meta {
@@ -91,10 +92,9 @@ export function defaultViewModules(section: SectionKey, profile: { id: string; k
   switch (section) {
     case "today":
       return [
-        mod("agenda", "S"),
         ...(profile?.id === "profile:lawyer" ? [mod("calculator")] : []),
         ...tradeModules(profile?.id).map((key) => mod(key)),
-      ];
+      ].map(m => ({ ...m, collapsed: true }));
     case "calendar":
       return [mod("due")];
     default:
@@ -111,19 +111,22 @@ export function nextModuleId(module: ModuleKey, taken: string[]): string {
 
 /** Adds a module in its own slot with its preset size. */
 export function addViewModule(list: ViewModule[], params: PanelParams): ViewModule[] {
-  return [...list, { id: nextModuleId(params.module, list.map((m) => m.id)), params, size: MODULE_META[params.module].size }];
+  return [...list, { id: nextModuleId(params.module, list.map((m) => m.id)), params, size: MODULE_META[params.module].size, collapsed: false }];
 }
+
+export const toggleViewModule = (list: ViewModule[], id: string): ViewModule[] =>
+  list.map(m => m.id === id ? { ...m, collapsed: !m.collapsed } : m);
 
 export const removeViewModule = (list: ViewModule[], id: string): ViewModule[] => list.filter((m) => m.id !== id);
 
 export const resizeViewModule = (list: ViewModule[], id: string, size: ModuleSize): ViewModule[] => list.map((m) => (m.id === id ? { ...m, size } : m));
 
 /** Moves a module one place up or down among the ones of its slot. */
-export function moveViewModule(list: ViewModule[], id: string, dir: "up" | "down"): ViewModule[] {
+export function moveViewModule(list: ViewModule[], id: string, dir: "up" | "down", singleColumn = false): ViewModule[] {
   const target = list.find((m) => m.id === id);
   if (!target) return list;
   const slot = slotOf(target.params.module);
-  const same = list.filter((m) => slotOf(m.params.module) === slot);
+  const same = singleColumn ? list : list.filter((m) => slotOf(m.params.module) === slot);
   const at = same.findIndex((m) => m.id === id);
   const swapWith = same[dir === "up" ? at - 1 : at + 1];
   if (!swapWith) return list;
@@ -144,11 +147,25 @@ const isViewModule = (m: unknown): m is ViewModule => {
   if (!m || typeof m !== "object") return false;
   const r = m as Record<string, unknown>;
   const p = r.params as Record<string, unknown> | undefined;
-  return typeof r.id === "string" && (r.size === "S" || r.size === "M" || r.size === "L") && !!p && known(p.module);
+  return typeof r.id === "string" && (r.size === "S" || r.size === "M" || r.size === "L") && !!p && known(p.module)
+    && (r.collapsed === undefined || typeof r.collapsed === "boolean");
 };
 
+const LAYOUT_VERSION = 5;
+
 export function saveViewModules(store: KeyValueStore, profileId: string, section: SectionKey, list: ViewModule[]): void {
-  store.setItem(storageKey(profileId, section), JSON.stringify({ version: 4, modules: list }));
+  const key = storageKey(profileId, section);
+  const raw = store.getItem(key);
+  if (raw) {
+    try {
+      const saved = JSON.parse(raw);
+      if (saved?.version > LAYOUT_VERSION) return;
+      if (saved?.version === LAYOUT_VERSION && JSON.stringify(saved.modules) === JSON.stringify(list)) return;
+    } catch {
+      // Replace corrupt data only with a valid layout.
+    }
+  }
+  store.setItem(key, JSON.stringify({ version: LAYOUT_VERSION, modules: list }));
 }
 
 /** Boxes of the old free board → modules: theme modules are dropped (they are the tabs now), the rest keep their module and scope. */
@@ -179,12 +196,13 @@ function addNewTradeModules(list: ViewModule[], profileId: string, section: Sect
 
 function upgradeModules(list: ViewModule[], profileId: string, section: SectionKey, version?: unknown): ViewModule[] {
   const modules = withoutChat(list);
-  if (version === 4) return modules;
-  const upgraded = version === 3 ? modules : addNewTradeModules(modules, profileId, section);
-  if (section !== "today" || profileId !== "profile:lawyer" || upgraded.some((m) => m.params.module === "calculator")) {
-    return upgraded;
+  const revision = typeof version === "number" ? version : 0;
+  if (revision >= LAYOUT_VERSION || section !== "today") return modules;
+  let upgraded = revision >= 3 ? modules : addNewTradeModules(modules, profileId, section);
+  if (revision < 4 && profileId === "profile:lawyer" && !upgraded.some((m) => m.params.module === "calculator")) {
+    upgraded = addViewModule(upgraded, { module: "calculator" });
   }
-  return addViewModule(upgraded, { module: "calculator" });
+  return upgraded.map(m => ({ ...m, collapsed: true }));
 }
 
 /**

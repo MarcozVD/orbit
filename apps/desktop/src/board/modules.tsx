@@ -7,7 +7,7 @@ import type { Calculation, DeadlineUnit, Item } from "@orbit/shared";
 import { deadlineRequest } from "./deadlineRequest.ts";
 import { saveDeadline } from "./saveDeadline.ts";
 import { OrbitApiClient } from "../assistant/api.ts";
-import { AgendaList, Button, DayPlan, DeadlineCard, DeadlineExplanation, Input, Select, useToast, type PlanBlock } from "@orbit/ui";
+import { AgendaList, Button, DayPlan, DeadlineCard, DeadlineExplanation, DeadlineSummary, Input, Select, useToast, type PlanBlock } from "@orbit/ui";
 import { ApiError, createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
@@ -31,7 +31,7 @@ import type { PanelParams } from "./sections.ts";
 /** Block status back to the item status that stores it (see `blockStatus` in `lib/today.ts`). */
 const STATUS_FOR = { suggested: "backlog", accepted: "todo", dismissed: "cancelled" } as const;
 
-function useTodayModel(scope?: { spaceId?: string; projectId?: string }) {
+export function useTodayModel(scope?: { spaceId?: string; projectId?: string }) {
   const { items, projects, profile, today } = useOrbit();
   return useMemo(() => {
     const scoped = items.filter((i) => (!scope?.spaceId || i.space_id === scope.spaceId) && (!scope?.projectId || i.project_id === scope.projectId));
@@ -39,8 +39,9 @@ function useTodayModel(scope?: { spaceId?: string; projectId?: string }) {
   }, [items, projects, today, profile, scope?.spaceId, scope?.projectId]);
 }
 
-export function DueModule({ spaceId, projectId }: { spaceId?: string; projectId?: string }) {
+export function DueModule({ spaceId, projectId, compact = false }: { spaceId?: string; projectId?: string; compact?: boolean }) {
   const model = useTodayModel({ spaceId, projectId });
+  const [expanded, setExpanded] = useState(false);
   const { loadCalculation } = useOrbit();
   const { selectedId, openItem } = useBoard();
   const { items } = useOrbit();
@@ -49,20 +50,26 @@ export function DueModule({ spaceId, projectId }: { spaceId?: string; projectId?
   }
   return (
     <div className="flex flex-col gap-2">
-      {model.deadlines.map((d) => (
+      {(compact && !expanded ? model.deadlines.slice(0, 3) : model.deadlines).map((d) => (
         <DeadlineCard
           key={d.id}
+          compact={compact}
           deadline={{ ...d, calculation: undefined }}
           selected={selectedId === d.id}
           onSelect={() => openItem(items.find((i) => i.id === d.id) ?? null)}
           loadCalculation={loadCalculation}
         />
       ))}
+      {compact && model.deadlines.length > 3 && (
+        <Button variant="link" size="sm" className="self-start" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? t("board.showLess") : t("board.showMore").replace("{n}", String(model.deadlines.length - 3))}
+        </Button>
+      )}
     </div>
   );
 }
 
-export function PlanModule() {
+export function PlanModule({ compact = false }: { compact?: boolean }) {
   const model = useTodayModel();
   const { moveItem } = useOrbit();
   const toast = useToast();
@@ -72,6 +79,7 @@ export function PlanModule() {
   };
   return (
     <DayPlan
+      compact={compact}
       blocks={model.plan}
       onAccept={(id) => onChange(model.plan.map((b) => (b.id === id ? { ...b, status: "accepted" } : b)))}
       onMove={(id) => onChange(model.plan.map((b) => (b.id === id ? { ...b, status: "suggested" } : b)))}
@@ -85,24 +93,26 @@ function AgendaModule() {
   return <AgendaList events={model.agenda} />;
 }
 
-function DetailModule() {
+function DetailModule({ active }: { active: boolean }) {
   const { items } = useOrbit();
   const { selectedId, sheetItemId, select } = useBoard();
   const known = items.find((i) => i.id === selectedId) ?? null;
   // Items outside the profile's spaces (the agent team's tasks) are fetched on demand.
   const [fetched, setFetched] = useState<Item | null>(null);
   useEffect(() => {
-    setFetched(null);
+    if (!active) return;
+    // Keep the same form mounted while refreshing an external item after unfolding.
+    setFetched(previous => previous?.id === selectedId ? previous : null);
     if (!selectedId || known || sheetItemId === selectedId) return;
     let alive = true;
     resolveApiConfig()
-      .then((cfg) => createClient(cfg).getItem(selectedId))
-      .then((r) => alive && setFetched(r.item))
+      .then((cfg) => alive ? createClient(cfg).getItem(selectedId) : undefined)
+      .then((r) => alive && r && setFetched(r.item))
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [selectedId, known, sheetItemId]);
+  }, [selectedId, known, sheetItemId, active]);
   if (selectedId && selectedId === sheetItemId) return <p className="text-sm text-muted-foreground">{t("item.editing")}</p>;
   const item = known ?? (fetched?.id === selectedId ? fetched : null);
   if (!item) return <EmptyBlock title="Elige un elemento" body="Haz clic en una tarjeta, una fila o un evento y su ficha se abre aquí." />;
@@ -231,7 +241,7 @@ function CalculatorModule({ boardSpaceId }: { boardSpaceId?: string | null }) {
       ) : null}
       {state.kind === "ready" ? (
         <>
-          <DeadlineExplanation calc={state.calc} />
+          <DeadlineSummary calc={state.calc} labels={{ due: t("calculator.due"), counted: t("calculator.counted"), from: t("calculator.from") }} />
           <form onSubmit={save} className="flex flex-col gap-2 border-t border-border pt-3">
             <label className="flex flex-col gap-1 text-xs">
               <span className="label-mono">{t("calculator.title")}</span>
@@ -257,6 +267,12 @@ function CalculatorModule({ boardSpaceId }: { boardSpaceId?: string | null }) {
               </Button>
             )}
           </form>
+          <details>
+            <summary className="cursor-pointer rounded-control py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand">
+              {t("calculator.details")}
+            </summary>
+            <DeadlineExplanation calc={state.calc} detailsOnly />
+          </details>
         </>
       ) : null}
     </div>
@@ -264,7 +280,7 @@ function CalculatorModule({ boardSpaceId }: { boardSpaceId?: string | null }) {
 }
 
 /** One renderer for every module: dockview panels all use it and pick by `params.module`. */
-export function ModuleBody({ params, boardSpaceId }: { params: PanelParams; boardSpaceId?: string | null }) {
+export function ModuleBody({ params, boardSpaceId, active }: { params: PanelParams; boardSpaceId?: string | null; active: boolean }) {
   const { openItem, openModule, focusQuestionId } = useBoard();
   const [projectFilter, setProjectFilter] = useState<string | null>(params.projectId ?? null);
 
@@ -286,11 +302,11 @@ export function ModuleBody({ params, boardSpaceId }: { params: PanelParams; boar
     case "projects":
       return <ProjectsView onOpenProject={(projectId) => openModule("list", { projectId })} />;
     case "detail":
-      return <DetailModule />;
+      return <DetailModule active={active} />;
     case "calculator":
       return <CalculatorModule boardSpaceId={boardSpaceId} />;
     case "agents":
-      return <AgentsModule questionId={focusQuestionId} />;
+      return <AgentsModule questionId={focusQuestionId} active={active} />;
     case "entity":
       return <EntityModule projectId={params.projectId} />;
     case "semaphore":

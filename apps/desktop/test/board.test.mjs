@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CATALOG, MODULE_TITLES, isBoardSection, projectOf, spaceOf, viewingKeys } from "../src/board/sections.ts";
-import { ADDABLE, MODULE_META, SIZE_HEIGHT, addViewModule, defaultViewModules, legacyKey, loadViewModules, migrateLegacyBoxes, modulesInSlot, moveViewModule, nextModuleId, removeViewModule, resetAllViews, resetViewModules, resizeViewModule, saveViewModules, slotOf, storageKey, tabsFor, themeModules } from "../src/board/view-layout.ts";
+import { ADDABLE, MODULE_META, SIZE_HEIGHT, addViewModule, defaultViewModules, legacyKey, loadViewModules, migrateLegacyBoxes, modulesInSlot, moveViewModule, nextModuleId, removeViewModule, resetAllViews, resetViewModules, resizeViewModule, saveViewModules, slotOf, storageKey, tabsFor, themeModules, toggleViewModule } from "../src/board/view-layout.ts";
 
 const fakeStore = () => {
   const m = new Map();
@@ -29,7 +29,7 @@ test("every view has its tabs: one theme each, a space or project has board, lis
 });
 
 test("default modules: a few per view, never the theme itself", () => {
-  assert.deepEqual(mods(defaultViewModules("today")), ["agenda"]);
+  assert.deepEqual(mods(defaultViewModules("today")), []);
   assert.deepEqual(mods(defaultViewModules("calendar")), ["due"]);
   for (const section of ["inbox", "space:s", "project:p", "agents"]) {
     assert.deepEqual(mods(defaultViewModules(section)), []);
@@ -47,17 +47,17 @@ test("lawyer Hoy gains the calculator once, keeps Detail and respects later remo
   store.setItem(key, JSON.stringify({ version: 3, modules: [detail] }));
   const migrated = loadViewModules(store, id, "today");
   assert.deepEqual(mods(migrated), ["detail", "calculator"]);
-  assert.deepEqual(migrated[0], detail);
+  assert.deepEqual(migrated[0], { ...detail, collapsed: true });
   store.setItem(key, JSON.stringify({ version: 3, modules: migrated }));
   assert.deepEqual(loadViewModules(store, id, "today"), migrated);
   saveViewModules(store, id, "today", removeViewModule(migrated, "calculator"));
-  assert.deepEqual(loadViewModules(store, id, "today"), [detail]);
+  assert.deepEqual(loadViewModules(store, id, "today"), [migrated[0]]);
   resetViewModules(store, id, "today");
   assert.equal(loadViewModules(store, id, "today"), null);
   assert.ok(mods(defaultViewModules("today", { id, kind: "lawyer" })).includes("calculator"));
   for (const [profile, section] of [["profile:doctor", "today"], [id, "space:s"]]) {
     store.setItem(storageKey(profile, section), JSON.stringify({ version: 3, modules: [detail] }));
-    assert.deepEqual(loadViewModules(store, profile, section), [detail]);
+    assert.deepEqual(loadViewModules(store, profile, section), [{ ...detail, ...(section === "today" ? { collapsed: true } : {}) }]);
   }
 });
 
@@ -72,6 +72,42 @@ test("each module has a slot and a preset size; wide ones take the strip", () =>
   assert.equal(slotOf("semaphore"), "bottom", "T50 Q26: the semaphore goes under the plan of the day");
   assert.equal(ADDABLE.includes("chat"), false, "T50: the chat lives in the assistant panel only");
   assert.ok(ADDABLE.every((k) => CATALOG.includes(k) && MODULE_TITLES[k]));
+});
+
+test("Hoy starts folded and a new module opens, with independent state per view and profile", () => {
+  const store = fakeStore();
+  const profile = { id: "profile:lawyer", kind: "lawyer" };
+  const initial = defaultViewModules("today", profile);
+  assert.ok(initial.every(m => m.collapsed));
+  const opened = toggleViewModule(initial, "calculator");
+  assert.equal(opened.find(m => m.id === "calculator").collapsed, false);
+  assert.ok(initial.find(m => m.id === "calculator").collapsed);
+  const added = addViewModule(opened, { module: "detail" });
+  assert.equal(added.at(-1).collapsed, false);
+  saveViewModules(store, profile.id, "today", added);
+  assert.deepEqual(loadViewModules(store, profile.id, "today"), added);
+  assert.equal(loadViewModules(store, profile.id, "inbox"), null);
+  assert.equal(loadViewModules(store, "profile:student", "today"), null);
+  resetViewModules(store, profile.id, "today");
+  assert.equal(loadViewModules(store, profile.id, "today"), null);
+});
+
+test("migration folds saved Hoy once without restoring removed modules or changing order", () => {
+  const store = fakeStore();
+  const id = "profile:lawyer";
+  const key = storageKey(id, "today");
+  const modules = [{ id: "detail", params: { module: "detail" }, size: "S" }, { id: "agenda", params: { module: "agenda" }, size: "L" }];
+  store.setItem(key, JSON.stringify({ version: 4, modules }));
+  const migrated = loadViewModules(store, id, "today");
+  assert.deepEqual(migrated, modules.map(m => ({ ...m, collapsed: true })));
+  const opened = toggleViewModule(migrated, "detail");
+  saveViewModules(store, id, "today", opened);
+  assert.equal(JSON.parse(store.getItem(key)).version, 5);
+  assert.deepEqual(loadViewModules(store, id, "today"), opened);
+  store.setItem(key, JSON.stringify({ version: 6, modules: opened }));
+  assert.deepEqual(loadViewModules(store, id, "today"), opened);
+  saveViewModules(store, id, "today", opened);
+  assert.equal(JSON.parse(store.getItem(key)).version, 6);
 });
 
 test("adding places the module in its slot with its preset size, with a unique id", () => {
@@ -92,6 +128,7 @@ test("resize, move among the slot and remove", () => {
   assert.deepEqual(moveViewModule(list, "projects", "up").map((m) => m.id), ["projects", "due", "week"]);
   assert.deepEqual(moveViewModule(list, "due", "up").map((m) => m.id), ["due", "projects", "week"], "first stays first");
   assert.deepEqual(moveViewModule(list, "week", "down").map((m) => m.id), ["due", "projects", "week"], "only one in its slot");
+  assert.deepEqual(moveViewModule(list, "week", "up", true).map((m) => m.id), ["due", "week", "projects"]);
   assert.deepEqual(removeViewModule(list, "projects").map((m) => m.id), ["due", "week"]);
 });
 
