@@ -11,6 +11,7 @@ const toneByUrgency = { today: "danger", soon: "warn", later: "neutral" } as con
 
 export interface DeadlineCardProps {
   deadline: Deadline;
+  compact?: boolean;
   /** Marks the card as the shared selection. */
   selected?: boolean;
   onSelect?: () => void;
@@ -20,7 +21,7 @@ export interface DeadlineCardProps {
 
 type CalcState = { kind: "idle" } | { kind: "loading" } | { kind: "error" } | { kind: "ready"; calc: Calculation | null };
 
-export function DeadlineCard({ deadline, selected, onSelect, loadCalculation }: DeadlineCardProps) {
+export function DeadlineCard({ deadline, selected, onSelect, loadCalculation, compact = false }: DeadlineCardProps) {
   const [state, setState] = useState<CalcState>(
     deadline.calculation !== undefined ? { kind: "ready", calc: deadline.calculation } : { kind: "idle" },
   );
@@ -33,8 +34,8 @@ export function DeadlineCard({ deadline, selected, onSelect, loadCalculation }: 
     );
   };
   const card = (
-    <article className={`rounded-control border bg-surface-2 p-3 relief transition-colors ${selected ? "border-foreground/40" : "border-border"}`} data-deadline-card data-item-id={deadline.id} data-reveal onClick={onSelect}>
-      <div className="flex items-start justify-between gap-3">
+    <article className={`rounded-control border bg-surface-2 relief transition-colors ${compact ? "flex flex-wrap items-center gap-2 p-2" : "p-3"} ${selected ? "border-foreground/40" : "border-border"}`} data-deadline-card data-item-id={deadline.id} data-reveal onClick={onSelect}>
+      <div className={`flex items-start justify-between gap-3 ${compact ? "min-w-0 flex-1" : ""}`}>
         <div className="min-w-0">
           <h3 className="line-clamp-2 text-[13px] font-medium leading-snug">
             {/* The title is the keyboard way in (T50, Tab + Enter); the whole card stays clickable. */}
@@ -61,10 +62,10 @@ export function DeadlineCard({ deadline, selected, onSelect, loadCalculation }: 
         </Badge>
       </div>
       {deadline.norm ? <p className="mt-2 font-mono text-xs text-muted-foreground">{deadline.norm}</p> : null}
-      <div className="mt-2 flex items-center justify-between">
+      <div className={`flex items-center justify-between ${compact ? "" : "mt-2"}`}>
         <span />
         <Dialog onOpenChange={(open: boolean) => open && load()}>
-          <DialogTrigger render={<Button variant="soft" size="sm" />}>
+          <DialogTrigger render={<Button variant="soft" size="sm" onClick={event => event.stopPropagation()} />}>
             <Calculator /> Ver cálculo
           </DialogTrigger>
           <DialogContent>

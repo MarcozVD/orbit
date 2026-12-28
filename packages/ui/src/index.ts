@@ -37,7 +37,7 @@ export { ToastProvider, useToast, offerToast } from "./components/toast";
 export { GetStartedButton } from "./components/get-started-button";
 export { DayPlan } from "./today/DayPlan";
 export { DeadlineCard, type DeadlineCardProps } from "./today/DeadlineCard";
-export { DeadlineExplanation } from "./today/DeadlineExplanation";
+export { DeadlineExplanation, DeadlineSummary } from "./today/DeadlineExplanation";
 export { AgendaList } from "./today/AgendaList";
 export { AnimatedAIChat, type AnimatedAIChatProps, type ChatVoice, type VoiceButtonMode } from "./assistant/animated-ai-chat";
 export { AssistantTalkPanel, type AssistantTalkPanelProps } from "./assistant/AssistantTalkPanel";

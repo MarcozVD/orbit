@@ -8,8 +8,22 @@ const REASON: Record<ExclusionReason, string> = {
   judicial_recess: "Vacancia judicial",
 };
 
+export function DeadlineSummary({ calc, labels }: { calc: Calculation; labels: { due: string; counted: string; from: string } }) {
+  const { request, result } = calc;
+  const range = countedRange(result, request.unit);
+  return (
+    <section className="rounded-control bg-brand-soft p-3 text-brand">
+      <div className="label-mono mb-1 !text-brand">{labels.due}</div>
+      <div className="font-mono text-[15px] font-medium">{longDate(result.due_date)}</div>
+      <p className="mt-1 text-[13px]">
+        {range ? <>{labels.counted} ({result.counted_days.length}) · {range}</> : <>{labels.from} {longDate(request.start_date)}</>}
+      </p>
+    </section>
+  );
+}
+
 /** Cálculo explicado del vencimiento: norma, días contados y excluidos con su razón (L8.2). */
-export function DeadlineExplanation({ calc }: { calc: Calculation }) {
+export function DeadlineExplanation({ calc, detailsOnly = false }: { calc: Calculation; detailsOnly?: boolean }) {
   const { request, result } = calc;
   const range = countedRange(result, request.unit);
   return (
@@ -29,12 +43,12 @@ export function DeadlineExplanation({ calc }: { calc: Calculation }) {
         <p className="mt-1 font-mono text-[13px] text-muted-foreground">Desde: {longDate(request.start_date)}</p>
       </section>
 
-      <section>
+      {!detailsOnly && <section>
         <div className="label-mono mb-2">Días contados ({result.counted_days.length})</div>
         <p className="rounded-control bg-ok-soft px-3 py-2 font-mono text-[13px] text-ok">
           {range ?? `Desde ${longDate(request.start_date)} · Vence ${longDate(result.due_date)}`}
         </p>
-      </section>
+      </section>}
 
       <section>
         <div className="label-mono mb-2">Excepciones ({result.excluded_days.length})</div>
@@ -56,10 +70,10 @@ export function DeadlineExplanation({ calc }: { calc: Calculation }) {
         )}
       </section>
 
-      <section className="rounded-control bg-brand-soft p-3">
+      {!detailsOnly && <section className="rounded-control bg-brand-soft p-3">
         <div className="label-mono mb-1 !text-brand">Vence</div>
         <div className="font-mono text-[15px] font-medium text-brand">{longDate(result.due_date)}</div>
-      </section>
+      </section>}
     </div>
   );
 }
