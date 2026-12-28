@@ -3,7 +3,8 @@ import { ControlAgendaModule, PatientFollowupModule } from "./MedicalModules.tsx
 import { RequiredGradeModule, StudyBlocksModule, StudyLoadModule } from "./AcademicModules.tsx";
 import { CaseFileModule, HearingPrepModule, JudicialTermsModule } from "./JudicialModules.tsx";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import type { Calculation, DeadlineRequest, DeadlineUnit, Item } from "@orbit/shared";
+import type { Calculation, DeadlineUnit, Item } from "@orbit/shared";
+import { deadlineRequest } from "./deadlineRequest.ts";
 import { AgendaList, Button, DayPlan, DeadlineCard, DeadlineExplanation, Input, Select, useToast, type PlanBlock } from "@orbit/ui";
 import { ApiError, createClient } from "../api/client.ts";
 import { resolveApiConfig } from "../api/config.ts";
@@ -116,12 +117,11 @@ function CalculatorModule() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const n = Number(amount);
-    if (!start || !Number.isInteger(n) || n <= 0) {
-      setState({ kind: "error", message: "Revisa la fecha y la cantidad." });
+    const request = deadlineRequest(start, amount, unit, ruleId);
+    if (!request) {
+      setState({ kind: "error", message: ruleId ? "Revisa la fecha." : "Revisa la fecha y la cantidad." });
       return;
     }
-    const request: DeadlineRequest = { start_date: start, amount: n, unit, calendar: "co-judicial", rule_id: ruleId || null };
     setState({ kind: "busy" });
     try {
       const result = await createClient(await resolveApiConfig()).calculateDeadline(request);
@@ -140,11 +140,11 @@ function CalculatorModule() {
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="label-mono">Cantidad</span>
-          <Input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <Input inputMode="numeric" disabled={!!ruleId} value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="label-mono">Unidad</span>
-          <Select value={unit} onChange={(e) => setUnit(e.target.value as DeadlineUnit)}>
+          <Select disabled={!!ruleId} value={unit} onChange={(e) => setUnit(e.target.value as DeadlineUnit)}>
             {UNITS.map((u) => (
               <option key={u} value={u}>
                 {UNIT_LABEL[u]}
