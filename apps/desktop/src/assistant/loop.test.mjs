@@ -289,7 +289,12 @@ test("a computed deadline schedules the notice the model forgot, and the reply s
 
   const reminders = api.calls.createItem.filter((payload) => payload.kind === "reminder");
   assert.equal(reminders.length, 1, "the notice is really stored");
-  assert.equal(reminders[0].starts_at, "2026-12-14T09:00:00-05:00", "the day before at 09:00");
+  const localTime = "2026-12-14T09:00:00";
+  const zone = new Intl.DateTimeFormat("en-US", { timeZoneName: "longOffset" })
+    .formatToParts(new Date(localTime))
+    .find((part) => part.type === "timeZoneName").value;
+  const offset = zone === "GMT" ? "+00:00" : zone.slice(3);
+  assert.equal(reminders[0].starts_at, localTime + offset, "the day before at 09:00 local time");
   assert.equal(result.artifacts.reminderId, "item:1");
   assert.equal(result.steps.filter((step) => step.tool === "schedule_reminder").length, 1);
   assert.match(result.answer, /programé el aviso para el 14\/12/);

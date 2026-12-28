@@ -1,6 +1,6 @@
 import { Scale } from "lucide-react";
 import type { Calculation, ExclusionReason } from "@orbit/shared";
-import { longDate } from "./format";
+import { countedRange, groupExceptions, longDate } from "./format";
 
 const REASON: Record<ExclusionReason, string> = {
   weekend: "Fin de semana",
@@ -11,6 +11,7 @@ const REASON: Record<ExclusionReason, string> = {
 /** Cálculo explicado del vencimiento: norma, días contados y excluidos con su razón (L8.2). */
 export function DeadlineExplanation({ calc }: { calc: Calculation }) {
   const { request, result } = calc;
+  const range = countedRange(result, request.unit);
   return (
     <div className="flex flex-col gap-5">
       <section>
@@ -30,27 +31,24 @@ export function DeadlineExplanation({ calc }: { calc: Calculation }) {
 
       <section>
         <div className="label-mono mb-2">Días contados ({result.counted_days.length})</div>
-        <ol className="flex flex-col gap-1.5">
-          {result.counted_days.map((d, i) => (
-            <li key={d} className="flex items-center gap-3 rounded-control bg-ok-soft px-3 py-2 font-mono text-[13px]">
-              <span className="flex size-5 items-center justify-center rounded-control bg-ok text-[11px] text-background">{i + 1}</span>
-              <span className="text-ok">{longDate(d)}</span>
-            </li>
-          ))}
-        </ol>
+        <p className="rounded-control bg-ok-soft px-3 py-2 font-mono text-[13px] text-ok">
+          {range ?? `Desde ${longDate(request.start_date)} · Vence ${longDate(result.due_date)}`}
+        </p>
       </section>
 
       <section>
-        <div className="label-mono mb-2">Días excluidos ({result.excluded_days.length})</div>
+        <div className="label-mono mb-2">Excepciones ({result.excluded_days.length})</div>
         {result.excluded_days.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Ningún día excluido.</p>
+          <p className="text-sm text-muted-foreground">Sin excepciones.</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
-            {result.excluded_days.map((d) => (
+            {groupExceptions(result.excluded_days).map((d) => (
               <li key={d.date} className="rounded-control bg-muted px-3 py-2">
-                <div className="font-mono text-[13px]">{longDate(d.date)}</div>
+                <div className="font-mono text-[13px]">
+                  {d.date === d.end ? longDate(d.date) : `Del ${longDate(d.date)} al ${longDate(d.end)}`}
+                </div>
                 <div className="mt-0.5 text-[13px] text-muted-foreground">
-                  {REASON[d.reason]}: {d.label}
+                  {REASON[d.reason]}{d.reason !== "weekend" && `: ${d.label}`}
                 </div>
               </li>
             ))}
