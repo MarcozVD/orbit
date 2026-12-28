@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import type { Item, ItemStatus } from "@orbit/shared";
-import { GetStartedButton, cn, useToast } from "@orbit/ui";
+import { cn, useToast } from "@orbit/ui";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { ItemCard } from "../components/ItemCard.tsx";
 import { SpaceChips } from "../components/SpaceChips.tsx";
-import { useBoard } from "../board/BoardContext.tsx";
+import { NewItemAction, useBoard } from "../board/BoardContext.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { groupByColumn } from "../lib/board.ts";
 import { nudgeManual } from "../shell/nudge.ts";
@@ -26,7 +26,7 @@ function DraggableCard({ item, today, projectName, onOpen, selected }: { item: I
       {...attributes}
       {...listeners}
       onClick={onOpen}
-      // Tab reaches each card; Enter or Space opens it in Detalle (T50, keyboard).
+      // Tab reaches each card; Enter or Space opens its sheet.
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
@@ -104,20 +104,16 @@ export function KanbanView({ spaceId, projectId = null, onOpenItem }: Props) {
 
   return (
     <div className="flex min-h-0 flex-col">
-      <ViewHeader
-        title={space.name}
-        actions={
-          <GetStartedButton variant="accent" size="sm" onClick={() => onOpenItem(null, { spaceId: space.id })}>
-            {t("action.create")}
-          </GetStartedButton>
-        }
-      />
+      <ViewHeader title={space.name} />
       {spaceId === null ? <SpaceChips spaces={spaces} value={space.id} onChange={setSelected} /> : null}
+      {lanes.every((lane) => lane.items.length === 0) && (
+        <EmptyBlock title={t("state.empty.items.title")} body={t("state.empty.items.body")} action={<NewItemAction defaults={{ spaceId: space.id, projectId }} />} />
+      )}
       <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
         <div className="flex gap-3 overflow-x-auto pb-2">
           {lanes.map(({ column, items: laneItems }) => (
             <Lane key={column.id} status={column.status} title={column.title} count={laneItems.length}>
-              {laneItems.length === 0 ? <p className="rounded-control border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{t("board.empty")}</p> : null}
+              {laneItems.length === 0 ? <p className="rounded-control border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{t(dragging ? "board.drop" : "board.empty")}</p> : null}
               {visible(column.id, laneItems).map((item) => (
                 <DraggableCard
                   key={item.id}

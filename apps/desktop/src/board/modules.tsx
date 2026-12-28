@@ -14,6 +14,7 @@ import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { ItemForm } from "../components/ItemSheet.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { buildToday } from "../lib/today.ts";
+import { ruleName } from "../lib/rule-names.ts";
 import { maskNames } from "../lib/trade-modules.ts";
 import { t } from "../i18n.ts";
 import { CalendarView } from "../views/CalendarView.tsx";
@@ -23,7 +24,7 @@ import { ListView } from "../views/ListView.tsx";
 import { ProjectsView } from "../views/ProjectsView.tsx";
 import { AgentsModule } from "./AgentsModule.tsx";
 import { WorkflowsModule } from "../assistant/WorkflowsModule.tsx";
-import { useBoard } from "./BoardContext.tsx";
+import { NewItemAction, useBoard } from "./BoardContext.tsx";
 import { EntityModule, MatrixModule, SemaphoreModule, TradeCalcModule, WeekModule } from "./TradeModules.tsx";
 import type { PanelParams } from "./sections.ts";
 
@@ -43,7 +44,9 @@ export function DueModule({ spaceId, projectId }: { spaceId?: string; projectId?
   const { loadCalculation } = useOrbit();
   const { selectedId, openItem } = useBoard();
   const { items } = useOrbit();
-  if (model.deadlines.length === 0) return <EmptyBlock title="Nada vence pronto" body="Los vencimientos de los próximos días aparecen aquí con su cálculo." />;
+  if (model.deadlines.length === 0) {
+    return <EmptyBlock title={t("state.empty.due.title")} body={t("state.empty.due.body")} action={<NewItemAction defaults={{ spaceId, projectId }} />} />;
+  }
   return (
     <div className="flex flex-col gap-2">
       {model.deadlines.map((d) => (
@@ -84,13 +87,13 @@ function AgendaModule() {
 
 function DetailModule() {
   const { items } = useOrbit();
-  const { selectedId, select } = useBoard();
+  const { selectedId, sheetItemId, select } = useBoard();
   const known = items.find((i) => i.id === selectedId) ?? null;
   // Items outside the profile's spaces (the agent team's tasks) are fetched on demand.
   const [fetched, setFetched] = useState<Item | null>(null);
   useEffect(() => {
     setFetched(null);
-    if (!selectedId || known) return;
+    if (!selectedId || known || sheetItemId === selectedId) return;
     let alive = true;
     resolveApiConfig()
       .then((cfg) => createClient(cfg).getItem(selectedId))
@@ -99,7 +102,8 @@ function DetailModule() {
     return () => {
       alive = false;
     };
-  }, [selectedId, known]);
+  }, [selectedId, known, sheetItemId]);
+  if (selectedId && selectedId === sheetItemId) return <p className="text-sm text-muted-foreground">{t("item.editing")}</p>;
   const item = known ?? (fetched?.id === selectedId ? fetched : null);
   if (!item) return <EmptyBlock title="Elige un elemento" body="Haz clic en una tarjeta, una fila o un evento y su ficha se abre aquí." />;
   return <ItemForm key={item.id} item={item} inline onDone={() => select(null)} />;
@@ -209,7 +213,7 @@ function CalculatorModule({ boardSpaceId }: { boardSpaceId?: string | null }) {
             <option value="">Conteo simple</option>
             {(profile?.rule_ids ?? []).map((r) => (
               <option key={r} value={r}>
-                {r}
+                {ruleName(r)}
               </option>
             ))}
           </Select>

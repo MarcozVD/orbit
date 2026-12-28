@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Calculation, Item, ItemKind, ItemPriority, ItemStatus } from "@orbit/shared";
 import { Button, DeadlineExplanation, Input, Select, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Textarea, useToast } from "@orbit/ui";
 import { Calculator, Trash2 } from "lucide-react";
 import { ApiError } from "../api/client.ts";
 import { nudgeManual } from "../shell/nudge.ts";
 import type { CreateItem } from "../api/types.ts";
+import type { NewItemDefaults } from "../board/BoardContext.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t, tDynamic } from "../i18n.ts";
+import { changedItemFields, TIMED, toLocalInput } from "./itemFields.ts";
 
 const KINDS: ItemKind[] = ["task", "event", "deadline", "note", "milestone", "reminder", "time_block"];
 const STATUSES: ItemStatus[] = ["backlog", "todo", "in_progress", "blocked", "done", "cancelled"];
 const PRIORITIES: ItemPriority[] = ["low", "medium", "high", "urgent"];
-const TIMED: ItemKind[] = ["event", "time_block"];
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -21,9 +22,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     </label>
   );
 }
-
-/** `2026-12-10T09:00:00-05:00` → `2026-12-10T09:00` for `<input type="datetime-local">`. */
-const toLocalInput = (v: string | null) => (v ? v.slice(0, 16) : "");
 
 /** `<input type="datetime-local">` value → RFC 3339 with the machine's current offset. */
 function fromLocalInput(v: string): string | null {
@@ -41,7 +39,7 @@ export interface ItemFormProps {
   /** `null` creates a new item. */
   item: Item | null;
   /** Defaults for a new item. */
-  defaults?: { spaceId?: string | null; projectId?: string | null };
+  defaults?: NewItemDefaults;
   /** Called after a successful save, or on cancel. */
   onDone: () => void;
   /**
@@ -59,35 +57,21 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
   const { spaces, projects, profile, createItem, updateItem, deleteItem, loadCalculation } = useOrbit();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const toast = useToast();
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [kind, setKind] = useState<ItemKind>("task");
-  const [status, setStatus] = useState<ItemStatus>("todo");
-  const [priority, setPriority] = useState<ItemPriority>("medium");
-  const [spaceId, setSpaceId] = useState("");
-  const [projectId, setProjectId] = useState("");
-  const [due, setDue] = useState("");
-  const [starts, setStarts] = useState("");
-  const [ends, setEnds] = useState("");
+  // Each mount is one edit session. Background refreshes must not replace the draft or its baseline.
+  const [initial] = useState(item);
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [kind, setKind] = useState<ItemKind>(initial?.kind ?? "task");
+  const [status, setStatus] = useState<ItemStatus>(initial?.status ?? defaults?.status ?? "todo");
+  const [priority, setPriority] = useState<ItemPriority>(initial?.priority ?? "medium");
+  const [spaceId, setSpaceId] = useState(initial?.space_id ?? defaults?.spaceId ?? spaces[0]?.id ?? "");
+  const [projectId, setProjectId] = useState(initial?.project_id ?? defaults?.projectId ?? "");
+  const [due, setDue] = useState(initial?.due_date ?? "");
+  const [starts, setStarts] = useState(toLocalInput(initial?.starts_at ?? null));
+  const [ends, setEnds] = useState(toLocalInput(initial?.ends_at ?? null));
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [calc, setCalc] = useState<{ state: "idle" | "loading" | "error" | "none" } | { state: "ready"; value: Calculation }>({ state: "idle" });
-
-  // Reset the form when another item is shown or the server changed this one.
-  useEffect(() => {
-    setTitle(item?.title ?? "");
-    setDescription(item?.description ?? "");
-    setKind(item?.kind ?? "task");
-    setStatus(item?.status ?? "todo");
-    setPriority(item?.priority ?? "medium");
-    setSpaceId(item?.space_id ?? defaults?.spaceId ?? spaces[0]?.id ?? "");
-    setProjectId(item?.project_id ?? defaults?.projectId ?? "");
-    setDue(item?.due_date ?? "");
-    setStarts(toLocalInput(item?.starts_at ?? null));
-    setEnds(toLocalInput(item?.ends_at ?? null));
-    setProblem(null);
-    setCalc({ state: "idle" });
-  }, [item, defaults, spaces]);
 
   const spaceProjects = useMemo(() => projects.filter((p) => p.space_id === spaceId), [projects, spaceId]);
   const vocab = profile?.vocabulary;
@@ -123,8 +107,13 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
         starts_at: TIMED.includes(kind) ? fromLocalInput(starts) : null,
         ends_at: TIMED.includes(kind) ? fromLocalInput(ends) : null,
       };
-      if (item) {
-        await updateItem(item.id, fields);
+      if (initial) {
+        const patch = changedItemFields(initial, fields);
+        if (!Object.keys(patch).length) {
+          onDone();
+          return;
+        }
+        await updateItem(initial.id, patch);
         toast(t("toast.saved"));
         nudgeManual("edit");
       } else {
@@ -295,25 +284,41 @@ export function ItemForm({ item, defaults, onDone, inline = false }: ItemFormPro
   );
 }
 
+export function useItemSheet() {
+  const [sheet, setSheet] = useState<{ item: Item | null; defaults?: NewItemDefaults } | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const openSheet = useCallback((item: Item | null, defaults?: NewItemDefaults) => {
+    const active = document.activeElement;
+    opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    setSheet({ item, defaults });
+  }, []);
+  const finalFocus = useCallback(() => {
+    if (opener.current?.isConnected) return opener.current;
+    return document.querySelector<HTMLElement>("[data-item-sheet-fallback]");
+  }, []);
+  return { sheet, openSheet, closeSheet: () => setSheet(null), finalFocus };
+}
+
 export interface ItemSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   item: Item | null;
-  defaults?: { spaceId?: string | null; projectId?: string | null };
+  defaults?: NewItemDefaults;
+  finalFocus: () => HTMLElement | null;
 }
 
-/** Side sheet to create an item (editing happens in the Detail module). */
-export function ItemSheet({ open, onOpenChange, item, defaults }: ItemSheetProps) {
+/** Side sheet for creating or editing an item. */
+export function ItemSheet({ open, onOpenChange, item, defaults, finalFocus }: ItemSheetProps) {
   const { profile } = useOrbit();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-[min(480px,100vw)] sm:max-w-none">
+      <SheetContent finalFocus={finalFocus} className="w-[min(480px,100vw)] sm:max-w-none">
 <SheetHeader>
 <SheetTitle>{item ? t("item.edit") : t("item.new")}</SheetTitle>
 <SheetDescription>{profile?.vocabulary.item}</SheetDescription>
 </SheetHeader>
 <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        {open ? <ItemForm item={item} defaults={defaults} onDone={() => onOpenChange(false)} /> : null}
+        {open ? <ItemForm key={item?.id ?? "new"} item={item} defaults={defaults} onDone={() => onOpenChange(false)} /> : null}
       </div></SheetContent>
     </Sheet>
   );

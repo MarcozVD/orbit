@@ -1,4 +1,4 @@
-import { tradeCatalog } from "../lib/trade-catalog.ts";
+import { DEFAULT_FORMULA, tradeCatalog } from "../lib/trade-catalog.ts";
 import type { Project } from "@orbit/shared";
 import { MODULE_TITLES, type KeyValueStore, type ModuleKey, type PanelParams, type SectionKey, projectOf, spaceOf } from "./sections.ts";
 
@@ -60,7 +60,7 @@ export const MODULE_META: Record<ModuleKey, Meta> = {
 };
 
 /** What "Añadir módulo" offers: the extras. The theme of each view (kanban, calendar, inbox, agents…) is its tabs, not a module. */
-export const ADDABLE: ModuleKey[] = ["due", "plan", "agenda", "detail", "projects", "calculator", "workflows", "entity", "semaphore", "week", "matrix", "tradecalc"];
+export const ADDABLE: ModuleKey[] = ["due", "plan", "agenda", "detail", "projects", "calculator", "workflows", "entity", "semaphore", "week", "matrix"];
 
 /** The modules that are the theme of a view, so a saved legacy board does not duplicate them. */
 export function themeModules(section: SectionKey): ModuleKey[] {
@@ -80,7 +80,9 @@ function tradeModules(profileId: string | null | undefined): ModuleKey[] {
 }
 
 export function addableModules(profileId: string | null | undefined): ModuleKey[] {
-  return [...new Set([...ADDABLE, ...tradeModules(profileId)])];
+  const modules = new Set([...ADDABLE, ...tradeModules(profileId)]);
+  if (profileId && Object.hasOwn(DEFAULT_FORMULA, profileId)) modules.add("tradecalc");
+  return [...modules];
 }
 
 /** The modules a view starts with. Pure data. */
@@ -88,16 +90,15 @@ export function defaultViewModules(section: SectionKey, profile: { id: string; k
   void projects;
   switch (section) {
     case "today":
-      // T50 Q26: the Chat block left Hoy (the assistant lives in its panel); Detail takes its place.
-      return [mod("agenda", "S"), mod("detail"), ...tradeModules(profile?.id).map((key) => mod(key))];
-    case "inbox":
-      return [mod("detail")];
+      return [
+        mod("agenda", "S"),
+        ...(profile?.id === "profile:lawyer" ? [mod("calculator")] : []),
+        ...tradeModules(profile?.id).map((key) => mod(key)),
+      ];
     case "calendar":
       return [mod("due")];
-    case "agents":
-      return [mod("detail")];
     default:
-      return [mod("detail")];
+      return [];
   }
 }
 
@@ -147,7 +148,7 @@ const isViewModule = (m: unknown): m is ViewModule => {
 };
 
 export function saveViewModules(store: KeyValueStore, profileId: string, section: SectionKey, list: ViewModule[]): void {
-  store.setItem(storageKey(profileId, section), JSON.stringify({ version: 3, modules: list }));
+  store.setItem(storageKey(profileId, section), JSON.stringify({ version: 4, modules: list }));
 }
 
 /** Boxes of the old free board → modules: theme modules are dropped (they are the tabs now), the rest keep their module and scope. */
@@ -176,6 +177,16 @@ function addNewTradeModules(list: ViewModule[], profileId: string, section: Sect
     .reduce((modules, module) => addViewModule(modules, { module }), list);
 }
 
+function upgradeModules(list: ViewModule[], profileId: string, section: SectionKey, version?: unknown): ViewModule[] {
+  const modules = withoutChat(list);
+  if (version === 4) return modules;
+  const upgraded = version === 3 ? modules : addNewTradeModules(modules, profileId, section);
+  if (section !== "today" || profileId !== "profile:lawyer" || upgraded.some((m) => m.params.module === "calculator")) {
+    return upgraded;
+  }
+  return addViewModule(upgraded, { module: "calculator" });
+}
+
 /**
  * T50 Q26: the Chat block is gone (the assistant lives in its panel). A saved board that still had it
  * gets the Detail block in that place, unless it already has one.
@@ -196,15 +207,14 @@ export function loadViewModules(store: KeyValueStore, profileId: string, section
     if (raw) {
       const parsed = JSON.parse(raw) as { version?: unknown; modules?: unknown };
       if (Array.isArray(parsed.modules) && parsed.modules.every(isViewModule)) {
-        const list = withoutChat(parsed.modules);
-        return parsed.version === 3 ? list : addNewTradeModules(list, profileId, section);
+        return upgradeModules(parsed.modules, profileId, section, parsed.version);
       }
       return null;
     }
     const legacy = store.getItem(legacyKey(profileId, section));
     if (legacy) {
       const migrated = migrateLegacyBoxes(section, (JSON.parse(legacy) as { boxes?: unknown }).boxes);
-      if (migrated) return addNewTradeModules(withoutChat(migrated), profileId, section);
+      if (migrated) return upgradeModules(migrated, profileId, section);
     }
   } catch {
     // fall through to the defaults

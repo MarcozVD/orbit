@@ -6,6 +6,7 @@ import { EmptyBlock } from "../components/States.tsx";
 import tradeFormulas from "../data/trade-formulas.json";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { clockOf, dayOf } from "../lib/dates.ts";
+import { DEFAULT_FORMULA } from "../lib/trade-catalog.ts";
 import { runFormula, type Formula, type FormulaFile, type FormulaOutcome } from "../lib/formulas.ts";
 import {
   buildEntityCard,
@@ -382,9 +383,6 @@ export function MatrixModule() {
 // ── Calculadora de oficio ────────────────────────────────────────────────────
 
 const FORMULAS = (tradeFormulas as FormulaFile).formulas;
-
-/** The most useful formula first for each profile; everything else stays one click away. */
-const DEFAULT_FORMULA: Record<string, string> = { "profile:doctor": "weight-dose" };
 
 export function TradeCalcModule() {
   const { profile } = useOrbit();

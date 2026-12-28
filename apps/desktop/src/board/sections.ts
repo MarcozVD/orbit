@@ -1,3 +1,5 @@
+import { t } from "../i18n.ts";
+
 /** A module the person can put in a section's board (the "Añadir módulo" catalogue). */
 export type ModuleKey =
   | "due"
@@ -54,7 +56,7 @@ export const MODULE_TITLES: Record<ModuleKey, string> = {
   semaphore: "Semáforo",
   week: "Semana académica",
   matrix: "Matriz de obligaciones",
-  tradecalc: "Calculadora de oficio",
+  tradecalc: t("board.tradecalc"),
   workflows: "Flujos",
   "judicial-terms": "Radar de términos",
   "case-file": "Ficha de proceso",

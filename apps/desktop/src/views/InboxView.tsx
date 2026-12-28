@@ -1,5 +1,6 @@
 import type { Item } from "@orbit/shared";
-import { Button, GetStartedButton, useToast } from "@orbit/ui";
+import { Button, useToast } from "@orbit/ui";
+import { NewItemAction } from "../board/BoardContext.tsx";
 import { ListPlus } from "lucide-react";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { ItemCard } from "../components/ItemCard.tsx";
@@ -26,15 +27,7 @@ export function InboxView({ onOpenItem, compact = false }: { onOpenItem: (item: 
           <h3 className="text-sm font-semibold">{t("alerts.inbox")}</h3>
           <Button variant="ghost" size="sm" onClick={() => onOpenItem(null)}>{t("action.create")}</Button>
         </div>
-      ) : <ViewHeader
-        title={t("inbox.title")}
-        subtitle={t("inbox.subtitle")}
-        actions={
-          <GetStartedButton variant="accent" size="sm" onClick={() => onOpenItem(null)}>
-            {t("action.create")}
-          </GetStartedButton>
-        }
-      />}
+      ) : <ViewHeader title={t("inbox.title")} subtitle={t("inbox.subtitle")} />}
       {!compact && approvals > 0 ? (
         <section className="mb-5 max-w-3xl space-y-2" aria-label={t("alerts.approvals")}>
           <h3 className="text-[13px] font-medium">{t("alerts.approvals")}</h3>
@@ -43,7 +36,9 @@ export function InboxView({ onOpenItem, compact = false }: { onOpenItem: (item: 
         </section>
       ) : null}
       {pending.length === 0 ? (
-        compact ? <p className="text-xs text-muted-foreground">{t("inbox.empty.title")}</p> : <EmptyBlock title={t("inbox.empty.title")} body={t("inbox.empty.body")} />
+        compact ? <p className="text-xs text-muted-foreground">{t("inbox.empty.title")}</p> : (
+          <EmptyBlock title={t("inbox.empty.title")} body={t("inbox.empty.body")} action={<NewItemAction defaults={{ status: "backlog" }} />} />
+        )
       ) : (
         <ul className="flex max-w-3xl flex-col gap-3">
           {pending.map((i) => (

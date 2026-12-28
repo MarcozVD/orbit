@@ -205,20 +205,21 @@ const mods = (list) => list.map((m) => m.params.module);
 
 test("each trade brings its own modules to Hoy (D52)", () => {
   const view = (id, kind) => mods(defaultViewModules("today", { id, kind }));
-  assert.deepEqual(view("profile:accountant", "accountant"), ["agenda", "detail", "dian-calendar", "client-status"]);
-  assert.deepEqual(view("profile:doctor", "custom"), ["agenda", "detail", "control-agenda", "patient-followup"]);
-  assert.deepEqual(view("profile:student", "student"), ["agenda", "detail", "study-load", "study-blocks", "required-grade"]);
+  assert.deepEqual(view("profile:accountant", "accountant"), ["agenda", "dian-calendar", "client-status"]);
+  assert.deepEqual(view("profile:doctor", "custom"), ["agenda", "control-agenda", "patient-followup"]);
+  assert.deepEqual(view("profile:student", "student"), ["agenda", "study-load", "study-blocks", "required-grade"]);
   const lawyer = view("profile:lawyer", "lawyer");
-  assert.deepEqual(lawyer, ["agenda", "detail", "judicial-terms", "case-file", "hearing-prep"]);
-  assert.deepEqual(mods(defaultViewModules("today")), ["agenda", "detail"], "without a profile the common ones");
-  assert.deepEqual(view("profile:other", "custom"), ["agenda", "detail"]);
+  assert.deepEqual(lawyer, ["agenda", "calculator", "judicial-terms", "case-file", "hearing-prep"]);
+  assert.deepEqual(mods(defaultViewModules("today")), ["agenda"], "without a profile the common ones");
+  assert.deepEqual(view("profile:other", "custom"), ["agenda"]);
 });
 
-test("the five trade modules are addable, with a title and a slot", () => {
-  for (const m of ["entity", "semaphore", "week", "matrix", "tradecalc", "workflows"]) {
+test("common modules are addable, with a title and a slot", () => {
+  for (const m of ["entity", "semaphore", "week", "matrix", "workflows"]) {
     assert.ok(CATALOG.includes(m) && ADDABLE.includes(m), m);
     assert.ok(MODULE_TITLES[m], m);
   }
+  assert.equal(MODULE_TITLES.tradecalc, "Fórmulas de tu oficio");
   assert.equal(slotOf("matrix"), "bottom");
 });
 

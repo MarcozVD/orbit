@@ -28,14 +28,36 @@ test("every view has its tabs: one theme each, a space or project has board, lis
   assert.deepEqual(tabsFor("settings"), []);
 });
 
-// T50 Q26 (reverts T42 Q20): the Chat block left Hoy; Detail takes its place.
 test("default modules: a few per view, never the theme itself", () => {
-  assert.deepEqual(mods(defaultViewModules("today")), ["agenda", "detail"]);
+  assert.deepEqual(mods(defaultViewModules("today")), ["agenda"]);
   assert.deepEqual(mods(defaultViewModules("calendar")), ["due"]);
-  assert.deepEqual(mods(defaultViewModules("inbox")), ["detail"]);
-  assert.deepEqual(mods(defaultViewModules("space:s")), ["detail"]);
+  for (const section of ["inbox", "space:s", "project:p", "agents"]) {
+    assert.deepEqual(mods(defaultViewModules(section)), []);
+  }
   for (const section of ["today", "inbox", "calendar", "agents", "space:s", "project:p"]) {
     for (const m of defaultViewModules(section)) assert.equal(themeModules(section).includes(m.params.module), false, `${section}: ${m.id}`);
+  }
+});
+
+test("lawyer Hoy gains the calculator once, keeps Detail and respects later removal", () => {
+  const store = fakeStore();
+  const id = "profile:lawyer";
+  const detail = { id: "detail", size: "S", params: { module: "detail" } };
+  const key = storageKey(id, "today");
+  store.setItem(key, JSON.stringify({ version: 3, modules: [detail] }));
+  const migrated = loadViewModules(store, id, "today");
+  assert.deepEqual(mods(migrated), ["detail", "calculator"]);
+  assert.deepEqual(migrated[0], detail);
+  store.setItem(key, JSON.stringify({ version: 3, modules: migrated }));
+  assert.deepEqual(loadViewModules(store, id, "today"), migrated);
+  saveViewModules(store, id, "today", removeViewModule(migrated, "calculator"));
+  assert.deepEqual(loadViewModules(store, id, "today"), [detail]);
+  resetViewModules(store, id, "today");
+  assert.equal(loadViewModules(store, id, "today"), null);
+  assert.ok(mods(defaultViewModules("today", { id, kind: "lawyer" })).includes("calculator"));
+  for (const [profile, section] of [["profile:doctor", "today"], [id, "space:s"]]) {
+    store.setItem(storageKey(profile, section), JSON.stringify({ version: 3, modules: [detail] }));
+    assert.deepEqual(loadViewModules(store, profile, section), [detail]);
   }
 });
 

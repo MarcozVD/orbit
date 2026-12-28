@@ -1,15 +1,15 @@
 /**
  * Tabla (T50 Q28): the items of a space or project with their fields in columns, sortable by header
- * and filtered by words. Clicking a row opens it in Detalle, like every other view.
+ * and filtered by words. Clicking a row opens the item sheet.
  */
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import type { Item } from "@orbit/shared";
 import { Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn } from "@orbit/ui";
-import { useBoard } from "../board/BoardContext.tsx";
+import { NewItemAction, useBoard } from "../board/BoardContext.tsx";
 import { EmptyBlock } from "../components/States.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
-import { tDynamic } from "../i18n.ts";
+import { t, tDynamic } from "../i18n.ts";
 import { dueLabel } from "../lib/dates.ts";
 import { filterItems, sortItems, type SortDir, type SortKey } from "./table-timeline.ts";
 
@@ -43,7 +43,11 @@ export function TableView({ spaceId, projectId, onOpenItem }: { spaceId: string 
         <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filtrar por palabras…" className="pl-8" />
       </label>
       {rows.length === 0 ? (
-        <EmptyBlock title={query ? "Nada coincide" : "Aún no hay nada aquí"} body={query ? "Prueba con otras palabras." : "Crea el primer elemento y aparecerá en todas las vistas."} />
+        <EmptyBlock
+          title={t(query ? "state.empty.search.title" : "state.empty.items.title")}
+          body={t(query ? "state.empty.search.body" : "state.empty.items.body")}
+          action={query ? undefined : <NewItemAction defaults={{ spaceId, projectId }} />}
+        />
       ) : (
         <div className="panel overflow-hidden p-0">
           <Table>
