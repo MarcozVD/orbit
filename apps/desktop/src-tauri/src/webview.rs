@@ -4,6 +4,7 @@
 //! (voice) and clipboard reading; everything else is denied without a dialog.
 
 /// Origins that are the app itself (bundled build, and the Vite dev server in `pnpm demo`).
+#[cfg(any(windows, test))]
 const APP_ORIGINS: [&str; 5] = [
     "tauri://localhost",
     "http://tauri.localhost",
@@ -13,6 +14,7 @@ const APP_ORIGINS: [&str; 5] = [
 ];
 
 /// What the app may use without asking.
+#[cfg(any(windows, test))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wanted {
     Microphone,
@@ -21,6 +23,7 @@ pub enum Wanted {
 }
 
 /// True when `uri` is a page of the app (same scheme, host and port as one of [`APP_ORIGINS`]).
+#[cfg(any(windows, test))]
 pub fn is_app_origin(uri: &str) -> bool {
     APP_ORIGINS.iter().any(|origin| {
         uri.strip_prefix(origin).is_some_and(|rest| {
@@ -33,6 +36,7 @@ pub fn is_app_origin(uri: &str) -> bool {
 }
 
 /// Allow (true) or deny (false), never "ask": a prompt is exactly what T77 removes.
+#[cfg(any(windows, test))]
 pub fn allow(wanted: Wanted, uri: &str) -> bool {
     matches!(wanted, Wanted::Microphone | Wanted::ClipboardRead) && is_app_origin(uri)
 }
