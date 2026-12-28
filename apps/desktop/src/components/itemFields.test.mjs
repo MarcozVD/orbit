@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changedItemFields } from "./itemFields.ts";
+import { changedItemFields, editDraft } from "./itemFields.ts";
 
 const original = {
   title: "Audiencia", description: "Texto original", kind: "event", status: "todo",
@@ -26,4 +26,22 @@ test("explicit clears and changed fields survive the patch", () => {
 test("unchanged whitespace and hidden dates are left alone", () => {
   const task = { ...original, title: " Audiencia ", description: "  ", kind: "task" };
   assert.deepEqual(changedItemFields(task, { ...task, title: "Audiencia", description: null, starts_at: null, ends_at: null }), {});
+});
+
+test("task to event sends both entered times", () => {
+  const task = { ...original, kind: "task", starts_at: "", ends_at: "", project_id: "", due_date: "" };
+  const event = { kind: "event", starts_at: original.starts_at, ends_at: original.ends_at };
+  assert.deepEqual(changedItemFields(task, { ...task, project_id: null, due_date: null, ...event }), event);
+});
+
+test("a clean detail follows the server, an edited detail keeps its baseline until reverted", () => {
+  const refreshed = { ...original, description: "Externa" };
+  const draft = editDraft(null, original, { title: "Borrador" });
+  assert.equal(draft.initial, original);
+  assert.equal(draft.values.title, "Borrador");
+  const edited = editDraft(draft, refreshed, { priority: "high" });
+  assert.equal(edited.values.description, original.description);
+  assert.equal(edited.initial, original);
+  assert.equal(editDraft(edited, refreshed, { title: original.title, priority: original.priority }), null);
+  assert.equal(editDraft(null, refreshed, { description: "Mi nota" }).initial, refreshed);
 });
