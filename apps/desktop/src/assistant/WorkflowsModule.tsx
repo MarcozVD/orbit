@@ -276,9 +276,7 @@ export function WorkflowsModule({ page = false }: { page?: boolean } = {}) {
               <DialogTitle>{t(editor.workflow ? "workflows.edit" : "workflows.new")}</DialogTitle>
               <DialogDescription>{t("workflows.editorHelp")}</DialogDescription>
             </DialogHeader>
-            <div className="orbit-scroll -mx-1 min-h-0 flex-1 px-1">
-              <WorkflowEditor initial={editor.workflow ?? editor.draft} onSave={save} onCancel={() => setEditor(null)} />
-            </div>
+            <WorkflowEditor initial={editor.workflow ?? editor.draft} onSave={save} onCancel={() => setEditor(null)} />
           </DialogContent>
         )}
       </Dialog>
