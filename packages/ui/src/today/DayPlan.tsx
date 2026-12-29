@@ -5,14 +5,13 @@ import { cn } from "../lib/utils";
 import type { PlanBlock } from "../types";
 
 export interface DayPlanProps {
-  compact?: boolean;
   blocks: PlanBlock[];
   onAccept: (id: string) => void;
   onMove: (id: string) => void;
   onDismiss: (id: string) => void;
 }
 
-export function DayPlan({ blocks, onAccept, onMove, onDismiss, compact = false }: DayPlanProps) {
+export function DayPlan({ blocks, onAccept, onMove, onDismiss }: DayPlanProps) {
   const visible = blocks.filter((b) => b.status !== "dismissed");
   if (visible.length === 0) {
     return <p className="rounded-card bg-surface p-5 text-sm text-muted-foreground">No hay bloques sugeridos. Tu día está libre de vencimientos cercanos.</p>;
@@ -22,7 +21,7 @@ export function DayPlan({ blocks, onAccept, onMove, onDismiss, compact = false }
       {visible.map((b) => (
         <li
           key={b.id}
-          className={cn("rounded-card border border-border bg-surface", compact ? "flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5" : "p-2.5", b.status === "accepted" && "ring-1 ring-ok/40")}
+          className={cn("rounded-card border border-border bg-surface p-2.5", b.status === "accepted" && "ring-1 ring-ok/40")}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[13px] font-medium">
@@ -30,10 +29,10 @@ export function DayPlan({ blocks, onAccept, onMove, onDismiss, compact = false }
             </span>
             {b.status === "accepted" ? <Badge variant="ok">Aceptado</Badge> : <Badge variant="accent">Sugerido</Badge>}
           </div>
-          <p className={cn("font-medium", compact ? "min-w-0 flex-1 break-words text-sm" : "mt-1.5 text-[15px]")}>{b.title}</p>
-          {b.context && <p className={cn("text-sm text-muted-foreground", compact && "w-full")}>{b.context}</p>}
+          <p className="mt-1.5 text-[15px] font-medium">{b.title}</p>
+          <p className="text-sm text-muted-foreground">{b.context}</p>
           {b.status === "suggested" && (
-            <div className={cn("flex flex-wrap gap-2", !compact && "mt-3")}>
+            <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" onClick={() => onAccept(b.id)}>
                 <Check /> Aceptar
               </Button>

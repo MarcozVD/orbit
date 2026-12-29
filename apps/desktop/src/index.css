@@ -144,3 +144,28 @@ a {
 :focus:not(:focus-visible) {
   outline: none;
 }
+
+[data-calendar-side] {
+  display: flex;
+  flex-direction: column;
+}
+[data-calendar-side] > :first-child {
+  flex-shrink: 0;
+}
+[data-calendar-side] > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+[data-calendar-side] > :last-child > .grid {
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+[data-calendar-side] .orbit-scroll {
+  min-height: 0;
+  scrollbar-gutter: auto;
+}
+[data-calendar-side] [aria-label="Contenido"], [data-calendar-side] [data-box] {
+  flex-shrink: 0;
+}

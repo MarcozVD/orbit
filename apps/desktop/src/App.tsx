@@ -231,10 +231,10 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
     ];
     if (isBoard) {
       list.push({ id: "reset", title: t("palette.reset"), group: t("palette.actions"), keywords: ["tablero"] });
-      for (const key of addableModules(profile?.id)) list.push({ id: `add:${key}`, title: `${t("palette.addModule")}: ${MODULE_TITLES[key]}`, group: t("palette.actions") });
+      for (const key of addableModules(profile?.id, section)) list.push({ id: `add:${key}`, title: `${t("palette.addModule")}: ${MODULE_TITLES[key]}`, group: t("palette.actions") });
     }
     return list;
-  }, [spaces, projects, isBoard, profile?.id]);
+  }, [spaces, projects, isBoard, profile?.id, section]);
 
   const runCommand = (id: string) => {
     if (id === "theme") onSetDark(!dark);

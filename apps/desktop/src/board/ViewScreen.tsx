@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Item, Profile, Project, Space } from "@orbit/shared";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Tabs, TabsList, TabsTrigger } from "@orbit/ui";
 import { ArrowDown, ArrowUp, ChevronDown, MoreHorizontal, Plus, Trash2 } from "lucide-react";
-import { buildToday } from "../lib/today.ts";
-import { judicialTerms, scheduledEvents, upcomingStudyBlocks } from "../lib/trade-engines.ts";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
 import { capitalize, pluralize } from "../lib/vocabulary.ts";
@@ -27,7 +25,6 @@ import {
   saveViewModules,
   slotOf,
   tabsFor,
-  toggleViewModule,
   type ModuleSize,
   type TabId,
   type ViewModule,
@@ -106,7 +103,7 @@ function ModuleMenu({ title, size, canUp, canDown, onSize, onMove, onRemove }: {
  * The modules are saved per profile and view; an old free-board layout is converted the first time.
  */
 export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate, openSheet, sheetItemId }: { section: SectionKey; handleRef: { current: ViewHandle | null }; focusQuestionId?: string; onNavigate: (section: string) => void; openSheet: BoardApi["openItem"]; sheetItemId: string | null }) {
-  const { profile, spaces, projects, items, today } = useOrbit();
+  const { profile, spaces, projects } = useOrbit();
   const profileId = profile?.id ?? "";
   const tradeProfile = profile ? { id: profile.id, kind: profile.kind } : null;
   const tabs = useMemo(() => tabsFor(section), [section]);
@@ -118,20 +115,19 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate, op
   };
   const [modules, setModules] = useState<ViewModule[]>(() => loadViewModules(window.localStorage, profileId, section) ?? defaultViewModules(section, tradeProfile, projects));
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const pendingModule = useRef<string | null>(null);
   const scope = useMemo(() => {
     const projectId = projectOf(section) ?? undefined;
     const spaceId = spaceOf(section) ?? projects.find((p) => p.id === projectId)?.space_id ?? undefined;
     return { ...(spaceId ? { spaceId } : {}), ...(projectId ? { projectId } : {}) };
   }, [section, projects]);
 
+  const saved = useRef(false);
   useEffect(() => {
-    if (profileId) saveViewModules(window.localStorage, profileId, section, modules);
-    if (pendingModule.current) {
-      const id = pendingModule.current;
-      pendingModule.current = null;
-      document.querySelector<HTMLElement>(`[data-box="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "start" });
+    if (!saved.current) {
+      saved.current = true; // the first render only read what was there
+      return;
     }
+    if (profileId) saveViewModules(window.localStorage, profileId, section, modules);
   }, [modules, profileId, section]);
 
   const titleOf = useCallback((p: PanelParams) => titleFor(p, spaces, projects, profile), [spaces, projects, profile]);
@@ -140,12 +136,16 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate, op
     (module: ModuleKey, params?: Partial<PanelParams>) => {
       // A project chosen in "Avance" opens that project's own view.
       if ((module === "list" || module === "kanban") && params?.projectId) return onNavigate(`project:${params.projectId}`);
-      const existing = modules.find((m) => m.params.module === module);
-      const next = existing ? (existing.collapsed ? toggleViewModule(modules, existing.id) : [...modules]) : addViewModule(modules, { module, ...params });
-      pendingModule.current = existing?.id ?? next[next.length - 1].id;
-      setModules(next);
+      setModules((prev) => {
+        const existing = prev.find((m) => m.params.module === module);
+        if (existing) {
+          window.setTimeout(() => document.querySelector(`[data-box="${existing.id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 0);
+          return prev;
+        }
+        return addViewModule(prev, { module, ...params });
+      });
     },
-    [onNavigate, modules],
+    [onNavigate],
   );
 
   const openItem = useCallback((item: Item | null, defaults?: NewItemDefaults) => {
@@ -153,11 +153,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate, op
     openSheet(item, defaults);
   }, [openSheet]);
 
-  const addModule = useCallback((module: ModuleKey) => {
-    const next = addViewModule(modules, { module });
-    pendingModule.current = next[next.length - 1].id;
-    setModules(next);
-  }, [modules]);
+  const addModule = useCallback((module: ModuleKey) => setModules((prev) => addViewModule(prev, { module })), []);
 
   useEffect(() => {
     handleRef.current = {
@@ -177,52 +173,32 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate, op
 
   const context = useMemo<BoardApi>(() => ({ selectedId, sheetItemId, select: setSelectedId, openItem, openModule, focusQuestionId }), [selectedId, sheetItemId, openItem, openModule, focusQuestionId]);
 
-  const side = section === "today" ? modules : modulesInSlot(modules, "side");
+  const side = modulesInSlot(modules, "side");
   const bottom = modulesInSlot(modules, "bottom");
+  const calendar = useRef<HTMLDivElement>(null);
+  const [wideCalendar, setWideCalendar] = useState(false);
+  const calendarSide = wideCalendar && side.length > 0;
+  useEffect(() => {
+    if (!calendar.current) return;
+    const observer = new ResizeObserver(([entry]) => setWideCalendar(entry.contentRect.width >= 920));
+    observer.observe(calendar.current);
+    return () => observer.disconnect();
+  }, [section]);
   const update = (fn: (m: ViewModule[]) => ViewModule[]) => setModules((prev) => fn(prev));
-  const counts = useMemo(() => {
-    const model = buildToday(items, projects, today);
-    return {
-      due: model.deadlines.length,
-      agenda: model.agenda.length,
-      plan: model.plan.filter(b => b.status !== "dismissed").length,
-      inbox: items.filter(i => i.status === "backlog" && i.kind !== "time_block").length,
-      projects: projects.length,
-      "judicial-terms": judicialTerms(items, today).length,
-      "case-file": projects.filter(p => p.space_id === "space:procesos").length,
-      "hearing-prep": scheduledEvents(items, today, "space:audiencias").length,
-      "study-blocks": upcomingStudyBlocks(items, Date.now()).length,
-      "client-status": projects.filter(p => p.space_id === "space:clientes").length,
-      "control-agenda": scheduledEvents(items, today, "space:agenda-medica").length,
-      "patient-followup": projects.filter(p => p.space_id === "space:pacientes").length,
-    } as Partial<Record<ModuleKey, number>>;
-  }, [items, projects, today]);
 
   const renderModule = (m: ViewModule) => {
     const title = titleOf(m.params);
-    const group = section === "today" || slotOf(m.params.module) === "side" ? side : bottom;
+    const group = slotOf(m.params.module) === "side" ? side : bottom;
+    const fill = calendarSide && group === side;
     const at = group.findIndex((x) => x.id === m.id);
-    const count = m.params.spaceId || m.params.projectId ? undefined : counts[m.params.module];
-    const bounded = ["agents", "workflows", "inbox", "projects", "list", "kanban", "calendar"].includes(m.params.module);
-    const bodyId = `module-${m.id}`;
     return (
-      <section key={m.id} data-box={m.id} aria-label={title} data-reveal className="panel min-w-0">
-        <header className="flex items-center pr-1">
-          <h2 className="min-w-0 flex-1">
-            <button type="button" aria-expanded={!m.collapsed} aria-controls={bodyId}
-              onClick={() => update(p => toggleViewModule(p, m.id))}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-control px-3 py-2.5 text-left text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-brand">
-              <span className="min-w-0 flex-1">{title}</span>
-              {count !== undefined && <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>}
-              <span className="text-xs font-normal text-muted-foreground">{t(m.collapsed ? "board.open" : "board.close")}</span>
-              <ChevronDown aria-hidden className={`size-4 shrink-0 ${m.collapsed ? "" : "rotate-180"}`} />
-            </button>
-          </h2>
-          <ModuleMenu title={title} size={bounded ? m.size : undefined} canUp={at > 0} canDown={at < group.length - 1} onSize={(s) => update((p) => resizeViewModule(p, m.id, s))} onMove={(d) => update((p) => moveViewModule(p, m.id, d, section === "today"))} onRemove={() => update((p) => removeViewModule(p, m.id))} />
+      <section key={m.id} data-box={m.id} aria-label={title} data-reveal className="flex flex-col overflow-hidden border-t border-border" style={fill ? { flex: "1 0 220px" } : { height: SIZE_HEIGHT[m.size] }}>
+        <header className="flex h-11 shrink-0 items-center justify-between gap-2">
+          <h2 className="min-w-0 truncate text-sm font-semibold">{title}</h2>
+          <ModuleMenu title={title} size={fill ? undefined : m.size} canUp={at > 0} canDown={at < group.length - 1} onSize={(s) => update((p) => resizeViewModule(p, m.id, s))} onMove={(d) => update((p) => moveViewModule(p, m.id, d))} onRemove={() => update((p) => removeViewModule(p, m.id))} />
         </header>
-        <div id={bodyId} hidden={m.collapsed} className={bounded ? "orbit-panel orbit-scroll min-h-0 flex-1 p-3 @container" : "orbit-panel min-w-0 p-3 @container"}
-          style={bounded ? { maxHeight: SIZE_HEIGHT[m.size] } : undefined} data-module={m.params.module}>
-          <ModuleBody params={m.params} boardSpaceId={spaceOf(section)} active={!m.collapsed} />
+        <div className="orbit-panel orbit-scroll min-h-0 flex-1 p-3 @container" data-module={m.params.module}>
+          <ModuleBody params={m.params} boardSpaceId={spaceOf(section)} />
         </div>
       </section>
     );
@@ -245,7 +221,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate, op
 
   return (
     <BoardContext.Provider value={context}>
-      <div className="orbit-scroll h-full px-6 pb-6 pt-5" data-testid="view-screen">
+      <div className="orbit-scroll h-full px-6 pb-6 pt-5" data-testid="view-screen" ref={section === "calendar" ? calendar : undefined} data-calendar-side={calendarSide ? "" : undefined}>
         <div className="flex flex-wrap items-center gap-2 pb-4">
           {tabs.length > 1 ? (
             <Tabs className="min-w-0 max-w-full" value={tab} onValueChange={(v) => setTab(v as TabId)}>
@@ -268,7 +244,7 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate, op
                 {t("board.add")} <ChevronDown aria-hidden />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {addableModules(profileId).map((key) => (
+                {addableModules(profileId, section).map((key) => (
                   <DropdownMenuItem key={key} onClick={() => addModule(key)}>
                     {MODULE_TITLES[key]}
                   </DropdownMenuItem>
@@ -280,14 +256,14 @@ export function ViewScreen({ section, handleRef, focusQuestionId, onNavigate, op
         {/* The side column only when there is room for it (T50): with the assistant panel open the view
             narrows, so Detail and the other side blocks go under the main content, full width. */}
         <div className="@container">
-        <div className={`grid items-start gap-3 ${side.length === 0 ? "" : section === "today" ? "@min-[860px]:grid-cols-[minmax(0,1fr)_390px]" : "@min-[1100px]:grid-cols-[minmax(0,1fr)_360px]"}`}>
-          <div className="flex min-w-0 flex-col gap-4">
+        <div className={`grid items-start gap-4 ${side.length > 0 ? "@min-[1100px]:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
+          <div className={`flex min-w-0 flex-col gap-4 ${calendarSide ? "orbit-scroll" : ""}`}>
             <section className="min-h-[260px]" aria-label="Contenido" data-reveal>
               {main}
             </section>
-            {section !== "today" && bottom.map(renderModule)}
+            {bottom.map(renderModule)}
           </div>
-          {side.length > 0 ? <aside className="flex min-w-0 flex-col gap-2">{side.map(renderModule)}</aside> : null}
+          {side.length > 0 ? <aside className={`flex min-w-0 flex-col gap-4 ${calendarSide ? "orbit-scroll" : ""}`}>{side.map(renderModule)}</aside> : null}
         </div>
         </div>
       </div>
