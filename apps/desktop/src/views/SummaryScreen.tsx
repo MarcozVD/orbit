@@ -1,31 +1,14 @@
-import { useMemo, type ComponentType } from "react";
-import { CalendarClock, CalendarPlus, CheckCircle2, ListChecks, Timer } from "lucide-react";
+import { CalendarPlus } from "lucide-react";
 import type { Item } from "@orbit/shared";
 import { Button, useToast } from "@orbit/ui";
 import { useOrbit } from "../data/OrbitProvider.tsx";
 import { t } from "../i18n.ts";
 import { isoDay } from "../lib/dates.ts";
 import { isUndated } from "../lib/stage.ts";
-import { buildStats } from "../lib/summary.ts";
 import { DueModule, PlanModule } from "../board/modules.tsx";
 import { NewItemAction, useBoard } from "../board/BoardContext.tsx";
 import { EmptyBlock } from "../components/States.tsx";
 import { nudgeManual } from "../shell/nudge.ts";
-
-/** One figure of the strip: label above, number below; no box of its own (T50 Q26, less noise). */
-function StatCell({ label, value, icon: Icon }: { label: string; value: number; icon: ComponentType<{ className?: string; strokeWidth?: number }> }) {
-  return (
-    <div className="flex min-w-0 items-center gap-3 px-4 py-3">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-control border border-border bg-surface-2 text-muted-foreground relief" aria-hidden>
-        <Icon className="size-4" strokeWidth={1.5} />
-      </span>
-      <div className="min-w-0">
-        <p className="truncate text-xs text-muted-foreground">{label}</p>
-        <p className="text-[20px] font-semibold leading-tight tracking-tight tabular-nums">{value}</p>
-      </div>
-    </div>
-  );
-}
 
 function Panel({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
@@ -98,21 +81,13 @@ function Undated() {
   );
 }
 
-/** The summary of the day: a strip of four figures, then the plan, what is due soon and what has no date. */
 export function SummaryScreen() {
-  const { items, today } = useOrbit();
-  const stats = useMemo(() => buildStats(items, today), [items, today]);
+  const { items } = useOrbit();
   if (items.length === 0) {
     return <EmptyBlock title={t("state.empty.today.title")} body={t("state.empty.today.body")} action={<NewItemAction />} />;
   }
   return (
     <div className="flex flex-col gap-4">
-      <div data-reveal className="panel grid grid-cols-2 divide-border overflow-hidden lg:grid-cols-4 lg:divide-x [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-border lg:[&>*:nth-child(-n+2)]:border-b-0">
-        <StatCell label="Vencen esta semana" value={stats.dueThisWeek} icon={CalendarClock} />
-        <StatCell label="Bloques de hoy" value={stats.plannedToday} icon={Timer} />
-        <StatCell label="Pendientes" value={stats.open} icon={ListChecks} />
-        <StatCell label="Hechos esta semana" value={stats.doneThisWeek} icon={CheckCircle2} />
-      </div>
       <div className="grid items-start gap-4 2xl:grid-cols-2">
         <Panel title="Plan del día">
           <PlanModule />

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CATALOG, MODULE_TITLES, isBoardSection, projectOf, spaceOf, viewingKeys } from "../src/board/sections.ts";
-import { ADDABLE, MODULE_META, SIZE_HEIGHT, addViewModule, defaultViewModules, legacyKey, loadViewModules, migrateLegacyBoxes, modulesInSlot, moveViewModule, nextModuleId, removeViewModule, resetAllViews, resetViewModules, resizeViewModule, saveViewModules, slotOf, storageKey, tabsFor, themeModules } from "../src/board/view-layout.ts";
+import { ADDABLE, MODULE_META, SIZE_HEIGHT, addableModules, addViewModule, defaultViewModules, legacyKey, loadViewModules, migrateLegacyBoxes, modulesInSlot, moveViewModule, nextModuleId, removeViewModule, resetAllViews, resetViewModules, resizeViewModule, saveViewModules, slotOf, storageKey, tabsFor, themeModules } from "../src/board/view-layout.ts";
 
 const fakeStore = () => {
   const m = new Map();
@@ -163,4 +163,32 @@ test("viewing keys and the catalogue", () => {
   assert.deepEqual(viewingKeys([]), []);
   assert.equal(new Set(CATALOG).size, CATALOG.length);
   assert.ok(CATALOG.includes("chat") && CATALOG.includes("calculator"));
+});
+test("today figures are optional and round-trip without changing saved modules", () => {
+  const store = fakeStore();
+  const profile = "profile:lawyer";
+  const original = defaultViewModules("today", { id: profile, kind: "lawyer" });
+  saveViewModules(store, profile, "today", original);
+  const saved = store.getItem(storageKey(profile, "today"));
+  assert.ok(!mods(original).includes("stats"));
+  assert.ok(addableModules(profile, "today").includes("stats"));
+  assert.ok(!addableModules(profile, "calendar").includes("stats"));
+  const added = addViewModule(original, { module: "stats" });
+  saveViewModules(store, profile, "today", added);
+  const loaded = loadViewModules(store, profile, "today");
+  assert.deepEqual(loaded, added);
+  saveViewModules(store, profile, "today", removeViewModule(loaded, "stats"));
+  assert.equal(store.getItem(storageKey(profile, "today")), saved);
+});
+
+test("version 5 preserves module order and saves version 4 without folding", () => {
+  const store = fakeStore();
+  const profile = "profile:lawyer";
+  const key = storageKey(profile, "today");
+  const modules = ["case-file", "judicial-terms", "stats"].map(module => ({ id: module, params: { module }, size: "M" }));
+  store.setItem(key, JSON.stringify({ version: 5, modules: modules.map(m => ({ ...m, collapsed: true })) }));
+  const loaded = loadViewModules(store, profile, "today");
+  assert.deepEqual(loaded, modules);
+  assert.deepEqual(JSON.parse(store.getItem(key)), { version: 4, modules });
+  assert.deepEqual(defaultViewModules("today")[0], { id: "agenda", params: { module: "agenda" }, size: "S" });
 });

@@ -28,6 +28,7 @@ interface Meta {
 
 /** Where each module lives and how big it starts. Wide ones (a table, a week) take the strip. */
 export const MODULE_META: Record<ModuleKey, Meta> = {
+  stats: { slot: "bottom", size: "S" },
   due: { slot: "side", size: "M" },
   plan: { slot: "side", size: "M" },
   agenda: { slot: "side", size: "M" },
@@ -79,8 +80,9 @@ function tradeModules(profileId: string | null | undefined): ModuleKey[] {
   return (tradeCatalog(profileId)?.trade_modules ?? []).filter(known);
 }
 
-export function addableModules(profileId: string | null | undefined): ModuleKey[] {
+export function addableModules(profileId: string | null | undefined, section?: SectionKey): ModuleKey[] {
   const modules = new Set([...ADDABLE, ...tradeModules(profileId)]);
+  if (section === "today") modules.add("stats");
   if (profileId && Object.hasOwn(DEFAULT_FORMULA, profileId)) modules.add("tradecalc");
   return [...modules];
 }
@@ -179,6 +181,7 @@ function addNewTradeModules(list: ViewModule[], profileId: string, section: Sect
 
 function upgradeModules(list: ViewModule[], profileId: string, section: SectionKey, version?: unknown): ViewModule[] {
   const modules = withoutChat(list);
+  if (version === 5) return modules.map(({ id, params, size }) => ({ id, params, size }));
   if (version === 4) return modules;
   const upgraded = version === 3 ? modules : addNewTradeModules(modules, profileId, section);
   if (section !== "today" || profileId !== "profile:lawyer" || upgraded.some((m) => m.params.module === "calculator")) {
@@ -207,7 +210,9 @@ export function loadViewModules(store: KeyValueStore, profileId: string, section
     if (raw) {
       const parsed = JSON.parse(raw) as { version?: unknown; modules?: unknown };
       if (Array.isArray(parsed.modules) && parsed.modules.every(isViewModule)) {
-        return upgradeModules(parsed.modules, profileId, section, parsed.version);
+        const modules = upgradeModules(parsed.modules, profileId, section, parsed.version);
+        if (parsed.version === 5) saveViewModules(store, profileId, section, modules);
+        return modules;
       }
       return null;
     }

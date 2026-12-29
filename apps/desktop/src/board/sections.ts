@@ -2,6 +2,7 @@ import { t } from "../i18n.ts";
 
 /** A module the person can put in a section's board (the "Añadir módulo" catalogue). */
 export type ModuleKey =
+  | "stats"
   | "due"
   | "plan"
   | "agenda"
@@ -40,6 +41,7 @@ export interface PanelParams {
 }
 
 export const MODULE_TITLES: Record<ModuleKey, string> = {
+  stats: t("board.stats"),
   due: "Vence pronto",
   plan: "Plan del día",
   agenda: "Agenda",

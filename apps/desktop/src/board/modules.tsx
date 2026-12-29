@@ -13,6 +13,7 @@ import { resolveApiConfig } from "../api/config.ts";
 import { EmptyBlock, ViewHeader } from "../components/States.tsx";
 import { ItemForm } from "../components/ItemSheet.tsx";
 import { useOrbit } from "../data/OrbitProvider.tsx";
+import { buildStats } from "../lib/summary.ts";
 import { buildToday } from "../lib/today.ts";
 import { ruleName } from "../lib/rule-names.ts";
 import { maskNames } from "../lib/trade-modules.ts";
@@ -92,12 +93,12 @@ function DetailModule() {
   // Items outside the profile's spaces (the agent team's tasks) are fetched on demand.
   const [fetched, setFetched] = useState<Item | null>(null);
   useEffect(() => {
-    setFetched(null);
+    setFetched(previous => previous?.id === selectedId ? previous : null);
     if (!selectedId || known || sheetItemId === selectedId) return;
     let alive = true;
     resolveApiConfig()
-      .then((cfg) => createClient(cfg).getItem(selectedId))
-      .then((r) => alive && setFetched(r.item))
+      .then((cfg) => alive ? createClient(cfg).getItem(selectedId) : undefined)
+      .then((r) => alive && r && setFetched(r.item))
       .catch(() => undefined);
     return () => {
       alive = false;
@@ -263,12 +264,35 @@ function CalculatorModule({ boardSpaceId }: { boardSpaceId?: string | null }) {
   );
 }
 
+function StatsModule() {
+  const { items, today } = useOrbit();
+  const stats = useMemo(() => buildStats(items, today), [items, today]);
+  const figures = [
+    [t("board.stats.due"), stats.dueThisWeek],
+    [t("board.stats.planned"), stats.plannedToday],
+    [t("board.stats.open"), stats.open],
+    [t("board.stats.done"), stats.doneThisWeek],
+  ];
+  return (
+    <dl className="grid grid-cols-4 divide-x divide-border text-center">
+      {figures.map(([label, value]) => (
+        <div key={label} className="min-w-0 px-1">
+          <dt className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
+          <dd className="text-xl font-medium tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** One renderer for every module: dockview panels all use it and pick by `params.module`. */
 export function ModuleBody({ params, boardSpaceId }: { params: PanelParams; boardSpaceId?: string | null }) {
   const { openItem, openModule, focusQuestionId } = useBoard();
   const [projectFilter, setProjectFilter] = useState<string | null>(params.projectId ?? null);
 
   switch (params.module) {
+    case "stats":
+      return <StatsModule />;
     case "due":
       return <DueModule spaceId={params.spaceId} projectId={params.projectId} />;
     case "plan":

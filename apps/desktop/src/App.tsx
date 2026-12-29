@@ -231,10 +231,10 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
     ];
     if (isBoard) {
       list.push({ id: "reset", title: t("palette.reset"), group: t("palette.actions"), keywords: ["tablero"] });
-      for (const key of addableModules(profile?.id)) list.push({ id: `add:${key}`, title: `${t("palette.addModule")}: ${MODULE_TITLES[key]}`, group: t("palette.actions") });
+      for (const key of addableModules(profile?.id, section)) list.push({ id: `add:${key}`, title: `${t("palette.addModule")}: ${MODULE_TITLES[key]}`, group: t("palette.actions") });
     }
     return list;
-  }, [spaces, projects, isBoard, profile?.id]);
+  }, [spaces, projects, isBoard, profile?.id, section]);
 
   const runCommand = (id: string) => {
     if (id === "theme") onSetDark(!dark);
@@ -278,7 +278,7 @@ function Workspace({ dark, onSetDark, themeMode, onSetTheme }: { dark: boolean; 
   else if (section === "home") body = <HomeView onGo={(id) => go({ section: id })} onOpenItem={openItem}/>;
   else if (profile && section === "agents") body = <AgentsPage profile={profile} questionId={questionId} selectedId={itemSheet?.item?.id} openItem={openItem} />;
   else if (profile && section === "workflows") body = <WorkflowsModule page />;
-  else if (profile && isBoardSection(section)) body = <ViewScreen key={`${profile.id}:${section}`} section={section} handleRef={board} onNavigate={(id) => go({ section: id })} />;
+  else if (profile && isBoardSection(section)) body = <ViewScreen key={`${profile.id}:${section}`} section={section} handleRef={board} onNavigate={(id) => go({ section: id })} openSheet={openItem} sheetItemId={itemSheet?.item?.id ?? null} />;
   else if (section === "settings") body = <SettingsView themeMode={themeMode} onSetTheme={onSetTheme} />;
   else if (section === "about") body = <AboutView onChangeTrade={() => setChoosing(true)} />;
   else if (section === "account") body = <AccountView />;
